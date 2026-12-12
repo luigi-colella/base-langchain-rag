@@ -26,6 +26,17 @@ export function unanswered(): Promise<Response> {
   return new Promise<Response>(() => undefined)
 }
 
+/** Ask `question` in the open Conversation. */
+export async function ask(page: Page, question: string): Promise<void> {
+  await page.getByRole('textbox', { name: 'Question' }).fill(question)
+  await page.getByRole('button', { name: 'Send question' }).click()
+}
+
+/** The latest Answer of the open Conversation. */
+export function answer(page: Page) {
+  return page.getByRole('group', { name: 'Answer' }).last()
+}
+
 /** Compare the whole page with the baseline `name`. */
 export async function screenshot(page: Page, name: string): Promise<void> {
   await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true })
