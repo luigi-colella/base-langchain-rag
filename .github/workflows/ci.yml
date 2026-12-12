@@ -1,5 +1,5 @@
 # CI on every push to main (ADR-0024). It runs the same checks as the pre-push hook
-# (ADR-0025) in a clean environment; it reports, it does not block.
+# (ADR-0037) in a clean environment; it reports, it does not block.
 name: CI
 
 on:

@@ -28,7 +28,7 @@ Decisions are recorded in [MADR 4.0](https://adr.github.io/madr) format. Rules: 
 | [0022](0022-tooling-and-monorepo.md) | Tooling and monorepo | accepted |
 | [0023](0023-public-repository-and-trunk-based-workflow.md) | Public repository and trunk-based workflow | superseded by ADR-0024 |
 | [0024](0024-direct-pushes-to-main-with-ci-on-every-push.md) | Direct pushes to main with CI on every push | superseded by ADR-0027 |
-| [0025](0025-quality-gates-with-pre-push-as-the-blocking-gate.md) | Quality gates with pre-push as the blocking gate | accepted |
+| [0025](0025-quality-gates-with-pre-push-as-the-blocking-gate.md) | Quality gates with pre-push as the blocking gate | superseded by ADR-0037 |
 | [0026](0026-evaluations-reported-on-main.md) | Evaluations reported on main | superseded by ADR-0035 |
 | [0027](0027-direct-pushes-to-main-without-a-ruleset.md) | Direct pushes to main without a ruleset | accepted |
 | [0028](0028-per-ip-rate-limits-in-the-api.md) | Per-IP rate limits in the api | accepted |
@@ -40,3 +40,5 @@ Decisions are recorded in [MADR 4.0](https://adr.github.io/madr) format. Rules: 
 | [0034](0034-terminal-review-of-the-evaluation-dataset.md) | Terminal review of the evaluation dataset | superseded by ADR-0035 |
 | [0035](0035-evaluations-in-langsmith-on-traced-runs.md) | Evaluations in LangSmith on traced runs | accepted |
 | [0036](0036-conversation-deletion.md) | Conversation deletion | accepted |
+| [0037](0037-quality-gates-with-screenshot-tests-of-the-ui.md) | Quality gates with screenshot tests of the UI | accepted |
+| [0038](0038-no-client-state-library.md) | No client state library | accepted |

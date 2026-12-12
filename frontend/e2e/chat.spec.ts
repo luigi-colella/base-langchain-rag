@@ -1,4 +1,5 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import type { APIRequestContext, Page } from '@playwright/test'
+import { expect, test } from '../playwright/guard.ts'
 import { deleteDocumentsNamed, uniquePrefix } from './library.ts'
 
 // The stack runs with FAKE_AI_MODELS=true (ADR-0032): a Question whose words are all in a

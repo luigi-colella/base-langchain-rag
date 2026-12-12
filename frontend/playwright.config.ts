@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
 
-// End-to-end tests run against the compose stack (ADR-0025): start it first, then run
+// End-to-end tests run against the compose stack (ADR-0037): start it first, then run
 // `npm run e2e`. E2E_BASE_URL points them at another address.
 export default defineConfig({
   testDir: 'e2e',

@@ -28,16 +28,19 @@ async function answered(status = 'Supported') {
   return lastAnswer()
 }
 
+/** Citation popovers are rendered in a portal, outside their paragraph. */
+const PORTAL = { renderWithPortal: true }
+
 /** Open the popover of a citation marker; return its header and content. */
 async function openCitation(trigger: HTMLElement) {
   fireEvent.click(trigger)
   return waitFor(() => {
     const opened = createWrapper()
       .findAllPopovers()
-      .find((popover) => popover.findContent() !== null)
+      .find((popover) => popover.findContent(PORTAL) !== null)
     return {
-      header: present(opened?.findHeader()).getElement(),
-      content: within(present(opened?.findContent()).getElement()),
+      header: present(opened?.findHeader(PORTAL)).getElement(),
+      content: within(present(opened?.findContent(PORTAL)).getElement()),
     }
   })
 }

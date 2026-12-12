@@ -1,6 +1,6 @@
 # Failure-mode catalogue
 
-Every failure mode the system handles, with the test that proves it ([ADR-0025](adr/0025-quality-gates-with-pre-push-as-the-blocking-gate.md)). A new failure mode gets a row and a test in the same commit. "Test" is filled in when the test lands; an empty cell means the mode is not covered yet.
+Every failure mode the system handles, with the test that proves it ([ADR-0037](adr/0037-quality-gates-with-screenshot-tests-of-the-ui.md)). A new failure mode gets a row and a test in the same commit. "Test" is filled in when the test lands; an empty cell means the mode is not covered yet.
 
 FM-59 and FM-60 belonged to the evaluation suite removed by [ADR-0035](adr/0035-evaluations-in-langsmith-on-traced-runs.md); their numbers are not reused.
 

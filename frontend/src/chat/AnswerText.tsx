@@ -55,6 +55,8 @@ function CitationMarker({ citation }: { citation: CitationInfo }) {
       size="large"
       position="top"
       dismissButton={false}
+      // The marker sits in a paragraph, which cannot hold the popover's headings and paragraphs.
+      renderWithPortal
       header={citation.title ?? 'Deleted document'}
       content={<CitationDetails citation={citation} />}
     >
