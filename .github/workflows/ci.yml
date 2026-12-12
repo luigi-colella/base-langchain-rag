@@ -76,6 +76,36 @@ jobs:
       - name: Build
         run: npm run build
 
+  visual:
+    name: Frontend screenshot tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Screenshot tests in the Playwright image (ADR-0037)
+        run: npm run visual
+      - name: Keep the Playwright report and the screenshot diffs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: visual-report
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          retention-days: 7
+
   stack:
     name: Images and compose stack
     runs-on: ubuntu-latest
@@ -217,5 +247,5 @@ jobs:
         # The pre-push gate minus the backend and frontend hooks, which run in their own jobs.
         # A new hook that is not listed here also runs in this job, so CI never drops a check.
         env:
-          SKIP: ruff-check,ruff-format,pyright,pytest,frontend-lint,frontend-typecheck,frontend-test,api-client
+          SKIP: ruff-check,ruff-format,pyright,pytest,frontend-lint,frontend-typecheck,frontend-test,frontend-visual,api-client
         run: uv run --locked pre-commit run --all-files --hook-stage pre-push --show-diff-on-failure

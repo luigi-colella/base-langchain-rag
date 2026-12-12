@@ -121,7 +121,13 @@ npm --prefix frontend run lint         # ESLint
 npm --prefix frontend run typecheck    # TypeScript (strict)
 npm --prefix frontend run build        # production build
 npm --prefix frontend run generate:api # regenerate the API client's types after changing api routes
+npm --prefix frontend run visual       # screenshot tests, in the Playwright image (needs Docker)
+npm --prefix frontend run visual:update # accept new screenshots; review the changed images before committing
 ```
+
+Screenshot tests compare every state and flow of the UI listed in [`docs/ui-states.md`](docs/ui-states.md) with the baselines in `frontend/visual/__screenshots__/`, on a desktop and a mobile viewport ([ADR-0037](docs/adr/0037-quality-gates-with-screenshot-tests-of-the-ui.md)). They run the production build against the unit tests' fake api, always in the official Playwright image, so the screenshots are the same on every machine. A failed comparison leaves the expected, actual and diff images in `frontend/test-results/`.
+
+Unit, screenshot and end-to-end tests fail on any console error or warning, uncaught exception or request without a response that the test does not declare.
 
 End-to-end tests drive Chromium against the compose stack on http://localhost (set `E2E_BASE_URL` for another address). They upload, replace and delete Documents whose names start with `e2e-`, and delete them afterwards. The chat tests need the stack started with deterministic fake models (`FAKE_AI_MODELS=true`, [ADR-0032](docs/adr/0032-fake-ai-models-for-end-to-end-tests.md)), as CI does:
 
@@ -137,7 +143,7 @@ npm --prefix frontend run e2e
 uv run pre-commit run --all-files --hook-stage pre-push
 ```
 
-The pre-commit hook runs ruff, file checks and gitleaks on staged changes. The pre-push hook runs the full deterministic suite — both linters and type checkers, both test suites with coverage, and gitleaks over the whole history — and blocks the push when anything fails. CI runs the same checks on every push to `main`.
+The pre-commit hook runs ruff, file checks and gitleaks on staged changes. The pre-push hook runs the full deterministic suite — both linters and type checkers, both test suites with coverage, the screenshot tests, and gitleaks over the whole history — and blocks the push when anything fails. CI runs the same checks on every push to `main`.
 
 The pre-push hook also regenerates the API client's types and fails when they change; commit the regenerated `frontend/openapi.json` and `frontend/src/api/schema.ts`. CI additionally runs the end-to-end tests on the compose stack. Answer quality is not part of the gate or CI: it is evaluated in LangSmith (see Evaluations above).
 
@@ -149,6 +155,7 @@ The pre-push hook also regenerates the API client's types and fails when they ch
 | [`docs/architecture.md`](docs/architecture.md) | Services, queues, flows |
 | [`docs/glossary.md`](docs/glossary.md) | Domain language |
 | [`docs/failure-modes.md`](docs/failure-modes.md) | Failure-mode catalogue and tests |
+| [`docs/ui-states.md`](docs/ui-states.md) | UI states and flows, and their screenshot tests |
 | [`docs/deployment.md`](docs/deployment.md) | Deploying and operating the stack |
 | [`docs/evals.md`](docs/evals.md) | Evaluating answer quality with LangSmith |
 | [`AGENTS.md`](AGENTS.md) | Instructions for coding agents |

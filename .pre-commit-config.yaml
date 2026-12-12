@@ -89,6 +89,14 @@ repos:
         files: ^frontend/
         pass_filenames: false
         stages: [pre-push]
+      # Screenshot tests in the Playwright image (ADR-0037): they need Docker.
+      - id: frontend-visual
+        name: frontend screenshot tests
+        entry: npm --prefix frontend run visual
+        language: system
+        files: ^(frontend/|docs/ui-states\.md$)
+        pass_filenames: false
+        stages: [pre-push]
 
       # The API client's types follow the api's routes (ADR-0031): regenerated here, the hook
       # fails when frontend/openapi.json or frontend/src/api/schema.ts change.

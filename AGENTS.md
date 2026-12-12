@@ -8,6 +8,7 @@ base-langchain-rag: a web app to ask questions about uploaded Markdown documents
 - **Changing code an ADR covers** → read the accepted ADRs in [`docs/adr/`](docs/adr/README.md) first. They record what was decided, why, and which alternatives were already rejected.
 - **Naming anything** (code, UI text, docs) → [`docs/glossary.md`](docs/glossary.md).
 - **Adding behaviour that can fail** → [`docs/failure-modes.md`](docs/failure-modes.md).
+- **Changing the UI** → [`docs/ui-states.md`](docs/ui-states.md): add or update the state or flow and its screenshot test, run `npm --prefix frontend run visual:update`, and look at every changed image before committing it.
 
 ## Decisions
 
