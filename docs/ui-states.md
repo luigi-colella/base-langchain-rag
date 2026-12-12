@@ -47,3 +47,24 @@ The api is answered by the unit tests' fakes (`frontend/tests/fakeApi.ts`, `fron
 | UI-50 | Chat | A link to a Conversation deleted since | `frontend/visual/chat.visual.ts` |
 | UI-51 | Chat | The help panel is open | `frontend/visual/chat.visual.ts` |
 | UI-52 | Chat | A stored Conversation loading | `frontend/visual/chat.visual.ts` |
+
+## Flows
+
+| ID | Screen | Flow (one screenshot per step) | Test |
+|---|---|---|---|
+| UT-01 | Documents | Upload a file → listed as Pending, with a notification → Indexed when the list is read again | `frontend/visual/documents-flows.visual.ts` |
+| UT-02 | Documents | Upload a file with scripts → asked to remove them → Continue → uploaded | `frontend/visual/documents-flows.visual.ts` |
+| UT-03 | Documents | Upload a file with scripts → asked to remove them → Escape → nothing stored | `frontend/visual/documents-flows.visual.ts` |
+| UT-04 | Documents | Upload a file with the name of a Document → conflict → Replace → the Document replaced | `frontend/visual/documents-flows.visual.ts` |
+| UT-05 | Documents | Upload a file with the name of a Document → conflict → Keep both → two Documents | `frontend/visual/documents-flows.visual.ts` |
+| UT-06 | Documents | Replace on a row → Replace disabled until a file is chosen → file chosen → Replace → replaced | `frontend/visual/documents-flows.visual.ts` |
+| UT-07 | Documents | Delete on a row → confirmation → Delete → the Library is empty, with a notification | `frontend/visual/documents-flows.visual.ts` |
+| UT-08 | Documents | Delete on a row → confirmation → Cancel → the Document stays | `frontend/visual/documents-flows.visual.ts` |
+| UT-09 | Documents | Retry on a failed row → queued → Retry all failed → queued, the button disabled | `frontend/visual/documents-flows.visual.ts` |
+| UT-10 | Documents | Info → help panel open → Close → help panel closed | `frontend/visual/documents-flows.visual.ts` |
+| UT-11 | Chat | Ask → generating, a second Question cannot be sent → answered, the Conversation titled and listed | `frontend/visual/chat-flows.visual.ts` |
+| UT-12 | Chat | Open a citation → Open the passage → the Document with the passage highlighted → Back → the Answer | `frontend/visual/chat-flows.visual.ts` |
+| UT-13 | Chat | An Answer citing a deleted Document → Ask again with current documents → a new Answer | `frontend/visual/chat-flows.visual.ts` |
+| UT-14 | Chat | Delete → confirmation → Delete → a new Conversation, the old one gone from the navigation → its old link says it was deleted | `frontend/visual/chat-flows.visual.ts` |
+| UT-15 | Chat | Ask → answered → reload → the same Conversation | `frontend/visual/chat-flows.visual.ts` |
+| UT-16 | Navigation | On a mobile viewport: open the navigation → follow Documents → the navigation closes | `frontend/visual/chat-flows.visual.ts` |
