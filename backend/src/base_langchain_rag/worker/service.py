@@ -54,7 +54,7 @@ async def run_worker(
     try:
         indexer = await Indexer.create(
             engine,
-            embeddings if embeddings is not None else gemini_embeddings(settings.google_api_key),
+            embeddings if embeddings is not None else gemini_embeddings(settings.gemini_api_key),
         )
         sessions = async_sessionmaker(engine, expire_on_commit=False)
         handler = IngestHandler(

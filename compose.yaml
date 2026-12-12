@@ -77,8 +77,9 @@ services:
       RATE_LIMIT_API: ${RATE_LIMIT_API:-}
       RATE_LIMIT_UPLOADS: ${RATE_LIMIT_UPLOADS:-}
       DOCUMENTS_STUCK_AFTER_SECONDS: ${DOCUMENTS_STUCK_AFTER_SECONDS:-}
-      # The api embeds Questions and answers them with the chat model (ADR-0006, ADR-0030).
-      GOOGLE_API_KEY: ${GOOGLE_API_KEY:?set GOOGLE_API_KEY in .env}
+      # The api embeds Questions and answers them with the chat model (ADR-0006, ADR-0030). The
+      # api refuses to start without GOOGLE_API_KEY unless FAKE_AI_MODELS is on (FM-65).
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
       CHAT_MODEL: ${CHAT_MODEL:-}
       # Deterministic fake models for end-to-end tests only (ADR-0032).
       FAKE_AI_MODELS: ${FAKE_AI_MODELS:-}
@@ -108,8 +109,9 @@ services:
     environment:
       <<: [*database-environment, *broker-environment, *schedule-environment]
       DOCUMENTS_STUCK_AFTER_SECONDS: ${DOCUMENTS_STUCK_AFTER_SECONDS:-}
-      # The worker embeds Chunks with Gemini (ADR-0006).
-      GOOGLE_API_KEY: ${GOOGLE_API_KEY:?set GOOGLE_API_KEY in .env}
+      # The worker embeds Chunks with Gemini (ADR-0006); like the api, it needs GOOGLE_API_KEY
+      # unless FAKE_AI_MODELS is on (FM-65).
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
       FAKE_AI_MODELS: ${FAKE_AI_MODELS:-}
       INGEST_CONCURRENCY: ${INGEST_CONCURRENCY:-}
       INGEST_MAX_ATTEMPTS: ${INGEST_MAX_ATTEMPTS:-}
