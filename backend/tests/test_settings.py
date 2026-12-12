@@ -94,7 +94,7 @@ def test_the_worker_needs_the_gemini_key_and_bounds_its_ingestion(
     monkeypatch.setenv("GOOGLE_API_KEY", "gemini-secret")
     settings = WorkerSettings.from_env()
 
-    assert settings.google_api_key.get_secret_value() == "gemini-secret"
+    assert settings.gemini_api_key.get_secret_value() == "gemini-secret"
     assert (settings.ingest_concurrency, settings.ingest_max_attempts) == (1, 5)
     assert settings.ingest_timeout_seconds == 300
     assert settings.rabbitmq_timeout_seconds == 10
@@ -215,3 +215,16 @@ def test_fake_models_are_off_unless_asked_for_and_shared_by_api_and_worker(
     monkeypatch.setenv("FAKE_AI_MODELS", "true")
 
     assert FakeModelSettings.from_env().fake_ai_models is True
+
+
+def test_the_fake_models_still_take_a_gemini_key_when_one_is_set(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("POSTGRES_PASSWORD", "db-secret")
+    monkeypatch.setenv("RABBITMQ_PASSWORD", "mq-secret")
+    monkeypatch.setenv("GOOGLE_API_KEY", "gemini-secret")
+    monkeypatch.setenv("FAKE_AI_MODELS", "true")
+
+    settings = WorkerSettings.from_env()
+
+    assert settings.gemini_api_key.get_secret_value() == "gemini-secret"

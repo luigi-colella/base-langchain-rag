@@ -95,9 +95,9 @@ def create_app(
         chat_model, embeddings = FakeChatModel(), fake_embeddings()
         model_name = FAKE_CHAT_MODEL_NAME
     if chat_model is None:
-        chat_model = chat_model_from(settings.chat_model, settings.google_api_key)
+        chat_model = chat_model_from(settings.chat_model, settings.gemini_api_key)
     if embeddings is None:
-        embeddings = gemini_embeddings(settings.google_api_key)
+        embeddings = gemini_embeddings(settings.gemini_api_key)
     checks: dict[str, ReadinessCheck] = {"database": database_check(engine)}
     broker: RabbitMQ | None = None
     if publisher is None:

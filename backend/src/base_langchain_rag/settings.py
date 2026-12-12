@@ -12,7 +12,7 @@ from typing import Annotated, Self
 from urllib.parse import quote
 
 from limits import parse
-from pydantic import AfterValidator, Field, SecretStr
+from pydantic import AfterValidator, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -137,7 +137,8 @@ class StuckDocumentSettings(_Settings):
 class EmbeddingSettings(_Settings):
     """The Gemini API, which embeds Chunks and Questions (`GOOGLE_API_KEY`, ADR-0006)."""
 
-    google_api_key: SecretStr
+    google_api_key: SecretStr | None = None
+    """Required unless the fake models are on; see `AiModelSettings`."""
 
 
 class FakeModelSettings(_Settings):
@@ -145,6 +146,28 @@ class FakeModelSettings(_Settings):
 
     fake_ai_models: bool = False
     """Embed and answer with deterministic fakes instead of Gemini: answers are not real."""
+
+
+class AiModelSettings(EmbeddingSettings, FakeModelSettings):
+    """The AI models of the api and the worker: Gemini, or the fakes of end-to-end tests.
+
+    The Gemini key is required only when the real models are used: the fakes never call Gemini.
+    """
+
+    @model_validator(mode="after")
+    def _require_the_gemini_key_for_real_models(self) -> Self:
+        if self.google_api_key is None and not self.fake_ai_models:
+            message = "google_api_key is required unless fake_ai_models is true (GOOGLE_API_KEY)"
+            raise ValueError(message)
+        return self
+
+    @property
+    def gemini_api_key(self) -> SecretStr:
+        """The Gemini key; `ValueError` when it is not set, as with the fake models."""
+        if self.google_api_key is None:
+            message = "GOOGLE_API_KEY is not set: the fake models do not use Gemini"
+            raise ValueError(message)
+        return self.google_api_key
 
 
 DEFAULT_CHAT_MODEL = "google_genai:gemini-3.5-flash-lite"
@@ -171,8 +194,7 @@ class ApiSettings(
     BrokerSettings,
     StuckDocumentSettings,
     ScheduleSettings,
-    EmbeddingSettings,
-    FakeModelSettings,
+    AiModelSettings,
     QuestionSettings,
 ):
     """The api service (`API_*`, `READINESS_*`, `FORWARDED_ALLOW_IPS`, `RATE_LIMIT_*`, ...)."""
@@ -192,8 +214,7 @@ class WorkerSettings(
     DatabaseSettings,
     BrokerSettings,
     HeartbeatSettings,
-    EmbeddingSettings,
-    FakeModelSettings,
+    AiModelSettings,
     StuckDocumentSettings,
     ScheduleSettings,
 ):

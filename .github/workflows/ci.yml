@@ -187,12 +187,11 @@ jobs:
         with:
           persist-credentials: false
       - name: Create .env with throwaway passwords
-        # Deterministic fake models replace Gemini (ADR-0032): the placeholder key is never used.
+        # Deterministic fake models replace Gemini (ADR-0032), so no Gemini key is needed.
         run: |
           cp .env.example .env
           sed -i "s/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=$(openssl rand -hex 16)/" .env
           sed -i "s/^RABBITMQ_PASSWORD=$/RABBITMQ_PASSWORD=$(openssl rand -hex 16)/" .env
-          sed -i "s/^GOOGLE_API_KEY=$/GOOGLE_API_KEY=ci-placeholder-key/" .env
           sed -i "s/^FAKE_AI_MODELS=$/FAKE_AI_MODELS=true/" .env
       - name: Build the images
         run: docker compose build

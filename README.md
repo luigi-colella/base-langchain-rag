@@ -65,7 +65,7 @@ Each page has a help panel, in the drawer on the right, that explains its status
 
 ### Configuration
 
-Every setting is an environment variable read from `.env`; [`.env.example`](.env.example) lists them with their defaults. Required: `POSTGRES_PASSWORD`, `RABBITMQ_PASSWORD`, `GOOGLE_API_KEY`. The most useful optional ones:
+Every setting is an environment variable read from `.env`; [`.env.example`](.env.example) lists them with their defaults. Required: `POSTGRES_PASSWORD`, `RABBITMQ_PASSWORD`, `GOOGLE_API_KEY` (not needed with `FAKE_AI_MODELS=true`, which end-to-end tests use). The most useful optional ones:
 
 | Variable | Default | Purpose |
 |---|---|---|
