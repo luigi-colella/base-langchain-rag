@@ -151,5 +151,8 @@ test('UI-52 a conversation loading', async ({ page, api }) => {
   await page.goto(`/chat/${CONVERSATION}`)
 
   await loading
+  // The request can leave before the first render: wait for the page itself, or the
+  // screenshot can be blank.
+  await expect(page.getByRole('heading', { level: 1, name: QUESTION })).toBeVisible()
   await screenshot(page, 'UI-52-conversation-loading')
 })
