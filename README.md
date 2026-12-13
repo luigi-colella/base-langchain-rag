@@ -143,7 +143,7 @@ npm --prefix frontend run e2e
 uv run pre-commit run --all-files --hook-stage pre-push
 ```
 
-The pre-commit hook runs ruff, file checks and gitleaks on staged changes. The pre-push hook runs the full deterministic suite — both linters and type checkers, both test suites with coverage, the screenshot tests, and gitleaks over the whole history — and blocks the push when anything fails. CI runs the same checks on every push to `main`.
+The pre-commit hook runs ruff, file checks and gitleaks on staged changes. The pre-push hook runs the full deterministic suite — both linters and type checkers, both test suites with coverage, the screenshot tests, and gitleaks over the whole history — and blocks the push when anything fails. CI runs the same checks on every pull request to `main` and on every push to `main`.
 
 The pre-push hook also regenerates the API client's types and fails when they change; commit the regenerated `frontend/openapi.json` and `frontend/src/api/schema.ts`. CI additionally runs the end-to-end tests on the compose stack. Answer quality is not part of the gate or CI: it is evaluated in LangSmith (see Evaluations above).
 
@@ -162,4 +162,4 @@ The pre-push hook also regenerates the API client's types and fails when they ch
 
 ## Contributing
 
-Trunk-based development: commit on `main`, run the quality gate, push; CI runs on every push to `main`. Read the ADRs before changing an area they cover.
+Every change goes through a pull request ([ADR-0039](docs/adr/0039-pull-requests-with-strict-checks-and-manual-squash-merge.md)): work on a short-lived branch named `<author>/<slug>`, rebase on `origin/main`, run the quality gate, push the branch and open a pull request with a [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) title. CI must pass on a branch that is up to date with `main`; the maintainer reviews and squash-merges. Read the ADRs before changing an area they cover.

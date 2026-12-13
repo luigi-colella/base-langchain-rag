@@ -39,4 +39,12 @@ The repository is public. Commit only project content: secrets stay in `.env` (i
 
 ## Git workflow
 
-Trunk-based, straight to `main`: commit on `main`, rebase on `origin/main` when it has moved, push. No server-side ruleset guards `main` ([ADR-0027](docs/adr/0027-direct-pushes-to-main-without-a-ruleset.md)), so these rules hold by discipline: history stays linear (no merge commits), and `main` is never force-pushed or deleted. GitHub Actions CI runs on every push to `main`; after pushing, check the run, and fix a red run with the next push before any other change. Creating or configuring the GitHub repository, its secrets or rulesets, and publishing anything outside the repository require the maintainer's explicit confirmation.
+Every change reaches `main` through a pull request that the maintainer reviews and squash-merges ([ADR-0039](docs/adr/0039-pull-requests-with-strict-checks-and-manual-squash-merge.md)). Several sessions may work at the same time, each on its own branch.
+
+1. Work on a short-lived branch from `origin/main`, named `<author>/<slug>` (for example `claude/delete-conversations`). If the session was given a branch name, use it.
+2. Before every push, rebase on `origin/main` and run the gate above. Push only your own branch; never push to `main`.
+3. Open a pull request to `main`. Its title is a [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) subject (it becomes the commit on `main`); its description says what changed and why and ends with `Closes #N` for the Issue it resolves.
+4. Check the CI run on the pull request and fix a red run on the branch. When the pull request falls behind `main`, rebase and force-push the branch (`--force-with-lease`); force-push only your own branch.
+5. Stop when CI is green: the maintainer reviews and merges. Do not merge your own pull request, and do not enable auto-merge.
+
+History on `main` stays linear, and `main` is never force-pushed or deleted. Creating or configuring the GitHub repository, its secrets or rulesets, merging pull requests, and publishing anything outside the repository require the maintainer's explicit confirmation.

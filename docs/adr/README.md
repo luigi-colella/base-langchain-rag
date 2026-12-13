@@ -30,7 +30,7 @@ Decisions are recorded in [MADR 4.0](https://adr.github.io/madr) format. Rules: 
 | [0024](0024-direct-pushes-to-main-with-ci-on-every-push.md) | Direct pushes to main with CI on every push | superseded by ADR-0027 |
 | [0025](0025-quality-gates-with-pre-push-as-the-blocking-gate.md) | Quality gates with pre-push as the blocking gate | superseded by ADR-0037 |
 | [0026](0026-evaluations-reported-on-main.md) | Evaluations reported on main | superseded by ADR-0035 |
-| [0027](0027-direct-pushes-to-main-without-a-ruleset.md) | Direct pushes to main without a ruleset | accepted |
+| [0027](0027-direct-pushes-to-main-without-a-ruleset.md) | Direct pushes to main without a ruleset | superseded by ADR-0039 |
 | [0028](0028-per-ip-rate-limits-in-the-api.md) | Per-IP rate limits in the api | accepted |
 | [0029](0029-langchain-markdown-splitting-and-unsupported-markdown.md) | LangChain Markdown splitting and rejection of unsupported Markdown | accepted |
 | [0030](0030-retrieval-cutoff-on-similarity-or-keyword-match.md) | Retrieval cutoff on similarity or keyword match | accepted |
@@ -42,3 +42,4 @@ Decisions are recorded in [MADR 4.0](https://adr.github.io/madr) format. Rules: 
 | [0036](0036-conversation-deletion.md) | Conversation deletion | accepted |
 | [0037](0037-quality-gates-with-screenshot-tests-of-the-ui.md) | Quality gates with screenshot tests of the UI | accepted |
 | [0038](0038-no-client-state-library.md) | No client state library | accepted |
+| [0039](0039-pull-requests-with-strict-checks-and-manual-squash-merge.md) | Pull requests with strict checks and a manual squash merge | accepted |
