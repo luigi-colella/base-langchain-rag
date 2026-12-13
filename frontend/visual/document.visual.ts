@@ -56,5 +56,8 @@ test('UI-34 a Document loading', async ({ page, api }) => {
   await page.goto('/documents/30000000-0000-4000-8000-000000000009')
 
   await loading
+  // The request can leave before the first render: wait for the page itself, or the
+  // screenshot can be blank.
+  await expect(page.getByRole('heading', { level: 1, name: 'Document' })).toBeVisible()
   await screenshot(page, 'UI-34-document-loading')
 })
