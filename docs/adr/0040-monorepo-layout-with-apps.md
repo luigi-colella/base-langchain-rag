@@ -39,6 +39,8 @@ docs/         ADRs, glossary, architecture, failure modes, UI states, deployment
 
 The root holds only repository-wide configuration: the compose files, `.env.example`, the repository tooling (`pyproject.toml`, `.pre-commit-config.yaml`) and `.github/`. The README has a table of this layout.
 
+Earlier ADRs are not edited ([ADR-0001](0001-record-decisions-with-madr.md)), so they keep the paths of ADR-0022: in any of them, read `backend/` as `apps/backend/` and `frontend/` as `apps/frontend/` (for example `npm --prefix frontend` as `npm --prefix apps/frontend`). Paths under `infra/` and `docs/` are unchanged.
+
 Unchanged from ADR-0022:
 
 * One monorepo, so that a single pull request can change the API and its client together.
