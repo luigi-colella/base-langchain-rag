@@ -44,9 +44,11 @@ async def test_an_ingest_job_is_confirmed_and_queued_as_persistent_json(
 
 async def test_a_delayed_job_is_delivered_only_after_its_delay(broker: BrokerSettings) -> None:
     rabbitmq = RabbitMQ(broker.rabbitmq_url)
+    # Read the clock before publish: publish computes the delivery time and then connects,
+    # so the measured interval can only be longer than the real delay.
+    published = time.monotonic()
     try:
         await rabbitmq.publish(Queue.DOCUMENTS_INGEST, b"{}", delay=timedelta(seconds=2))
-        published = time.monotonic()
     finally:
         await rabbitmq.close()
 
