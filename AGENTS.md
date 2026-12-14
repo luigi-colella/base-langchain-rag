@@ -43,7 +43,7 @@ Every change reaches `main` through a pull request that the maintainer reviews a
 
 1. Work on a short-lived branch from `origin/main`, named `<author>/<slug>` (for example `claude/delete-conversations`). If the session was given a branch name, use it.
 2. Before every push, rebase on `origin/main` and run the gate above. Push only your own branch; never push to `main`.
-3. Open a pull request to `main`. Its title is a [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) subject (it becomes the commit on `main`); its description says what changed and why and ends with `Closes #N` for the Issue it resolves.
+3. Open a pull request to `main`. Its title is a [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) subject (it becomes the commit on `main`); its description fills every section of [`.github/pull_request_template.md`](.github/pull_request_template.md) including `Closes #N` in its Summary for the Issue it resolves.
 4. Check the CI run on the pull request and fix a red run on the branch. When the pull request falls behind `main`, rebase and force-push the branch (`--force-with-lease`); force-push only your own branch.
 5. Stop when CI is green: the maintainer reviews and merges. Do not merge your own pull request, and do not enable auto-merge.
 
