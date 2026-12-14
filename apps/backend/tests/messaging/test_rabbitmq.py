@@ -132,12 +132,15 @@ async def test_the_consumer_check_names_the_queues_without_a_consumer(
         with pytest.raises(MissingConsumerError) as missing:
             await rabbitmq.check_consumers()
         await _consume_forever(consumer, Queue.UPLOADS_PURGE_EXPIRED)
+        await _consume_forever(consumer, Queue.JOBS_PURGE_RUNS)
         await rabbitmq.check_consumers()
     finally:
         await consumer.close()
         await rabbitmq.close()
 
-    assert str(missing.value) == "no consumer on scheduler.uploads.purge-expired"
+    assert str(missing.value) == (
+        "no consumer on scheduler.uploads.purge-expired, scheduler.jobs.purge-runs"
+    )
 
 
 async def _dead_letter(broker: BrokerSettings, *bodies: bytes) -> None:

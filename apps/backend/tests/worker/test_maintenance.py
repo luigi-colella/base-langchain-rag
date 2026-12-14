@@ -21,10 +21,12 @@ from fakes import (
 
 from base_langchain_rag.ingestion.failures import DEAD_LETTERED_REASON, EXHAUSTED_REASON
 from base_langchain_rag.messaging.dead_letters import DeadLetter
+from base_langchain_rag.messaging.jobs import ScheduledJob
 from base_langchain_rag.messaging.queues import Queue
 from base_langchain_rag.settings import DatabaseSettings
 from base_langchain_rag.worker.maintenance import (
     DEAD_LETTER_BATCH,
+    JobRunPurger,
     Reconciler,
     purge_expired_uploads,
 )
@@ -210,3 +212,34 @@ async def test_expired_pending_uploads_are_deleted_and_the_others_kept(
         await handler(scheduled_body())
 
     assert await execute(database, "SELECT id FROM pending_uploads") == [(kept,)]
+
+
+async def _insert_job_run(database: DatabaseSettings, key: str, *, age: timedelta) -> None:
+    await execute(
+        database,
+        "INSERT INTO job_runs (idempotency_key, queue, scheduled_at, completed_at) "
+        "VALUES (:key, :queue, now() - CAST(:age AS interval), now() - CAST(:age AS interval))",
+        key=key,
+        queue=Queue.DOCUMENTS_RECONCILE.value,
+        age=age,
+    )
+
+
+async def test_runs_older_than_the_retention_are_deleted_and_the_others_kept(
+    database: DatabaseSettings,
+) -> None:
+    retention = timedelta(days=7)
+    await _insert_job_run(database, "old", age=retention + timedelta(seconds=1))
+    await _insert_job_run(database, "recent", age=retention - timedelta(minutes=1))
+    body = scheduled_body(Queue.JOBS_PURGE_RUNS)
+
+    async with scheduled_handler(
+        database,
+        JobRunPurger(retention=retention),
+        queue=Queue.JOBS_PURGE_RUNS,
+        interval=timedelta(hours=1),
+    ) as handler:
+        await handler(body)
+
+    keys = await execute(database, "SELECT idempotency_key FROM job_runs ORDER BY completed_at")
+    assert keys == [("recent",), (ScheduledJob.decode(body).idempotency_key,)]

@@ -121,19 +121,22 @@ async def test_the_scheduler_publishes_to_rabbitmq_until_stopped(
 ) -> None:
     caplog.set_level(logging.INFO)
     stop = asyncio.Event()
-    scheduler = asyncio.create_task(run_scheduler(_settings(broker, tmp_path / "beat"), stop=stop))
+    settings = _settings(broker, tmp_path / "beat")
+    scheduler = asyncio.create_task(run_scheduler(settings, stop=stop))
     try:
-        received = await consume_messages(
-            broker, [Queue.DOCUMENTS_RECONCILE, Queue.UPLOADS_PURGE_EXPIRED]
-        )
+        received = await consume_messages(broker, list(settings.intervals))
     finally:
         stop.set()
         await asyncio.wait_for(scheduler, timeout=10)
 
-    assert set(received) == {Queue.DOCUMENTS_RECONCILE, Queue.UPLOADS_PURGE_EXPIRED}
+    assert set(received) == {
+        Queue.DOCUMENTS_RECONCILE,
+        Queue.UPLOADS_PURGE_EXPIRED,
+        Queue.JOBS_PURGE_RUNS,
+    }
     for queue, message in received.items():
         assert ScheduledJob.decode(message.body).idempotency_key.startswith(f"{queue.value}:")
-        assert message.expiration == pytest.approx(900)
+        assert message.expiration == pytest.approx(settings.interval(queue).total_seconds())
     assert (tmp_path / "beat").exists()
     assert "scheduler started" in caplog.text
     assert "scheduler stopped" in caplog.text

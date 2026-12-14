@@ -1,4 +1,4 @@
-"""The work of the scheduled Jobs: reconciling Documents and purging uploads.
+"""The work of the scheduled Jobs: reconciling Documents and purging old rows.
 
 See docs/architecture.md#maintenance.
 
@@ -14,6 +14,11 @@ Reconciliation repairs what no event reports. In one transaction it:
 A Document is stuck when it has been `pending` or `processing` for longer than
 `DOCUMENTS_STUCK_AFTER_SECONDS`, the same threshold after which the user may retry it. Jobs are
 published before the commit (docs/architecture.md#queues) and the dead letters are acked after it.
+
+The purges delete the expired Pending Uploads, and the `job_runs` rows older than
+`JOB_RUNS_RETENTION_SECONDS`. The retention exceeds two intervals of every Job, so the api's
+`/readyz` still finds the last run of every Job, and a copy of a Job whose key is gone is stale
+and skipped before its claim.
 """
 
 import logging
@@ -23,7 +28,7 @@ from datetime import timedelta
 from sqlalchemy import delete, func, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from base_langchain_rag.db.models import Document, DocumentStatus, PendingUpload
+from base_langchain_rag.db.models import Document, DocumentStatus, JobRun, PendingUpload
 from base_langchain_rag.ingestion.failures import DEAD_LETTERED_REASON, EXHAUSTED_REASON
 from base_langchain_rag.messaging.dead_letters import DeadLetter, DeadLetterSource
 from base_langchain_rag.messaging.jobs import IngestJob, MalformedJobError
@@ -157,3 +162,20 @@ async def purge_expired_uploads(session: AsyncSession, _after_commit: AsyncExitS
         .returning(PendingUpload.id)
     )
     logger.info("expired pending uploads deleted", extra={"count": len(deleted.all())})
+
+
+class JobRunPurger:
+    """The work of `scheduler.jobs.purge-runs` Jobs."""
+
+    def __init__(self, *, retention: timedelta) -> None:
+        """Keep the `job_runs` rows completed in the last `retention`."""
+        self._retention = retention
+
+    async def __call__(self, session: AsyncSession, _after_commit: AsyncExitStack) -> None:
+        """Delete the older `job_runs` rows, in the session's transaction."""
+        deleted = await session.scalars(
+            delete(JobRun)
+            .where(JobRun.completed_at <= func.now() - self._retention)
+            .returning(JobRun.idempotency_key)
+        )
+        logger.info("old job runs deleted", extra={"count": len(deleted.all())})

@@ -73,6 +73,25 @@
       "arguments": {
         "x-queue-type": "quorum"
       }
+    },
+    {
+      "name": "scheduler.jobs.purge-runs",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-single-active-consumer": true
+      }
+    },
+    {
+      "name": "scheduler.jobs.purge-runs.dlq",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
     }
   ],
   "bindings": [
@@ -98,6 +117,14 @@
       "destination": "scheduler.uploads.purge-expired.dlq",
       "destination_type": "queue",
       "routing_key": "scheduler.uploads.purge-expired",
+      "arguments": {}
+    },
+    {
+      "source": "dead-letter",
+      "vhost": "/",
+      "destination": "scheduler.jobs.purge-runs.dlq",
+      "destination_type": "queue",
+      "routing_key": "scheduler.jobs.purge-runs",
       "arguments": {}
     }
   ],

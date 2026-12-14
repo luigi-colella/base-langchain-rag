@@ -13,6 +13,7 @@ from base_langchain_rag.settings import (
     DatabaseSettings,
     FakeModelSettings,
     HeartbeatSettings,
+    JobRunRetentionSettings,
     QuestionSettings,
     SchedulerSettings,
     ScheduleSettings,
@@ -121,23 +122,26 @@ def test_empty_variables_fall_back_to_the_defaults(monkeypatch: pytest.MonkeyPat
     assert DatabaseSettings.from_env().postgres_db == "base_langchain_rag"
 
 
-def test_scheduled_jobs_run_every_15_minutes_by_default() -> None:
+def test_scheduled_jobs_run_every_15_minutes_and_purge_runs_every_hour_by_default() -> None:
     settings = ScheduleSettings()
 
     assert settings.intervals == {
         Queue.DOCUMENTS_RECONCILE: timedelta(minutes=15),
         Queue.UPLOADS_PURGE_EXPIRED: timedelta(minutes=15),
+        Queue.JOBS_PURGE_RUNS: timedelta(hours=1),
     }
 
 
 def test_each_scheduled_job_has_its_own_interval(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("RECONCILE_INTERVAL_SECONDS", "60")
     monkeypatch.setenv("PURGE_EXPIRED_INTERVAL_SECONDS", "120")
+    monkeypatch.setenv("PURGE_JOB_RUNS_INTERVAL_SECONDS", "180")
 
     settings = ScheduleSettings.from_env()
 
     assert settings.interval(Queue.DOCUMENTS_RECONCILE) == timedelta(seconds=60)
     assert settings.interval(Queue.UPLOADS_PURGE_EXPIRED) == timedelta(seconds=120)
+    assert settings.interval(Queue.JOBS_PURGE_RUNS) == timedelta(seconds=180)
 
 
 def test_only_scheduler_queues_have_an_interval() -> None:
@@ -151,6 +155,17 @@ def test_every_service_shares_the_schedule_and_api_and_worker_the_stuck_threshol
     assert issubclass(ApiSettings, StuckDocumentSettings)
     assert issubclass(WorkerSettings, StuckDocumentSettings)
     assert StuckDocumentSettings().documents_stuck_after == timedelta(minutes=15)
+
+
+def test_the_worker_keeps_the_runs_of_scheduled_jobs_for_7_days_by_default() -> None:
+    assert issubclass(WorkerSettings, JobRunRetentionSettings)
+    assert JobRunRetentionSettings().job_runs_retention == timedelta(days=7)
+
+
+def test_the_retention_of_job_runs_can_be_configured(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("JOB_RUNS_RETENTION_SECONDS", "7201")
+
+    assert JobRunRetentionSettings.from_env().job_runs_retention == timedelta(seconds=7201)
 
 
 def test_the_api_needs_the_gemini_key_and_answers_with_a_light_gemini_model_by_default(

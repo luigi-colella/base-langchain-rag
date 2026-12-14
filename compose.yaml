@@ -36,6 +36,7 @@ x-schedule-environment: &schedule-environment
   # (docs/architecture.md#maintenance).
   RECONCILE_INTERVAL_SECONDS: ${RECONCILE_INTERVAL_SECONDS:-}
   PURGE_EXPIRED_INTERVAL_SECONDS: ${PURGE_EXPIRED_INTERVAL_SECONDS:-}
+  PURGE_JOB_RUNS_INTERVAL_SECONDS: ${PURGE_JOB_RUNS_INTERVAL_SECONDS:-}
 
 x-healthcheck-timing: &healthcheck-timing
   interval: 10s
@@ -119,6 +120,7 @@ services:
       INGEST_CONCURRENCY: ${INGEST_CONCURRENCY:-}
       INGEST_MAX_ATTEMPTS: ${INGEST_MAX_ATTEMPTS:-}
       INGEST_TIMEOUT_SECONDS: ${INGEST_TIMEOUT_SECONDS:-}
+      JOB_RUNS_RETENTION_SECONDS: ${JOB_RUNS_RETENTION_SECONDS:-}
     healthcheck:
       test: ["CMD", "python", "-m", "base_langchain_rag.worker.healthcheck"]
       <<: *healthcheck-timing

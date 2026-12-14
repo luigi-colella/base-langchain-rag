@@ -26,6 +26,7 @@ def test_queue_names_state_their_origin() -> None:
         "api.documents.ingest",
         "scheduler.documents.reconcile",
         "scheduler.uploads.purge-expired",
+        "scheduler.jobs.purge-runs",
     ]
     assert Queue.DOCUMENTS_INGEST.dead_letter_queue == "api.documents.ingest.dlq"
     assert not Queue.DOCUMENTS_INGEST.is_scheduled

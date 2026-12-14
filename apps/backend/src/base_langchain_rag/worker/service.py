@@ -24,7 +24,7 @@ from base_langchain_rag.messaging.queues import Queue
 from base_langchain_rag.messaging.rabbitmq import RabbitMQ
 from base_langchain_rag.settings import WorkerSettings
 from base_langchain_rag.worker.ingest import IngestHandler
-from base_langchain_rag.worker.maintenance import Reconciler, purge_expired_uploads
+from base_langchain_rag.worker.maintenance import JobRunPurger, Reconciler, purge_expired_uploads
 from base_langchain_rag.worker.scheduled import JobWork, ScheduledJobHandler
 
 SCHEDULED_JOB_PREFETCH = 1
@@ -74,6 +74,7 @@ async def run_worker(
                 max_attempts=settings.ingest_max_attempts,
             ),
             Queue.UPLOADS_PURGE_EXPIRED: purge_expired_uploads,
+            Queue.JOBS_PURGE_RUNS: JobRunPurger(retention=settings.job_runs_retention),
         }
         connection = await broker.connection()
         await consume(

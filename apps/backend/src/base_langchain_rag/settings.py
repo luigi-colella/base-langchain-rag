@@ -105,6 +105,8 @@ class ScheduleSettings(_Settings):
     """Interval of `scheduler.documents.reconcile`."""
     purge_expired_interval_seconds: int = Field(default=900, ge=1)
     """Interval of `scheduler.uploads.purge-expired`."""
+    purge_job_runs_interval_seconds: int = Field(default=3600, ge=1)
+    """Interval of `scheduler.jobs.purge-runs`."""
 
     def interval(self, queue: Queue) -> timedelta:
         """Return the interval of a scheduler queue's Job; `ValueError` for any other queue."""
@@ -113,6 +115,8 @@ class ScheduleSettings(_Settings):
                 seconds = self.reconcile_interval_seconds
             case Queue.UPLOADS_PURGE_EXPIRED:
                 seconds = self.purge_expired_interval_seconds
+            case Queue.JOBS_PURGE_RUNS:
+                seconds = self.purge_job_runs_interval_seconds
             case _:
                 message = f"{queue.value} is not a scheduler queue"
                 raise ValueError(message)
@@ -122,6 +126,34 @@ class ScheduleSettings(_Settings):
     def intervals(self) -> dict[Queue, timedelta]:
         """The interval of every scheduled Job, by queue."""
         return {queue: self.interval(queue) for queue in Queue if queue.is_scheduled}
+
+
+class JobRunRetentionSettings(ScheduleSettings):
+    """How long the worker keeps the runs of scheduled Jobs (`JOB_RUNS_RETENTION_SECONDS`).
+
+    `scheduler.jobs.purge-runs` deletes older `job_runs` rows. The api's `/readyz` reads the last
+    run of every Job from them, so the retention must exceed two intervals of every Job.
+    """
+
+    job_runs_retention_seconds: int = Field(default=604_800, ge=1)
+    """Age after which a run is deleted from `job_runs` (7 days by default)."""
+
+    @model_validator(mode="after")
+    def _keep_runs_for_more_than_two_intervals(self) -> Self:
+        retention = self.job_runs_retention
+        short = [queue.value for queue, every in self.intervals.items() if retention <= 2 * every]
+        if short:
+            message = (
+                "job_runs_retention_seconds must exceed two intervals of every scheduled Job "
+                f"(JOB_RUNS_RETENTION_SECONDS): {', '.join(short)}"
+            )
+            raise ValueError(message)
+        return self
+
+    @property
+    def job_runs_retention(self) -> timedelta:
+        """`job_runs_retention_seconds` as a duration."""
+        return timedelta(seconds=self.job_runs_retention_seconds)
 
 
 class StuckDocumentSettings(_Settings):
@@ -228,9 +260,9 @@ class WorkerSettings(
     HeartbeatSettings,
     AiModelSettings,
     StuckDocumentSettings,
-    ScheduleSettings,
+    JobRunRetentionSettings,
 ):
-    """The worker service (`INGEST_*`)."""
+    """The worker service (`INGEST_*`, `JOB_RUNS_RETENTION_SECONDS`)."""
 
     ingest_concurrency: int = Field(default=1, ge=1)
     """Ingest jobs the worker runs at the same time (the prefetch of its channel)."""

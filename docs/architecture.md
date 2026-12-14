@@ -19,7 +19,7 @@ flowchart LR
   api -->|SSE| caddy
   api --> pg[(postgres<br/>pgvector + full-text)]
   api -->|api.documents.ingest| mq{{rabbitmq}}
-  scheduler[scheduler<br/>APScheduler] -->|scheduler.documents.reconcile<br/>scheduler.uploads.purge-expired| mq
+  scheduler[scheduler<br/>APScheduler] -->|scheduler.documents.reconcile<br/>scheduler.uploads.purge-expired<br/>scheduler.jobs.purge-runs| mq
   mq --> worker[worker<br/>ingestion + maintenance]
   worker --> pg
   worker -->|retry| mq
@@ -83,6 +83,7 @@ All queues are quorum queues with a delivery limit and a dead-letter queue `<que
 | `api.documents.ingest` | api (upload confirmed, Retry, Retry all failed, Replace); worker retries and reconciliation also republish here | Split, embed, index; `indexed` on success. Transient errors: republish with exponential backoff, then `failed`. Permanent errors: `failed`. Row not yet visible: retry after 2, 4, 8 s, then discard. Poison message: dead-lettered. |
 | `scheduler.documents.reconcile` | scheduler, every 15 minutes | Take the dead letters of `api.documents.ingest` and fail their Documents; fail stuck Documents out of attempts; republish the other stuck Documents. |
 | `scheduler.uploads.purge-expired` | scheduler, every 15 minutes | Delete expired Pending Uploads. |
+| `scheduler.jobs.purge-runs` | scheduler, every hour | Delete the `job_runs` rows older than `JOB_RUNS_RETENTION_SECONDS` (7 days). |
 
 Queues, dead-letter queues and policies are declared in `infra/rabbitmq/definitions.json`, imported at broker start. Idempotency, liveness and job freshness: [Maintenance](#maintenance).
 
@@ -220,7 +221,7 @@ The splitter writes a Chunk's heading path (`Installation › Requirements`) fro
 
 ## Maintenance
 
-The scheduler (`base_langchain_rag.scheduler`) runs one APScheduler timetable per scheduler queue, every `RECONCILE_INTERVAL_SECONDS` and `PURGE_EXPIRED_INTERVAL_SECONDS` (15 minutes by default). Slots are aligned on whole multiples of the interval since the Unix epoch, so any scheduler instance gives a slot the same idempotency key; each Job is also published at start for the current slot. A Job the broker does not confirm is logged and published again at the next slot (FM-51).
+The scheduler (`base_langchain_rag.scheduler`) runs one APScheduler timetable per scheduler queue, every `RECONCILE_INTERVAL_SECONDS`, `PURGE_EXPIRED_INTERVAL_SECONDS` (15 minutes by default) and `PURGE_JOB_RUNS_INTERVAL_SECONDS` (one hour by default). Slots are aligned on whole multiples of the interval since the Unix epoch, so any scheduler instance gives a slot the same idempotency key; each Job is also published at start for the current slot. A Job the broker does not confirm is logged and published again at the next slot (FM-51).
 
 The worker consumes the scheduler queues with prefetch 1 and handles a Job in one transaction:
 
@@ -229,11 +230,12 @@ The worker consumes the scheduler queues with prefetch 1 and handles a Job in on
 3. **Work.**
    - *Reconcile.* Up to 100 dead letters of `api.documents.ingest` are taken from its DLQ: each one fails its Document if the Document is still `pending` or `processing` and has not changed status since the job died (RabbitMQ records the time in the `x-death` header, to the second). Then the Documents stuck in `pending` or `processing` for longer than `DOCUMENTS_STUCK_AFTER_SECONDS` fail if they used `INGEST_MAX_ATTEMPTS` attempts, and are otherwise republished to `api.documents.ingest` with their next attempt number and their stuck timer restarted (FM-21).
    - *Purge expired.* Pending Uploads whose `expires_at` has passed are deleted.
+   - *Purge runs.* The `job_runs` rows completed more than `JOB_RUNS_RETENTION_SECONDS` ago (7 days by default) are deleted, the count logged. The worker refuses to start unless the retention exceeds two intervals of every scheduled Job (FM-66), so `/readyz` still finds each Job's last run, and the Job's own run and every recent one are kept. A copy of a Job whose key was deleted is older than one interval, so the stale check skips it before the claim (FM-22).
 4. **Commit, then settle.** The dead letters are acked after the commit and the message after that. Any failure rolls the whole Job back, puts the dead letters back in the DLQ and requeues the message (FM-52).
 
 The scheduler has no database access: it only publishes. Its timetables use `coalesce=True` and a `misfire_grace_time` of one interval, and each message expires after one interval, so Jobs never pile up while the worker is down. The worker and the scheduler run no web server; their liveness is a heartbeat file, and the api's `/readyz` reports them through the queue consumers and `job_runs` ([Health](#health)). A new periodic need (data retention, re-indexing, a sync) becomes a new scheduler queue and worker handler.
 
-**Why:** some failures send no event (a lost ingest message, a failure the worker could not record, broker state lost in maintenance, Pending Uploads never confirmed), so something must compare expected and actual state on a schedule and repair it without a person. Deciding *when* is kept apart from doing the work, and every Job is safe under duplicates, concurrent workers, crashes and long outages.
+**Why:** some failures send no event (a lost ingest message, a failure the worker could not record, broker state lost in maintenance, Pending Uploads never confirmed), so something must compare expected and actual state on a schedule and repair it without a person. Deciding *when* is kept apart from doing the work, and every Job is safe under duplicates, concurrent workers, crashes and long outages. `job_runs` gains one row per Job and slot, so a Job of its own deletes old runs; it runs hourly because the retention is counted in days, and its rows are few.
 
 ## Documents api
 

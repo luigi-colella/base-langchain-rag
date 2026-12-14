@@ -13,6 +13,7 @@ class Queue(StrEnum):
     DOCUMENTS_INGEST = "api.documents.ingest"
     DOCUMENTS_RECONCILE = "scheduler.documents.reconcile"
     UPLOADS_PURGE_EXPIRED = "scheduler.uploads.purge-expired"
+    JOBS_PURGE_RUNS = "scheduler.jobs.purge-runs"
 
     @property
     def dead_letter_queue(self) -> str:
