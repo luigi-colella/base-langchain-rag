@@ -1,4 +1,4 @@
-// Generates src/api/schema.ts, the types of the api client, from openapi.json (ADR-0022).
+// Generates src/api/schema.ts, the types of the api client, from openapi.json (ADR-0040).
 // Run `npm run generate:api`, which first writes openapi.json from the backend's routes.
 import { writeFile } from 'node:fs/promises'
 import openapiTS, { astToString } from 'openapi-typescript'

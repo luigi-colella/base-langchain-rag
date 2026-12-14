@@ -25,14 +25,14 @@ jobs:
     timeout-minutes: 15
     defaults:
       run:
-        working-directory: backend
+        working-directory: apps/backend
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2 (no floating major tag is published)
         with:
-          working-directory: backend
+          working-directory: apps/backend
           enable-cache: true
       - name: Install dependencies
         run: uv sync --locked
@@ -51,19 +51,19 @@ jobs:
     timeout-minutes: 15
     defaults:
       run:
-        working-directory: frontend
+        working-directory: apps/frontend
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version-file: frontend/.nvmrc
+          node-version-file: apps/frontend/.nvmrc
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: apps/frontend/package-lock.json
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2 (no floating major tag is published)
         with:
-          working-directory: backend
+          working-directory: apps/backend
           enable-cache: true
       - name: Install dependencies
         run: npm ci
@@ -86,16 +86,16 @@ jobs:
     timeout-minutes: 20
     defaults:
       run:
-        working-directory: frontend
+        working-directory: apps/frontend
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version-file: frontend/.nvmrc
+          node-version-file: apps/frontend/.nvmrc
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: apps/frontend/package-lock.json
       - name: Install dependencies
         run: npm ci
       - name: Screenshot tests in the Playwright image (ADR-0037)
@@ -106,8 +106,8 @@ jobs:
         with:
           name: visual-report
           path: |
-            frontend/playwright-report/
-            frontend/test-results/
+            apps/frontend/playwright-report/
+            apps/frontend/test-results/
           retention-days: 7
 
   stack:
@@ -203,16 +203,16 @@ jobs:
         run: docker compose up -d --wait --wait-timeout 180
       - uses: actions/setup-node@v7
         with:
-          node-version-file: frontend/.nvmrc
+          node-version-file: apps/frontend/.nvmrc
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: apps/frontend/package-lock.json
       - name: Install dependencies and Chromium
-        working-directory: frontend
+        working-directory: apps/frontend
         run: |
           npm ci
           npx playwright install --with-deps chromium
       - name: Playwright
-        working-directory: frontend
+        working-directory: apps/frontend
         run: npm run e2e
       - name: Keep the Playwright report
         if: failure()
@@ -220,8 +220,8 @@ jobs:
         with:
           name: playwright-report
           path: |
-            frontend/playwright-report/
-            frontend/test-results/
+            apps/frontend/playwright-report/
+            apps/frontend/test-results/
           retention-days: 7
       - name: Show the services and their logs
         if: failure()

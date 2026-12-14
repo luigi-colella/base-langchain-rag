@@ -9,7 +9,7 @@ import pytest
 
 from base_langchain_rag.messaging.queues import Queue
 
-DEFINITIONS = Path(__file__).parents[3] / "infra" / "rabbitmq" / "definitions.json"
+DEFINITIONS = Path(__file__).parents[4] / "infra" / "rabbitmq" / "definitions.json"
 
 
 @pytest.fixture(scope="module")

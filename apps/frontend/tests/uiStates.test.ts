@@ -6,12 +6,12 @@ import { expect, test } from 'vitest'
 // starts with its ID (ADR-0037). This test keeps the two in step.
 
 const FRONTEND = join(import.meta.dirname, '..')
-const CATALOGUE = join(FRONTEND, '..', 'docs', 'ui-states.md')
+const CATALOGUE = join(FRONTEND, '..', '..', 'docs', 'ui-states.md')
 const VISUAL = join(FRONTEND, 'visual')
 
 /** The IDs of the catalogue, with the test file each row names. */
 function catalogued(): Map<string, string> {
-  const rows = readFileSync(CATALOGUE, 'utf8').matchAll(/^\| (U[IT]-\d{2}) \|.*\| `frontend\/visual\/([^`]+)` \|$/gm)
+  const rows = readFileSync(CATALOGUE, 'utf8').matchAll(/^\| (U[IT]-\d{2}) \|.*\| `apps\/frontend\/visual\/([^`]+)` \|$/gm)
   return new Map(Array.from(rows, ([, id = '', file = '']) => [id, file]))
 }
 
