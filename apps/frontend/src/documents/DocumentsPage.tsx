@@ -64,6 +64,17 @@ function DocumentLink({ document }: { document: DocumentSummary }) {
   )
 }
 
+/**
+ * A column's minimum width on a mobile viewport, narrower than the 688 px breakpoint where the
+ * app layout switches to its mobile mode, and none on a wider one. A table narrower than its
+ * columns' minimum widths scrolls horizontally, instead of squeezing them until a status
+ * indicator breaks its words anywhere. The clamp is 0 at 688 px and wider, so the desktop layout
+ * stays as it was.
+ */
+function mobileMinWidth(pixels: number): string {
+  return `clamp(0px, (688px - 100vw) * 1000, ${String(pixels)}px)`
+}
+
 function columns(onAction: (action: RowAction, document: DocumentSummary) => void) {
   const definitions: TableProps.ColumnDefinition<DocumentSummary>[] = [
     {
@@ -83,10 +94,12 @@ function columns(onAction: (action: RowAction, document: DocumentSummary) => voi
           </>
         ),
       isRowHeader: true,
+      minWidth: mobileMinWidth(160),
     },
-    { id: 'status', header: 'Status', cell: (document) => <DocumentStatus document={document} /> },
-    { id: 'size', header: 'Size', cell: (document) => formatSize(document.size_bytes) },
-    { id: 'uploaded', header: 'Uploaded', cell: (document) => formatDateTime(document.created_at) },
+    // Wide enough for the longest status on one line: "Processing, taking longer than expected".
+    { id: 'status', header: 'Status', cell: (document) => <DocumentStatus document={document} />, minWidth: mobileMinWidth(340) },
+    { id: 'size', header: 'Size', cell: (document) => formatSize(document.size_bytes), minWidth: mobileMinWidth(88) },
+    { id: 'uploaded', header: 'Uploaded', cell: (document) => formatDateTime(document.created_at), minWidth: mobileMinWidth(200) },
     {
       id: 'actions',
       header: 'Actions',
