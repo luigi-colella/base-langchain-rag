@@ -1,8 +1,8 @@
 """Alembic migrations: configuration and the `migrate` service entry point.
 
 The `migrate` service runs `python -m base_langchain_rag.db.migrate`, applies every pending
-migration, then exits. Developers use the Alembic CLI with `apps/backend/alembic.ini`, which points at
-the same script location.
+migration, then exits. Developers use the Alembic CLI with `apps/backend/alembic.ini`, which
+points at the same script location.
 """
 
 from alembic import command
