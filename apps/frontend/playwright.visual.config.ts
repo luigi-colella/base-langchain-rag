@@ -23,7 +23,11 @@ export default defineConfig({
   fullyParallel: true,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : [['list'], ['html', { open: 'never' }]],
   expect: {
-    toHaveScreenshot: { animations: 'disabled', caret: 'hide', scale: 'css' },
+    // `threshold` is the per-pixel colour difference to ignore. Playwright's default, 0.2, misses
+    // a change to the page behind an open modal: its backdrop dims the page, so the difference
+    // shrinks. A label changed behind a dialog fails from 0.125 down and passes from 0.14 up;
+    // 0.1 keeps a margin and the rendering in the pinned image gives no false positives at it.
+    toHaveScreenshot: { animations: 'disabled', caret: 'hide', scale: 'css', threshold: 0.1 },
   },
   use: {
     trace: 'retain-on-failure',
