@@ -89,6 +89,7 @@ Why: a push leaves the machine only when everything that can be checked determin
 
 * Every change reaches `main` through a pull request. It is made on a short-lived branch from `origin/main` named `<author>/<slug>`, where the author is the person or tool that makes it (for example `claude/delete-conversations` or `renovate/...`); a session given a branch name uses it.
 * Before every push the branch is rebased on `origin/main` and passes the pre-push gate. Only a pull request's own branch is ever force-pushed (`--force-with-lease`), to bring it up to date with `main`.
+* An Issue follows `.github/ISSUE_TEMPLATE/task.md`, so that it carries what the implementer needs without asking: the rules in force, the decisions taken and how each criterion is proven.
 * The pull request title is a [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) subject; the description follows `.github/pull_request_template.md` and links its Issue with `Closes #N`.
 * The ruleset on `main` requires a pull request, the CI jobs as status checks in strict mode (they pass on a branch up to date with `main`) and linear history, and blocks force pushes and deletion.
 * The maintainer reviews every pull request and merges it with squash, so each change is one commit on `main` whose subject is the pull request title. Merge commits, rebase merges and auto-merge are disabled; merged branches are deleted.
