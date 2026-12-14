@@ -1,4 +1,7 @@
-"""The OpenAPI document that the frontend's API client is generated from (ADR-0040)."""
+"""The OpenAPI document that the frontend's API client is generated from.
+
+See docs/architecture.md#api-client.
+"""
 
 import json
 import runpy

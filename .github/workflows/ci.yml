@@ -1,6 +1,7 @@
-# CI on every pull request to main and every push to main (ADR-0039). It runs the same checks
-# as the pre-push hook (ADR-0037) in a clean environment. Its jobs are required status checks
-# in strict mode: a pull request merges only when they pass on a branch up to date with main.
+# CI on every pull request to main and every push to main (docs/development.md#git-workflow). It
+# runs the same checks as the pre-push hook (docs/development.md#quality-gate) in a clean
+# environment. Its jobs are required status checks in strict mode: a pull request merges only when
+# they pass on a branch up to date with main.
 name: CI
 
 on:
@@ -67,7 +68,7 @@ jobs:
           enable-cache: true
       - name: Install dependencies
         run: npm ci
-      - name: API client up to date with the api (ADR-0031)
+      - name: API client up to date with the api
         run: |
           npm run generate:api
           git diff --exit-code -- openapi.json src/api/schema.ts
@@ -98,7 +99,7 @@ jobs:
           cache-dependency-path: apps/frontend/package-lock.json
       - name: Install dependencies
         run: npm ci
-      - name: Screenshot tests in the Playwright image (ADR-0037)
+      - name: Screenshot tests in the Playwright image
         run: npm run visual
       - name: Keep the Playwright report and the screenshot diffs
         if: failure()
@@ -191,7 +192,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Create .env with throwaway passwords
-        # Deterministic fake models replace Gemini (ADR-0032), so no Gemini key is needed.
+        # Deterministic fake models replace Gemini (docs/architecture.md#fake-models), so no Gemini
+        # key is needed.
         run: |
           cp .env.example .env
           sed -i "s/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=$(openssl rand -hex 16)/" .env

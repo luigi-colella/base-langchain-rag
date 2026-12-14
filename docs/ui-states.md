@@ -1,6 +1,6 @@
 # UI catalogue
 
-Every state of the UI and every flow through it, with the screenshot test that covers it ([ADR-0037](adr/0037-quality-gates-with-screenshot-tests-of-the-ui.md)). A screenshot test compares the whole page, on a desktop and on a mobile viewport, with a baseline committed in `apps/frontend/visual/__screenshots__/`.
+Every state of the UI and every flow through it, with the screenshot test that covers it ([Screenshot tests](development.md#screenshot-tests)). A screenshot test compares the whole page, on a desktop and on a mobile viewport, with a baseline committed in `apps/frontend/visual/__screenshots__/`.
 
 * A **state** (`UI-NN`) is a screen in one condition: empty, loading, failed, with a dialog open. Its test takes one screenshot.
 * A **flow** (`UT-NN`) is a sequence of user actions that changes the UI several times. Its test takes a screenshot after every step, so that each intermediate state is checked, not only the last one.

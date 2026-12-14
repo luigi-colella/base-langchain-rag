@@ -1,4 +1,6 @@
-"""Hybrid retrieval of Chunks with the retrieval cutoff (ADR-0009, ADR-0030).
+"""Hybrid retrieval of Chunks with the retrieval cutoff.
+
+See docs/architecture.md#retrieval.
 
 `PGVectorStore` runs a vector search and a full-text search and fuses the two rankings. A
 fused score only tells a Chunk's rank, not its relevance, so the cutoff applies to the raw

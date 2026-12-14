@@ -1,4 +1,7 @@
-"""FM-42: a file with a link reference definition is rejected (ADR-0029)."""
+"""FM-42: a file with a link reference definition is rejected.
+
+See docs/architecture.md#supported-markdown.
+"""
 
 from fakes import unsupported_markdown_message
 

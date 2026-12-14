@@ -1,10 +1,13 @@
-"""Deterministic stand-ins for the AI models, for end-to-end tests only (ADR-0032).
+"""Deterministic stand-ins for the AI models, for end-to-end tests only.
+
+See docs/architecture.md#fake-models.
 
 With `FAKE_AI_MODELS=true` the api and the worker embed with `fake_embeddings()` and the api
 answers with `FakeChatModel`: no network, no credentials, the same results on every run. The
 fake vectors of two different texts are nearly orthogonal, so a Chunk passes the retrieval
-cutoff only through full-text search (every word of the Question in the Chunk, ADR-0030):
-such a Question gets a Supported Answer citing `[1]`, any other one is Not found.
+cutoff only through full-text search (every word of the Question in the Chunk,
+docs/architecture.md#retrieval): such a Question gets a Supported Answer citing `[1]`, any other one
+is Not found.
 """
 
 import re

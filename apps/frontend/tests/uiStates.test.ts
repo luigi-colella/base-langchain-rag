@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { expect, test } from 'vitest'
 
 // docs/ui-states.md lists every UI state and flow; each one has a screenshot test whose title
-// starts with its ID (ADR-0037). This test keeps the two in step.
+// starts with its ID (docs/development.md#screenshot-tests). This test keeps the two in step.
 
 const FRONTEND = join(import.meta.dirname, '..')
 const CATALOGUE = join(FRONTEND, '..', '..', 'docs', 'ui-states.md')

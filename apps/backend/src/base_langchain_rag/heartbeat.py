@@ -1,4 +1,4 @@
-"""Liveness of the services that run no HTTP server (ADR-0016).
+"""Liveness of the services that run no HTTP server (docs/architecture.md#maintenance).
 
 A service touches its heartbeat file on every loop; the Docker healthcheck reports it unhealthy
 when the file is missing or older than the allowed age.

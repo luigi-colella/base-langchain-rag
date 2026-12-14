@@ -1,6 +1,7 @@
-// Run the screenshot tests in the official Playwright image (ADR-0037), whatever the machine:
-// build the app, then run Playwright in a container of the image whose version is the installed
-// @playwright/test. Arguments go to Playwright, e.g. `--update-snapshots` or a test file.
+// Run the screenshot tests in the official Playwright image (docs/development.md#screenshot-tests),
+// whatever the machine: build the app, then run Playwright in a container of the image whose
+// version is the installed @playwright/test. Arguments go to Playwright, e.g. `--update-snapshots`
+// or a test file.
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'

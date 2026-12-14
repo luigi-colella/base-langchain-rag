@@ -16,7 +16,7 @@ Where a Document is in its life: `pending` (waiting for ingestion), `processing`
 An uploaded file that contains `<script>` elements and waits for the user to confirm their removal. Expires after one hour. Not a Document yet.
 
 **Unsupported Markdown**
-Markdown that the splitter cannot process correctly yet, such as code blocks and tables (ADR-0029). An upload that contains any is rejected, naming each element and its lines.
+Markdown that the splitter cannot process correctly yet, such as code blocks and tables ([Supported Markdown](architecture.md#supported-markdown)). An upload that contains any is rejected, naming each element and its lines.
 
 **Fingerprint**
 The SHA-256 of a Document's normalized text. Two Documents with the same Fingerprint are Duplicates.
@@ -29,7 +29,7 @@ A passage of a Document produced by heading-aware splitting, carrying its headin
 _Avoid_: segment, node, split
 
 **Conversation**
-A sequence of Questions and Answers. Follow-up Questions are interpreted in its context. Deleting it removes its Questions, Answers and Citations; only its id stays, marked as deleted, so that old links say "Conversation deleted" (ADR-0036).
+A sequence of Questions and Answers. Follow-up Questions are interpreted in its context. Deleting it removes its Questions, Answers and Citations; only its id stays, marked as deleted, so that old links say "Conversation deleted" ([Conversation deletion](architecture.md#conversation-deletion)).
 _Avoid_: thread (that is the streaming transport's term), chat session
 
 **Question**
@@ -46,7 +46,7 @@ A `[n]` marker in an Answer pointing to a Chunk retrieved for that Question. A C
 The reliability signal of an Answer: **Supported** (every Citation valid, at least one), **Unsupported** (no valid Citation), **Not found** (Abstention).
 
 **Retrieval Cutoff**
-The test a retrieved Chunk must pass to reach the model: cosine similarity to the query at or above `RETRIEVAL_MIN_SIMILARITY`, or a full-text match of every word of the query (ADR-0030).
+The test a retrieved Chunk must pass to reach the model: cosine similarity to the query at or above `RETRIEVAL_MIN_SIMILARITY`, or a full-text match of every word of the query ([Retrieval](architecture.md#retrieval)).
 
 **Abstention**
 The system declining to answer because no retrieved Chunk passes the retrieval cutoff, or the documents do not contain the answer. Shown as "Not found in your documents".

@@ -1,1 +1,1 @@
-"""Messaging over RabbitMQ (ADR-0015)."""
+"""Messaging over RabbitMQ (docs/architecture.md#queues)."""

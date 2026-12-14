@@ -1,4 +1,7 @@
-"""FM-41: a file with a nested list or a list item of several blocks is rejected (ADR-0029)."""
+"""FM-41: a file with a nested list or a list item of several blocks is rejected.
+
+See docs/architecture.md#supported-markdown.
+"""
 
 from fakes import unsupported_markdown_message
 

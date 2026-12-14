@@ -1,4 +1,4 @@
-"""The messages that travel on the job queues (ADR-0015)."""
+"""The messages that travel on the job queues (docs/architecture.md#queues)."""
 
 import uuid
 from datetime import datetime
@@ -61,7 +61,7 @@ class ScheduledJob(_Job):
     """A maintenance Job for one slot of its schedule: the body of a `scheduler.*` message.
 
     `idempotency_key` is `<queue>:<slot>`; the worker records it in `job_runs`, so the Job's work
-    is done at most once whatever the number of copies (ADR-0016).
+    is done at most once whatever the number of copies (docs/architecture.md#maintenance).
     """
 
     kind = "a scheduled job"

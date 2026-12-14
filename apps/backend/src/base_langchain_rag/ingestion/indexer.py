@@ -1,4 +1,4 @@
-"""Indexing a Document's Chunks for hybrid search (ADR-0009).
+"""Indexing a Document's Chunks for hybrid search (docs/architecture.md#ingestion).
 
 `PGVectorStore` writes the `chunks` table, filling `content_tsv` for full-text search, and
 LangChain's indexing API with `SQLRecordManager` makes re-indexing idempotent: a redelivered or

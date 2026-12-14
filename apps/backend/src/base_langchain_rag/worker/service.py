@@ -1,4 +1,6 @@
-"""The worker: consumes the job queues until SIGTERM (ADR-0015, ADR-0016).
+"""The worker: consumes the job queues until SIGTERM.
+
+See docs/architecture.md#queues and docs/architecture.md#maintenance.
 
 Ingest jobs run `INGEST_CONCURRENCY` at a time; scheduled Jobs one at a time (prefetch 1, and
 their queues have a single active consumer, so one worker runs them across the deployment).
@@ -26,7 +28,7 @@ from base_langchain_rag.worker.maintenance import Reconciler, purge_expired_uplo
 from base_langchain_rag.worker.scheduled import JobWork, ScheduledJobHandler
 
 SCHEDULED_JOB_PREFETCH = 1
-"""Scheduled Jobs run one at a time (ADR-0016)."""
+"""Scheduled Jobs run one at a time (docs/architecture.md#maintenance)."""
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +43,7 @@ async def run_worker(
     """Consume ingest and scheduled jobs until `stop` is set, by default on SIGTERM or SIGINT.
 
     `embeddings` replaces the Gemini model and `clock` the current time, for tests. With
-    `FAKE_AI_MODELS` the embeddings are deterministic fakes (ADR-0032).
+    `FAKE_AI_MODELS` the embeddings are deterministic fakes (docs/architecture.md#fake-models).
     """
     if settings.fake_ai_models:
         logger.warning("FAKE_AI_MODELS is on: Documents get fake embeddings, for end-to-end tests")

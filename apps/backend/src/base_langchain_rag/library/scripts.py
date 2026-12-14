@@ -1,4 +1,4 @@
-"""Finding and removing `<script>` elements in raw HTML (ADR-0013).
+"""Finding and removing `<script>` elements in raw HTML (docs/architecture.md#scripts).
 
 The file is parsed as CommonMark with markdown-it-py. Only raw HTML counts: HTML blocks and
 inline HTML tags. A `<script>` shown inside a code block or an inline code span is text and is

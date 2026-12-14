@@ -1,4 +1,4 @@
-"""The worker's handler of scheduled Jobs (ADR-0016).
+"""The worker's handler of scheduled Jobs (docs/architecture.md#maintenance).
 
 A scheduled Job is done at most once in effect, and never late:
 

@@ -4,7 +4,7 @@ How to run base-langchain-rag on a server and keep it running. The services and 
 
 ## Target
 
-Any Linux host with Docker Engine 25 or later and the Compose plugin ([ADR-0005](adr/0005-portable-docker-compose-stack.md)). The whole application is `compose.yaml`: Caddy, the api, the worker, the scheduler, PostgreSQL with pgvector, RabbitMQ and the one-shot `migrate`. It runs on one host; the api must stay a single container (see [Configuration](#configuration)).
+Any Linux host with Docker Engine 25 or later and the Compose plugin ([Services](architecture.md#services)). The whole application is `compose.yaml`: Caddy, the api, the worker, the scheduler, PostgreSQL with pgvector, RabbitMQ and the one-shot `migrate`. It runs on one host; the api must stay a single container (see [Configuration](#configuration)).
 
 ## Prerequisites and sizing
 
@@ -18,20 +18,20 @@ Any Linux host with Docker Engine 25 or later and the Compose plugin ([ADR-0005]
 `docker compose` reads `.env` next to `compose.yaml`; `.env.example` lists every variable with its default. Each service receives only the variables it needs: the scheduler, for example, gets no database credentials. Restrict the file to its owner (`chmod 600 .env`).
 
 - `POSTGRES_PASSWORD` and `RABBITMQ_PASSWORD` are required. Use long random values (for example `openssl rand -hex 32`).
-- `GOOGLE_API_KEY` is required: the worker embeds every Document, and the api embeds every Question and runs the Gemini chat model, through the Gemini API ([ADR-0006](adr/0006-gemini-models-through-langchain.md)).
+- `GOOGLE_API_KEY` is required: the worker embeds every Document, and the api embeds every Question and runs the Gemini chat model, through the Gemini API ([Models](architecture.md#models)).
 - `CHAT_MODEL` (default `google_genai:gemini-3.5-flash-lite`) is the model that rewrites follow-up Questions and writes the Answers, in LangChain's `<provider>:<model>` notation. The default is a light model, chosen for latency, cost and request quotas; a larger model (for example `google_genai:gemini-3.8-flash`) may cite and abstain more reliably, which LangSmith evaluations on the deployment's own Questions show ([`docs/evals.md`](evals.md)). Another provider needs its LangChain integration package in the backend image and its own credentials in the api's environment; the api refuses to start with an unknown provider or a missing package. Each Answer records the model that wrote it. The embedding model is not configurable: changing it means re-indexing every Document.
-- `RETRIEVAL_MIN_SIMILARITY` (default 0.60) and `RETRIEVAL_TOP_K` (default 6) set the retrieval cutoff ([ADR-0030](adr/0030-retrieval-cutoff-on-similarity-or-keyword-match.md)): raise the similarity to answer "Not found" more often, lower it to let weaker matches reach the model.
-- `RECONCILE_INTERVAL_SECONDS` and `PURGE_EXPIRED_INTERVAL_SECONDS` (default 900) are the intervals of the scheduled maintenance Jobs ([ADR-0016](adr/0016-scheduler-and-idempotent-worker-jobs.md)); the api, the worker and the scheduler must agree on them, which `compose.yaml` ensures. `DOCUMENTS_STUCK_AFTER_SECONDS` (default 900) is the time after which a Document in ingestion can be retried by the user and is queued again by reconciliation; keep it above `INGEST_TIMEOUT_SECONDS` plus the longest retry backoff (80 seconds with the default `INGEST_MAX_ATTEMPTS`, never more than 10 minutes), or reconciliation may queue again a Document that is only waiting for its retry (harmless, but it counts an extra attempt).
+- `RETRIEVAL_MIN_SIMILARITY` (default 0.60) and `RETRIEVAL_TOP_K` (default 6) set the retrieval cutoff ([Retrieval](architecture.md#retrieval)): raise the similarity to answer "Not found" more often, lower it to let weaker matches reach the model.
+- `RECONCILE_INTERVAL_SECONDS` and `PURGE_EXPIRED_INTERVAL_SECONDS` (default 900) are the intervals of the scheduled maintenance Jobs ([Maintenance](architecture.md#maintenance)); the api, the worker and the scheduler must agree on them, which `compose.yaml` ensures. `DOCUMENTS_STUCK_AFTER_SECONDS` (default 900) is the time after which a Document in ingestion can be retried by the user and is queued again by reconciliation; keep it above `INGEST_TIMEOUT_SECONDS` plus the longest retry backoff (80 seconds with the default `INGEST_MAX_ATTEMPTS`, never more than 10 minutes), or reconciliation may queue again a Document that is only waiting for its retry (harmless, but it counts an extra attempt).
 - `INGEST_CONCURRENCY` (default 1) is the number of Documents the worker indexes at the same time; raise it only if the Gemini quota allows. `INGEST_MAX_ATTEMPTS` (default 5) bounds the retries after rate limits and timeouts, and `INGEST_TIMEOUT_SECONDS` (default 300) the time of one try.
 - `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD` take effect when the `postgres-data` volume is first created; changing them later requires changing the role in Postgres too.
 - The RabbitMQ user is written at every broker start from `RABBITMQ_USER` and `RABBITMQ_PASSWORD` (stored hashed). A node that imports definitions at boot creates no default user, and the committed `infra/rabbitmq/definitions.json` holds only the topology, never credentials; `infra/rabbitmq/entrypoint.sh` adds the user next to it.
 - `SITE_ADDRESS`, `HTTP_PORT` and `HTTPS_PORT` configure Caddy: see [TLS](#tls).
 - `IMAGE_TAG` (default `local`) tags the images `docker compose` builds, so a previous build can be kept beside a new one.
-- Rate limits are counted per client address in the api's memory ([ADR-0028](adr/0028-per-ip-rate-limits-in-the-api.md)): `RATE_LIMIT_API` for every `/api` route, `RATE_LIMIT_UPLOADS` for the routes that lead to embedding calls. They reset when the api restarts and assume a single api container.
+- Rate limits are counted per client address in the api's memory ([Rate limits](architecture.md#rate-limits)): `RATE_LIMIT_API` for every `/api` route, `RATE_LIMIT_UPLOADS` for the routes that lead to embedding calls. They reset when the api restarts and assume a single api container.
 - The api learns the client's address from the `X-Forwarded-For` header set by Caddy, and `compose.yaml` trusts that header from any peer (`FORWARDED_ALLOW_IPS=*`). Never publish the api's port beyond `127.0.0.1` with that setting, or clients can choose the address they are counted under.
 - Caddy refuses request bodies over 6 MB on `/api`, so oversized uploads never reach the api.
 - Answers stream over server-sent events through Caddy, which flushes `/api` responses at once. A run that answers a Question lives in the api process, so the api runs as one process (one container, uvicorn without workers). Stopping the api fails the Questions being answered (users are asked to ask again) and closes open event streams after 5 seconds; clients reconnect and replay what they missed.
-- `FAKE_AI_MODELS` is for end-to-end tests only ([ADR-0032](adr/0032-fake-ai-models-for-end-to-end-tests.md)): leave it empty in a deployment, or every Answer is a fixed text.
+- `FAKE_AI_MODELS` is for end-to-end tests only ([Fake models](architecture.md#fake-models)): leave it empty in a deployment, or every Answer is a fixed text.
 
 `compose.override.yaml` is for development: it publishes the api, Postgres and RabbitMQ on `127.0.0.1`. On a server, leave it out by passing `-f compose.yaml` to every command, or put `COMPOSE_FILE=compose.yaml` in `.env` so that plain `docker compose` reads only `compose.yaml`.
 
@@ -81,7 +81,7 @@ Health endpoints are served by the api and not exposed through Caddy. `/healthz`
 
 While the worker is down, uploads are accepted and wait as `pending`; the worker indexes them when it starts again. A Document stuck in ingestion for longer than `DOCUMENTS_STUCK_AFTER_SECONDS` is queued again by reconciliation and can be retried from the Documents page. A Document whose ingestion failed shows its reason and a Retry action.
 
-Conversations are kept until a user deletes one from the chat page. Deleting removes its Questions, Answers, Citations and stored stream events in one transaction and keeps only a row with its id and dates, so that old links say it was deleted ([ADR-0036](adr/0036-conversation-deletion.md)). Nothing removes Conversations automatically.
+Conversations are kept until a user deletes one from the chat page. Deleting removes its Questions, Answers, Citations and stored stream events in one transaction and keeps only a row with its id and dates, so that old links say it was deleted ([Conversation deletion](architecture.md#conversation-deletion)). Nothing removes Conversations automatically.
 
 ## TLS
 
@@ -93,7 +93,7 @@ Behind another reverse proxy or load balancer, Caddy sees that proxy's address a
 
 ## Gemini API key and data use
 
-The worker sends the text of every Document, and the api every Question, the retrieved Chunks and the conversation history, to Google's Gemini API ([ADR-0006](adr/0006-gemini-models-through-langchain.md)). Google's [Gemini API terms](https://ai.google.dev/gemini-api/terms) distinguish two cases:
+The worker sends the text of every Document, and the api every Question, the retrieved Chunks and the conversation history, to Google's Gemini API ([Models](architecture.md#models)). Google's [Gemini API terms](https://ai.google.dev/gemini-api/terms) distinguish two cases:
 
 * **Unpaid quota** (an API key of a Cloud project without an active billing account): Google uses prompts and responses to improve its products, and human reviewers may read them. Do not use it for confidential or personal data. Applications offered to users in the European Economic Area, Switzerland or the United Kingdom must use paid services.
 * **Paid services** (an API key of a Cloud project with an active Cloud Billing account): Google does not use prompts and responses to improve its products; it logs them for a limited time to detect abuse.
@@ -102,11 +102,11 @@ Create a key for this deployment only and restrict it to the Gemini API. Quotas 
 
 ## Tracing with LangSmith
 
-Tracing is off by default. Set `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY` to send a trace of every Question (each graph step, its prompts, retrieved Chunks and outputs) to LangSmith ([ADR-0019](adr/0019-observability-with-langsmith.md)). `LANGSMITH_ENDPOINT` defaults to the EU region (`https://eu.api.smith.langchain.com`); `LANGSMITH_PROJECT` names the project the traces go to. Traces contain document text and Questions and leave the deployment; deleting a Conversation does not delete its traces, which LangSmith keeps until their retention ends. Online evaluations are off unless configured in LangSmith; evaluating answer quality on the traces: [`docs/evals.md`](evals.md).
+Tracing is off by default. Set `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY` to send a trace of every Question (each graph step, its prompts, retrieved Chunks and outputs) to LangSmith ([Observability](architecture.md#observability)). `LANGSMITH_ENDPOINT` defaults to the EU region (`https://eu.api.smith.langchain.com`); `LANGSMITH_PROJECT` names the project the traces go to. Traces contain document text and Questions and leave the deployment; deleting a Conversation does not delete its traces, which LangSmith keeps until their retention ends. Online evaluations are off unless configured in LangSmith; evaluating answer quality on the traces: [`docs/evals.md`](evals.md).
 
 ### Retention
 
-LangSmith keeps each trace for the period of its [retention tier](https://docs.langchain.com/langsmith/usage-and-billing), then deletes it: base (14 days) or extended (several months). A trace moves to extended retention when an online evaluator or an automation rule with retention extension matches it, or when feedback sent through the API asks for it; extension is on by default for new evaluators and rules. Keep it off on each evaluator and rule unless traces must be kept longer ([ADR-0019](adr/0019-observability-with-langsmith.md)), or disable extended retention for the whole workspace. Traces added to a dataset become dataset examples, which are kept until they are deleted.
+LangSmith keeps each trace for the period of its [retention tier](https://docs.langchain.com/langsmith/usage-and-billing), then deletes it: base (14 days) or extended (several months). A trace moves to extended retention when an online evaluator or an automation rule with retention extension matches it, or when feedback sent through the API asks for it; extension is on by default for new evaluators and rules. Keep it off on each evaluator and rule unless traces must be kept longer ([Observability](architecture.md#observability)), or disable extended retention for the whole workspace. Traces added to a dataset become dataset examples, which are kept until they are deleted.
 
 ## Backups
 
@@ -143,6 +143,6 @@ Migrations only move the database forward. To roll back, check out the previous 
 * **No authentication.** Anyone who reaches the application can read, upload and delete every Document and read and delete every Conversation. Restrict who reaches ports 80 and 443: a firewall that admits known addresses, a VPN, or an authenticating reverse proxy in front of Caddy.
 * **Secrets.** `.env` holds the passwords and API keys; it is git-ignored and readable by its owner only. Postgres, RabbitMQ and the api are not published on a server (keep `compose.override.yaml` out); the RabbitMQ management UI is reachable only from the host through the development override.
 * **Containers.** The backend image runs as an unprivileged user. Caddy sets `X-Content-Type-Options` and `Referrer-Policy` and drops its `Server` header.
-* **Content.** `<script>` elements are removed from uploads after the user confirms ([ADR-0013](adr/0013-script-removal-at-upload.md)), and the document view shows Markdown and HTML as text, never rendered. Instructions written inside a Document are passed to the model as data (FM-27); whether a model follows them anyway can be checked with LangSmith evaluations.
-* **Abuse.** Per-address rate limits protect the Gemini quota ([ADR-0028](adr/0028-per-ip-rate-limits-in-the-api.md)); Caddy refuses bodies over 6 MB.
+* **Content.** `<script>` elements are removed from uploads after the user confirms ([Scripts](architecture.md#scripts)), and the document view shows Markdown and HTML as text, never rendered. Instructions written inside a Document are passed to the model as data (FM-27); whether a model follows them anyway can be checked with LangSmith evaluations.
+* **Abuse.** Per-address rate limits protect the Gemini quota ([Rate limits](architecture.md#rate-limits)); Caddy refuses bodies over 6 MB.
 * **Data leaving the host.** Document text and Questions go to Google ([Gemini API key and data use](#gemini-api-key-and-data-use)) and, with tracing on, to LangSmith ([Tracing with LangSmith](#tracing-with-langsmith)).

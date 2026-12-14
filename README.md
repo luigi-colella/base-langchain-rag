@@ -39,14 +39,14 @@ Details: [`docs/architecture.md`](docs/architecture.md).
 
 ## Repository layout
 
-Source code lives in `apps/` and `infra/`, documentation in `docs/` ([ADR-0040](docs/adr/0040-monorepo-layout-with-apps.md)).
+Source code lives in `apps/` and `infra/`, documentation in `docs/` ([Repository layout and tools](docs/development.md#repository-layout-and-tools)).
 
 | Path | Kind | Content |
 |---|---|---|
 | [`apps/backend/`](apps/backend/) | Source code | Python package `base_langchain_rag` (api, worker, scheduler, migrations) and its tests |
 | [`apps/frontend/`](apps/frontend/) | Source code | React + TypeScript SPA, its unit, screenshot and end-to-end tests |
 | [`infra/`](infra/) | Source code | Caddy and RabbitMQ configuration mounted by the compose stack |
-| [`docs/`](docs/) | Documentation | ADRs, architecture, glossary, failure modes, UI states, deployment, evaluations (see [Documentation](#documentation)) |
+| [`docs/`](docs/) | Documentation | Architecture, development, glossary, failure modes, UI states, deployment, evaluations (see [Documentation](#documentation)) |
 | Root | Configuration | Compose files, `.env.example`, repository tooling (pre-commit), CI (`.github/`) |
 
 ## Quick start
@@ -137,11 +137,11 @@ npm --prefix apps/frontend run visual        # screenshot tests, in the Playwrig
 npm --prefix apps/frontend run visual:update # accept new screenshots; review the changed images before committing
 ```
 
-Screenshot tests compare every state and flow of the UI listed in [`docs/ui-states.md`](docs/ui-states.md) with the baselines in `apps/frontend/visual/__screenshots__/`, on a desktop and a mobile viewport ([ADR-0037](docs/adr/0037-quality-gates-with-screenshot-tests-of-the-ui.md)). They run the production build against the unit tests' fake api, always in the official Playwright image, so the screenshots are the same on every machine. A failed comparison leaves the expected, actual and diff images in `apps/frontend/test-results/`.
+Screenshot tests compare every state and flow of the UI listed in [`docs/ui-states.md`](docs/ui-states.md) with the baselines in `apps/frontend/visual/__screenshots__/`, on a desktop and a mobile viewport ([Screenshot tests](docs/development.md#screenshot-tests)). They run the production build against the unit tests' fake api, always in the official Playwright image, so the screenshots are the same on every machine. A failed comparison leaves the expected, actual and diff images in `apps/frontend/test-results/`.
 
 Unit, screenshot and end-to-end tests fail on any console error or warning, uncaught exception or request without a response that the test does not declare.
 
-End-to-end tests drive Chromium against the compose stack on http://localhost (set `E2E_BASE_URL` for another address). They upload, replace and delete Documents whose names start with `e2e-`, and delete them afterwards. The chat tests need the stack started with deterministic fake models (`FAKE_AI_MODELS=true`, [ADR-0032](docs/adr/0032-fake-ai-models-for-end-to-end-tests.md)), as CI does:
+End-to-end tests drive Chromium against the compose stack on http://localhost (set `E2E_BASE_URL` for another address). They upload, replace and delete Documents whose names start with `e2e-`, and delete them afterwards. The chat tests need the stack started with deterministic fake models (`FAKE_AI_MODELS=true`, [Fake models](docs/architecture.md#fake-models)), as CI does:
 
 ```bash
 npm --prefix apps/frontend exec playwright install chromium   # once
@@ -163,8 +163,8 @@ The pre-push hook also regenerates the API client's types and fails when they ch
 
 | Document | Content |
 |---|---|
-| [`docs/adr/`](docs/adr/README.md) | Architecture Decision Records |
-| [`docs/architecture.md`](docs/architecture.md) | Services, queues, flows |
+| [`docs/architecture.md`](docs/architecture.md) | What the system does and why: services, models, uploads, flows, UI structure |
+| [`docs/development.md`](docs/development.md) | How it is developed and why: layout, tests, quality gate, Git workflow, how decisions are documented |
 | [`docs/glossary.md`](docs/glossary.md) | Domain language |
 | [`docs/failure-modes.md`](docs/failure-modes.md) | Failure-mode catalogue and tests |
 | [`docs/ui-states.md`](docs/ui-states.md) | UI states and flows, and their screenshot tests |
@@ -174,4 +174,4 @@ The pre-push hook also regenerates the API client's types and fails when they ch
 
 ## Contributing
 
-Every change goes through a pull request ([ADR-0039](docs/adr/0039-pull-requests-with-strict-checks-and-manual-squash-merge.md)): work on a short-lived branch named `<author>/<slug>`, rebase on `origin/main`, run the quality gate, push the branch and open a pull request with a [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) title. CI must pass on a branch that is up to date with `main`; the maintainer reviews and squash-merges. Read the ADRs before changing an area they cover.
+Every change goes through a pull request ([Git workflow](docs/development.md#git-workflow)): work on a short-lived branch named `<author>/<slug>`, rebase on `origin/main`, run the quality gate, push the branch and open a pull request with a [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) title. CI must pass on a branch that is up to date with `main`; the maintainer reviews and squash-merges. Read the sections of `docs/architecture.md` and `docs/development.md` that cover an area before changing it.

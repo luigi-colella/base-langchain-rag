@@ -1,4 +1,4 @@
-"""The scheduler: publishes the maintenance Jobs on a timetable (ADR-0016).
+"""The scheduler: publishes the maintenance Jobs on a timetable (docs/architecture.md#maintenance).
 
 APScheduler 3 runs one timetable per scheduler queue. Slots are aligned on multiples of the
 interval since the Unix epoch, so every scheduler instance (after a restart, or two during a

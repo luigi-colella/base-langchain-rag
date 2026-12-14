@@ -41,7 +41,10 @@ const MAX_QUESTION_LENGTH = 2000
 
 const NEW_CONVERSATION_TITLE = 'New conversation'
 
-/** `/chat/:conversationId`: one Conversation, streamed from its thread (ADR-0017). */
+/**
+ * `/chat/:conversationId`: one Conversation, streamed from its thread
+ * (docs/architecture.md#streaming).
+ */
 export function ConversationPage() {
   const { conversationId } = useParams<'conversationId'>()
   if (!isUuid(String(conversationId))) {
@@ -66,7 +69,10 @@ interface AnswerBubbleProps {
   onAskAgain: () => void
 }
 
-/** An Answer with its citations, its status and, if it cites a deleted Document, an alert (ADR-0011). */
+/**
+ * An Answer with its citations, its status and, if it cites a deleted Document, an alert
+ * (docs/architecture.md#document-lifecycle).
+ */
 function AnswerBubble({ text, answer, streaming, askAgainDisabled, onAskAgain }: AnswerBubbleProps) {
   const citesDeleted = answer?.citations.some((citation) => citation.document_id === null) === true
   return (
@@ -203,7 +209,10 @@ function QuestionInput({ busy, onAsk }: QuestionInputProps) {
   )
 }
 
-/** An old link, or a tab left open, to a Conversation deleted since (ADR-0036). */
+/**
+ * An old link, or a tab left open, to a Conversation deleted since
+ * (docs/architecture.md#conversation-deletion).
+ */
 function DeletedConversation() {
   const navigate = useNavigate()
   return (

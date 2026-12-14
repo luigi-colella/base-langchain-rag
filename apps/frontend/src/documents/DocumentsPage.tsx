@@ -110,7 +110,10 @@ function columns(onAction: (action: RowAction, document: DocumentSummary) => voi
   return definitions
 }
 
-/** The Library: upload, list, retry, replace and delete Documents (ADR-0011, ADR-0013). */
+/**
+ * The Library: upload, list, retry, replace and delete Documents
+ * (docs/architecture.md#document-lifecycle, docs/architecture.md#scripts).
+ */
 export function DocumentsPage() {
   const documents = useDocuments()
   const queryClient = useQueryClient()

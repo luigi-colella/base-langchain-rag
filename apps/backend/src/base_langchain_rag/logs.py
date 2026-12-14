@@ -1,4 +1,7 @@
-"""JSON logs on stdout, with the id of the request being served (ADR-0019)."""
+"""JSON logs on stdout, with the id of the request being served.
+
+See docs/architecture.md#observability.
+"""
 
 import json
 import logging

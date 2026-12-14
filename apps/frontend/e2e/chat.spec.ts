@@ -2,8 +2,9 @@ import type { APIRequestContext, Page } from '@playwright/test'
 import { expect, test } from '../playwright/guard.ts'
 import { deleteDocumentsNamed, uniquePrefix } from './library.ts'
 
-// The stack runs with FAKE_AI_MODELS=true (ADR-0032): a Question whose words are all in a
-// Chunk gets the fake model's Supported Answer citing [1]; any other Question is Not found.
+// The stack runs with FAKE_AI_MODELS=true (docs/architecture.md#fake-models): a Question whose
+// words are all in a Chunk gets the fake model's Supported Answer citing [1]; any other Question is
+// Not found.
 const FAKE_ANSWER = 'This answer was written by the fake chat model of the end-to-end tests [1].'
 
 let prefix = ''
@@ -117,7 +118,7 @@ test('an answer citing a deleted document says so and can be asked again (FM-29)
   await expect(lastAnswer(page).getByText('Not found in your documents.')).toBeVisible()
 })
 
-test('a conversation is deleted, and its old link says so (ADR-0036)', async ({ page }) => {
+test('a conversation is deleted, and its old link says so', async ({ page }) => {
   await page.goto('/chat')
   const question = `What is the capital of ${uniqueWord()}?`
   await ask(page, question)

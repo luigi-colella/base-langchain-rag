@@ -1,4 +1,4 @@
-"""The embedding model (ADR-0006).
+"""The embedding model (docs/architecture.md#models).
 
 Every environment uses the same model and dimensions: vectors from another model or size are
 not comparable, and the `chunks.embedding` column stores exactly `EMBEDDING_DIMENSIONS`.

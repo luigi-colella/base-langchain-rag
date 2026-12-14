@@ -1,4 +1,4 @@
-"""Helpers for tests of Conversation deletion (ADR-0036)."""
+"""Helpers for tests of Conversation deletion (docs/architecture.md#conversation-deletion)."""
 
 import uuid
 from typing import Any

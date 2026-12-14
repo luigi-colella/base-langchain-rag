@@ -1,4 +1,7 @@
-"""The Answer Status follows from the Answer's citation markers alone (ADR-0008)."""
+"""The Answer Status follows from the Answer's citation markers alone.
+
+See docs/architecture.md#answer-status.
+"""
 
 import pytest
 

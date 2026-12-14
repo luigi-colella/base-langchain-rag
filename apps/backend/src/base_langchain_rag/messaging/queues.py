@@ -1,4 +1,4 @@
-"""Job queues shared by publishers and consumers (ADR-0015)."""
+"""Job queues shared by publishers and consumers (docs/architecture.md#queues)."""
 
 from enum import StrEnum
 

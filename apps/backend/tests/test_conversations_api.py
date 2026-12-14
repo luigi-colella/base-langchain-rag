@@ -1,4 +1,7 @@
-"""Conversation routes: the list, one Conversation's summary, and deletion (ADR-0036)."""
+"""Conversation routes: the list, one Conversation's summary, and deletion.
+
+See docs/architecture.md#conversation-deletion.
+"""
 
 import uuid
 from datetime import UTC, datetime

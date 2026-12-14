@@ -1,7 +1,7 @@
 """Health endpoints: `/healthz` (the process is alive) and `/readyz` (dependencies usable).
 
 Both are served at the root of the api, outside the `/api` prefix that Caddy proxies, so they
-are reachable from Docker and operators but not from browsers (ADR-0019).
+are reachable from Docker and operators but not from browsers (docs/architecture.md#observability).
 """
 
 import asyncio
@@ -63,7 +63,9 @@ class LateJobError(Exception):
 def scheduled_jobs_check(
     engine: AsyncEngine, intervals: Mapping[Queue, timedelta], clock: Clock, started_at: datetime
 ) -> ReadinessCheck:
-    """Readiness check that every scheduled Job ran in the last two intervals (ADR-0016).
+    """Readiness check that every scheduled Job ran in the last two intervals.
+
+    See docs/architecture.md#maintenance.
 
     The time of the last run comes from `job_runs`. Until two intervals after the api started,
     a Job that has not run since is not late yet: after a deployment the scheduler and the

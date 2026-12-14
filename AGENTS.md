@@ -5,16 +5,17 @@ base-langchain-rag: a web app to ask questions about uploaded Markdown documents
 ## Where to look
 
 - **Starting or resuming work** → the repository's open GitHub Issues: planned work, known limits and technical debt.
-- **Changing code an ADR covers** → read the accepted ADRs in [`docs/adr/`](docs/adr/README.md) first. They record what was decided, why, and which alternatives were already rejected.
+- **Changing any area** → read its sections in [`docs/architecture.md`](docs/architecture.md) (what the system does and why) and [`docs/development.md`](docs/development.md) (how it is developed and why) first. They hold the rules in force, each with its reason.
 - **Naming anything** (code, UI text, docs) → [`docs/glossary.md`](docs/glossary.md).
 - **Adding behaviour that can fail** → [`docs/failure-modes.md`](docs/failure-modes.md).
 - **Changing the UI** → [`docs/ui-states.md`](docs/ui-states.md): add or update the state or flow and its screenshot test, run `npm --prefix apps/frontend run visual:update`, and look at every changed image before committing it.
 
 ## Decisions
 
-- Accepted ADRs are immutable. To change a decision, write a new ADR that supersedes it and set the old one's `status` to `superseded by ADR-NNNN`.
-- Write a new ADR (MADR 4.0, next number) for any choice that is hard to reverse, would surprise a reader, or came from a real trade-off.
-- When a needed decision is missing or an ADR seems wrong, stop and ask the maintainer.
+- The rules in force live in `docs/architecture.md` and `docs/development.md`, which describe the current state only. There are no ADRs ([Documentation of decisions](docs/development.md#documentation-of-decisions)).
+- A change that alters a rule, or makes a choice that is hard to reverse, would surprise a reader or came from a real trade-off, updates or adds its section in the same pull request, with its **Why**. The alternatives weighed go in the pull request description.
+- Refer to a rule by its section (`docs/architecture.md#streaming`) instead of restating it. Renaming a heading means updating its references; a test fails on a reference to a missing heading.
+- When a needed rule is missing or a documented rule seems wrong, stop and ask the maintainer.
 
 ## Before every push
 
@@ -39,7 +40,7 @@ The repository is public. Commit only project content: secrets stay in `.env` (i
 
 ## Git workflow
 
-Every change reaches `main` through a pull request that the maintainer reviews and squash-merges ([ADR-0039](docs/adr/0039-pull-requests-with-strict-checks-and-manual-squash-merge.md)). Several sessions may work at the same time, each on its own branch.
+Every change reaches `main` through a pull request that the maintainer reviews and squash-merges ([Git workflow](docs/development.md#git-workflow)). Several sessions may work at the same time, each on its own branch.
 
 1. Work on a short-lived branch from `origin/main`, named `<author>/<slug>` (for example `claude/delete-conversations`). If the session was given a branch name, use it.
 2. Before every push, rebase on `origin/main` and run the gate above. Push only your own branch; never push to `main`.

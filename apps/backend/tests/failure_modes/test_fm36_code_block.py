@@ -1,4 +1,7 @@
-"""FM-36: a file with a fenced or indented code block is rejected (ADR-0029)."""
+"""FM-36: a file with a fenced or indented code block is rejected.
+
+See docs/architecture.md#supported-markdown.
+"""
 
 import pytest
 from fakes import unsupported_markdown_message

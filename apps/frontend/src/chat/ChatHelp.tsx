@@ -1,6 +1,10 @@
 import HelpPanel from '@cloudscape-design/components/help-panel'
 
-/** How Questions are answered, how far to trust an Answer, and deletion (ADR-0008, ADR-0011, ADR-0036). */
+/**
+ * How Questions are answered, how far to trust an Answer, and deletion
+ * (docs/architecture.md#answer-status, docs/architecture.md#document-lifecycle,
+ * docs/architecture.md#conversation-deletion).
+ */
 export function ChatHelp() {
   return (
     <HelpPanel header={<h2>Chat</h2>}>

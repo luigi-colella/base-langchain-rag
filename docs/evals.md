@@ -1,6 +1,6 @@
 # Evaluating with LangSmith
 
-Unit and end-to-end tests prove that the code behaves as specified, with fake models. How good the real models' Answers and the retrieval are depends on the documents and questions of a deployment, so it is measured there, in [LangSmith](https://docs.langchain.com/langsmith), on the app's traced runs ([ADR-0035](adr/0035-evaluations-in-langsmith-on-traced-runs.md)). The repository holds no evaluation corpus, dataset or runner.
+Unit and end-to-end tests prove that the code behaves as specified, with fake models. How good the real models' Answers and the retrieval are depends on the documents and questions of a deployment, so it is measured there, in [LangSmith](https://docs.langchain.com/langsmith), on the app's traced runs ([Evaluations](architecture.md#evaluations)). The repository holds no evaluation corpus, dataset or runner.
 
 ## Turning tracing on
 
@@ -13,17 +13,17 @@ Set in `.env`, then restart the api:
 | `LANGSMITH_ENDPOINT` | the region, `https://eu.api.smith.langchain.com` by default |
 | `LANGSMITH_PROJECT` | the tracing project; use one project per configuration you want to compare |
 
-Traces contain document text and Questions and leave the deployment ([ADR-0019](adr/0019-observability-with-langsmith.md)).
+Traces contain document text and Questions and leave the deployment ([Observability](architecture.md#observability)).
 
 ## What a trace contains
 
-Each Question is one trace named `two-step-rag`, with one run per step of the graph ([ADR-0007](adr/0007-two-step-rag-with-langgraph.md)):
+Each Question is one trace named `two-step-rag`, with one run per step of the graph ([Question flow](architecture.md#question-flow)):
 
 | Run | Input | Output |
 |---|---|---|
 | `two-step-rag` | `question`, `history` (earlier turns) | `answer`: its text, Answer Status, Citations with the cited Chunks, model name |
 | `rewrite` (follow-ups only) | `question`, `history` | `query`, the standalone Question the next steps use |
-| `retrieve` | `question`, `history`, `query` (follow-ups only) | `chunks`: every Chunk that passed the retrieval cutoff ([ADR-0030](adr/0030-retrieval-cutoff-on-similarity-or-keyword-match.md)) |
+| `retrieve` | `question`, `history`, `query` (follow-ups only) | `chunks`: every Chunk that passed the retrieval cutoff ([Retrieval](architecture.md#retrieval)) |
 | `generate` | `question`, `history`, `query` (follow-ups only), `chunks` | `answer` |
 | `abstain` (no Chunk passed the cutoff) | `question`, `history`, `query` (follow-ups only) | the "Not found" `answer` |
 

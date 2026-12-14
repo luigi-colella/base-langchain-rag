@@ -52,7 +52,9 @@ def _uploaded_line(line: int, scripts: Sequence[ScriptElement]) -> int:
 def _refuse_unsupported_markdown(
     sanitized: str, front_matter: FrontMatter, scripts: Sequence[ScriptElement]
 ) -> None:
-    """Refuse the upload if the text to index cannot be split (ADR-0029).
+    """Refuse the upload if the text to index cannot be split.
+
+    See docs/architecture.md#supported-markdown.
 
     The splitter reads the text without front matter, as the worker does; the lines it reports
     are turned back into lines of the uploaded file.
@@ -99,7 +101,10 @@ def _affected_lines(element: ScriptElement) -> str:
 
 
 def confirmation_message(elements: tuple[ScriptElement, ...]) -> str:
-    """Return the question asked before `<script>` elements are removed (ADR-0013)."""
+    """Return the question asked before `<script>` elements are removed.
+
+    See docs/architecture.md#scripts.
+    """
     count = len(elements)
     if count == 1:
         label = "line" if elements[0].line_count == 1 else "lines"

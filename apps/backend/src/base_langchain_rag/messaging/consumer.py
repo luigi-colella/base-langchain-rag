@@ -1,4 +1,4 @@
-"""Consuming jobs from RabbitMQ (ADR-0015, ADR-0016).
+"""Consuming jobs from RabbitMQ (docs/architecture.md#queues, docs/architecture.md#maintenance).
 
 A message is acked only after its handler returns, that is after the handler's database work
 has committed. A body that is not a valid job is rejected without requeueing, so the broker
