@@ -1,4 +1,7 @@
-"""Only the Markdown that the splitter handles correctly is supported (ADR-0029)."""
+"""Only the Markdown that the splitter handles correctly is supported.
+
+See docs/architecture.md#supported-markdown.
+"""
 
 from textwrap import dedent
 

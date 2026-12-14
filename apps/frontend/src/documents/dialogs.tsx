@@ -30,7 +30,10 @@ interface ScriptsDialogProps {
   onCancel: () => void
 }
 
-/** Asks before the `<script>` elements of a Pending Upload are removed (ADR-0013). */
+/**
+ * Asks before the `<script>` elements of a Pending Upload are removed
+ * (docs/architecture.md#scripts).
+ */
 export function ScriptsDialog({ pendingUpload, busy, onContinue, onCancel }: ScriptsDialogProps) {
   return (
     <Modal
@@ -66,7 +69,10 @@ interface NameConflictDialogProps {
   onCancel: () => void
 }
 
-/** A Document has the uploaded file's name: replace it, or keep both (ADR-0011). */
+/**
+ * A Document has the uploaded file's name: replace it, or keep both
+ * (docs/architecture.md#document-lifecycle).
+ */
 export function NameConflictDialog({ message, busy, onReplace, onKeepBoth, onCancel }: NameConflictDialogProps) {
   return (
     <Modal
@@ -98,7 +104,10 @@ export function NameConflictDialog({ message, busy, onReplace, onKeepBoth, onCan
   )
 }
 
-/** The upload has the same content as a Document, so it was not stored (ADR-0012). */
+/**
+ * The upload has the same content as a Document, so it was not stored
+ * (docs/architecture.md#duplicates).
+ */
 export function DuplicateDialog({ message, onClose }: { message: string; onClose: () => void }) {
   return (
     <Modal
@@ -130,7 +139,9 @@ interface ReplaceDialogProps {
   onCancel: () => void
 }
 
-/** Explains what Replace does, then takes the new file (ADR-0011). */
+/**
+ * Explains what Replace does, then takes the new file (docs/architecture.md#document-lifecycle).
+ */
 export function ReplaceDialog({ document, busy, onReplace, onCancel }: ReplaceDialogProps) {
   const [files, setFiles] = useState<File[]>([])
   const [file] = files
@@ -193,7 +204,10 @@ function citingAnswers(count: number): string {
   return count === 1 ? '1 answer cites it' : `${String(count)} answers cite it`
 }
 
-/** Confirms a deletion, stating how many Answers cite the Document (ADR-0011). */
+/**
+ * Confirms a deletion, stating how many Answers cite the Document
+ * (docs/architecture.md#document-lifecycle).
+ */
 export function DeleteDialog({ document, busy, onDelete, onCancel }: DeleteDialogProps) {
   const details = useDocumentDetails(document.id)
   let consequence: ReactNode

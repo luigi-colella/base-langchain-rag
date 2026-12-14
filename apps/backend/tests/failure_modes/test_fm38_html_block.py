@@ -1,4 +1,6 @@
-"""FM-38: a file with an HTML block or comment is rejected (ADR-0029).
+"""FM-38: a file with an HTML block or comment is rejected.
+
+See docs/architecture.md#supported-markdown.
 
 An HTML block made only of a `<script>` element still asks for confirmation (FM-08): it is
 gone once the script is removed.

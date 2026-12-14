@@ -1,4 +1,7 @@
-"""A scheduled Job runs at most once in effect: its idempotency key is recorded (ADR-0016)."""
+"""A scheduled Job runs at most once in effect: its idempotency key is recorded.
+
+See docs/architecture.md#maintenance.
+"""
 
 from datetime import UTC, datetime
 

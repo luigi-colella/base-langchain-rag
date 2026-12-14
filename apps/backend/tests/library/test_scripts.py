@@ -1,4 +1,7 @@
-"""`<script>` elements are found only in raw HTML and removed whole (ADR-0013)."""
+"""`<script>` elements are found only in raw HTML and removed whole.
+
+See docs/architecture.md#scripts.
+"""
 
 import pytest
 

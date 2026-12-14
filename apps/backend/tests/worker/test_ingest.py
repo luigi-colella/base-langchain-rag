@@ -1,4 +1,7 @@
-"""The ingest handler moves a Document through its statuses (ADR-0011, ADR-0015)."""
+"""The ingest handler moves a Document through its statuses.
+
+See docs/architecture.md#document-lifecycle and docs/architecture.md#queues.
+"""
 
 from datetime import timedelta
 

@@ -1,4 +1,4 @@
-"""Rate limits count requests per client address and scope (ADR-0028)."""
+"""Rate limits count requests per client address and scope (docs/architecture.md#rate-limits)."""
 
 import pytest
 from fastapi import Request

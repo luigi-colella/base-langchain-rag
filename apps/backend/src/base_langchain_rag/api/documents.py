@@ -1,4 +1,8 @@
-"""Routes of the Library: Documents and Pending Uploads (ADR-0003, ADR-0011, ADR-0013)."""
+"""Routes of the Library: Documents and Pending Uploads.
+
+See docs/architecture.md#validation, docs/architecture.md#document-lifecycle and
+docs/architecture.md#scripts.
+"""
 
 import uuid
 from datetime import datetime

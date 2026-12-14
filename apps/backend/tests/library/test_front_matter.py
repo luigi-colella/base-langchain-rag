@@ -1,4 +1,7 @@
-"""YAML front matter is split off the indexed text and names the Document (ADR-0014)."""
+"""YAML front matter is split off the indexed text and names the Document.
+
+See docs/architecture.md#front-matter.
+"""
 
 import pytest
 

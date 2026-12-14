@@ -1,7 +1,8 @@
 """FM-65: `GOOGLE_API_KEY` is not set.
 
 With the real models the api and the worker refuse to start, naming the variable; with the fake
-models of end-to-end tests (`FAKE_AI_MODELS`, ADR-0032) they start without it.
+models of end-to-end tests (`FAKE_AI_MODELS`, docs/architecture.md#fake-models) they start without
+it.
 """
 
 import pytest

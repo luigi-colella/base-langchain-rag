@@ -18,8 +18,9 @@ Closes #
 
 ## Decisions and assumptions
 
-- **ADRs followed:** <!-- e.g. ADR-0007, ADR-0010 -->
-- **New ADR:** <!-- number, or None -->
+- **Documented rules followed:** <!-- sections, e.g. docs/architecture.md#streaming -->
+- **Documentation updated:** <!-- sections added or changed, or None -->
+- **Alternatives weighed:** <!-- for a changed or new rule: the options and why they lost, or None -->
 - **Assumptions made without asking:** <!-- anything inferred rather than stated in the Issue or docs -->
 
 ## Changes to safeguards

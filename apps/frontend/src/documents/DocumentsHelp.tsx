@@ -1,7 +1,10 @@
 import Box from '@cloudscape-design/components/box'
 import HelpPanel from '@cloudscape-design/components/help-panel'
 
-/** What the Documents page does and how to update a Document (ADR-0011). */
+/**
+ * What the Documents page does and how to update a Document
+ * (docs/architecture.md#document-lifecycle).
+ */
 export function DocumentsHelp() {
   return (
     <HelpPanel header={<h2>Documents</h2>}>

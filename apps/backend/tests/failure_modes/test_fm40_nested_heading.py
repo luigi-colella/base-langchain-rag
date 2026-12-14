@@ -1,4 +1,7 @@
-"""FM-40: a file with a heading inside a block quote or a list is rejected (ADR-0029)."""
+"""FM-40: a file with a heading inside a block quote or a list is rejected.
+
+See docs/architecture.md#supported-markdown.
+"""
 
 import pytest
 from fakes import unsupported_markdown_message

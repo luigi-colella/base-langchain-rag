@@ -1,4 +1,7 @@
-"""FM-39: a file with a heading underlined with `===` or `---` is rejected (ADR-0029)."""
+"""FM-39: a file with a heading underlined with `===` or `---` is rejected.
+
+See docs/architecture.md#supported-markdown.
+"""
 
 import pytest
 from fakes import unsupported_markdown_message

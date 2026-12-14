@@ -1,10 +1,10 @@
 import type { AnswerInfo, AnswerStatus, CitationInfo } from '../src/chat/api.ts'
 
 /**
- * An in-memory server for the Agent Protocol subset of the api (ADR-0017), enough to drive the
- * chat page through LangChain's real `useStream` and `HttpAgentServerAdapter`: `run.start`
- * commands, the thread's server-sent events after `since`, and the thread state. A run answers
- * with the next scripted outcome, streaming the Answer word by word, like the api does.
+ * An in-memory server for the Agent Protocol subset of the api (docs/architecture.md#streaming),
+ * enough to drive the chat page through LangChain's real `useStream` and `HttpAgentServerAdapter`:
+ * `run.start` commands, the thread's server-sent events after `since`, and the thread state. A run
+ * answers with the next scripted outcome, streaming the Answer word by word, like the api does.
  */
 
 interface ProtocolEvent {
@@ -41,7 +41,7 @@ export type Outcome =
 interface Thread {
   /** Whether a Question was asked: a stream may wait for a thread that does not exist yet. */
   exists: boolean
-  /** Whether it was deleted: only its id is left (ADR-0036). */
+  /** Whether it was deleted: only its id is left (docs/architecture.md#conversation-deletion). */
   deleted: boolean
   messages: StoredMessage[]
   answers: Record<string, AnswerInfo>

@@ -1,8 +1,8 @@
 import { defineConfig } from '@playwright/test'
 
-// Screenshot tests (ADR-0037). They run only in the official Playwright image, whose fonts and
-// rendering are the same on every machine: start them with `npm run visual` (or
-// `npm run visual:update` to accept new screenshots), never with a browser of this machine.
+// Screenshot tests (docs/development.md#screenshot-tests). They run only in the official Playwright
+// image, whose fonts and rendering are the same on every machine: start them with `npm run visual`
+// (or `npm run visual:update` to accept new screenshots), never with a browser of this machine.
 if (process.env.PLAYWRIGHT_BROWSERS_PATH !== '/ms-playwright') {
   throw new Error('Screenshot tests run in the Playwright image: use `npm run visual`.')
 }

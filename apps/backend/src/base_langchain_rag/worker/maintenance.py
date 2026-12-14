@@ -1,4 +1,6 @@
-"""The work of the scheduled Jobs (ADR-0016): reconciling Documents and purging uploads.
+"""The work of the scheduled Jobs: reconciling Documents and purging uploads.
+
+See docs/architecture.md#maintenance.
 
 Reconciliation repairs what no event reports. In one transaction it:
 
@@ -11,7 +13,7 @@ Reconciliation repairs what no event reports. In one transaction it:
 
 A Document is stuck when it has been `pending` or `processing` for longer than
 `DOCUMENTS_STUCK_AFTER_SECONDS`, the same threshold after which the user may retry it. Jobs are
-published before the commit (ADR-0015) and the dead letters are acked after it.
+published before the commit (docs/architecture.md#queues) and the dead letters are acked after it.
 """
 
 import logging

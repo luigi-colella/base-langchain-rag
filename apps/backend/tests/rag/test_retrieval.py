@@ -1,4 +1,6 @@
-"""Hybrid retrieval returns only Chunks that pass the retrieval cutoff (ADR-0030).
+"""Hybrid retrieval returns only Chunks that pass the retrieval cutoff.
+
+See docs/architecture.md#retrieval.
 
 The fake embeddings give equal texts equal vectors (cosine similarity 1) and different texts
 unrelated vectors (similarity near 0), so a Chunk passes on similarity only when the query is

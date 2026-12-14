@@ -1,4 +1,4 @@
-"""Citation validation and the Answer Status (ADR-0008).
+"""Citation validation and the Answer Status (docs/architecture.md#answer-status).
 
 An Answer cites the numbered sources of its prompt with markers such as `[1]`, `[1][3]` or
 `[1, 3]`. Its status follows from the markers alone:

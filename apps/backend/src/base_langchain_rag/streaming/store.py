@@ -1,8 +1,9 @@
-"""Runs and their replay buffers, kept in PostgreSQL (ADR-0017).
+"""Runs and their replay buffers, kept in PostgreSQL (docs/architecture.md#streaming).
 
 A Conversation keeps only its latest run and that run's events: starting a run deletes the
 earlier ones, and its events continue the Conversation's sequence numbers. Deleting a
-Conversation removes its runs with its messages and keeps its row as a tombstone (ADR-0036).
+Conversation removes its runs with its messages and keeps its row as a tombstone
+(docs/architecture.md#conversation-deletion).
 """
 
 import uuid

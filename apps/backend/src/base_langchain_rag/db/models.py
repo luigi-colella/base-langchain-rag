@@ -5,7 +5,7 @@ them instead of the components:
 
 * `chunks` is the `PGVectorStore` table (langchain-postgres): id, content, embedding, the
   `content_tsv` column used by hybrid search, `document_id` as a metadata column, and the JSON
-  metadata column (ADR-0009).
+  metadata column (docs/architecture.md#ingestion).
 * `upsertion_record` is the `SQLRecordManager` table (langchain-classic), with the constraint
   name its upsert relies on (`uix_key_namespace`).
 """
@@ -39,10 +39,10 @@ from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 EMBEDDING_DIMENSIONS = 768
-"""Size of the Gemini embeddings stored in `chunks.embedding` (ADR-0006)."""
+"""Size of the Gemini embeddings stored in `chunks.embedding` (docs/architecture.md#models)."""
 
 FINGERPRINT_LENGTH = 64
-"""Hex digits of a SHA-256 Fingerprint (ADR-0012)."""
+"""Hex digits of a SHA-256 Fingerprint (docs/architecture.md#duplicates)."""
 
 NAMING_CONVENTION = {
     "ix": "ix_%(table_name)s_%(column_0_N_name)s",
@@ -76,7 +76,7 @@ class MessageKind(StrEnum):
 
 
 class AnswerStatus(StrEnum):
-    """The reliability signal of an Answer (ADR-0008)."""
+    """The reliability signal of an Answer (docs/architecture.md#answer-status)."""
 
     SUPPORTED = "supported"
     UNSUPPORTED = "unsupported"
@@ -212,7 +212,7 @@ class Conversation(Base):
     """A sequence of Questions and Answers.
 
     Deleting a Conversation removes its messages and runs and keeps this row as a tombstone,
-    with `deleted_at` set and the title cleared (ADR-0036).
+    with `deleted_at` set and the title cleared (docs/architecture.md#conversation-deletion).
     """
 
     __tablename__ = "conversations"
@@ -255,8 +255,9 @@ class Citation(Base):
     """A `[n]` marker of an Answer, pointing to a Chunk retrieved for its Question.
 
     Deleting a Document clears `document_id`, `excerpt` and `heading_path` and sets
-    `document_deleted_at` in the same transaction (ADR-0011). The foreign key has no
-    `ON DELETE` action, so deleting a Document whose citations were not cleared fails.
+    `document_deleted_at` in the same transaction (docs/architecture.md#document-lifecycle). The
+    foreign key has no `ON DELETE` action, so deleting a Document whose citations were not cleared
+    fails.
     """
 
     __tablename__ = "citations"
@@ -286,7 +287,9 @@ class Citation(Base):
 
 
 class StreamRun(Base):
-    """A run of the RAG graph that answers one Question of a Conversation, as a stream (ADR-0017).
+    """A run of the RAG graph that answers one Question of a Conversation, as a stream.
+
+    See docs/architecture.md#streaming.
 
     Only the latest run of each Conversation is kept, with its events: starting a run deletes the
     earlier ones. At most one run per Conversation is running.
@@ -344,7 +347,7 @@ class StreamEvent(Base):
 
 
 class JobRun(Base):
-    """A completed Job, keyed by its idempotency key (ADR-0016)."""
+    """A completed Job, keyed by its idempotency key (docs/architecture.md#maintenance)."""
 
     __tablename__ = "job_runs"
     __table_args__ = (Index("ix_job_runs_queue_completed_at", "queue", "completed_at"),)

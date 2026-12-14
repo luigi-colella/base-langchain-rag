@@ -1,4 +1,7 @@
-"""Upload validation follows ADR-0003: rules in order, each with its message."""
+"""Upload validation: rules in order, each with its message.
+
+See docs/architecture.md#validation.
+"""
 
 import pytest
 

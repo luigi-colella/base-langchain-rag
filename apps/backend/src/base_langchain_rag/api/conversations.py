@@ -1,7 +1,9 @@
-"""Routes of Conversations; their Questions are asked and answered through threads (ADR-0017).
+"""Routes of Conversations; their Questions are asked and answered through threads.
 
-A Conversation is deleted here (ADR-0036): its thread's running run is stopped and its event
-streams end.
+See docs/architecture.md#streaming.
+
+A Conversation is deleted here (docs/architecture.md#conversation-deletion): its thread's running
+run is stopped and its event streams end.
 """
 
 import uuid

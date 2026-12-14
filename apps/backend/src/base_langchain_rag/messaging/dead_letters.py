@@ -1,4 +1,4 @@
-"""Reading a dead-letter queue (ADR-0015, ADR-0016).
+"""Reading a dead-letter queue (docs/architecture.md#queues, docs/architecture.md#maintenance).
 
 Reconciliation takes the jobs that RabbitMQ dead-lettered from `api.documents.ingest` and fails
 their Documents. The dead letters are taken without acknowledgement and acked only after the

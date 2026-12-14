@@ -1,4 +1,4 @@
-"""Every environment embeds with the same model and dimensions (ADR-0006)."""
+"""Every environment embeds with the same model and dimensions (docs/architecture.md#models)."""
 
 from pydantic import SecretStr
 

@@ -1,4 +1,7 @@
-"""The Documents routes: list, details, name conflicts, delete, replace and retry (ADR-0011)."""
+"""The Documents routes: list, details, name conflicts, delete, replace and retry.
+
+See docs/architecture.md#document-lifecycle.
+"""
 
 import uuid
 from datetime import timedelta

@@ -4,9 +4,9 @@ import { FakeApi } from '../tests/fakeApi.ts'
 import { serveApp } from './server.ts'
 
 /**
- * Screenshot tests (ADR-0037): each test gets its own FakeApi, fills it before opening a page,
- * and may change it while the test runs, as the unit tests do. Each test title starts with the
- * ID of the state or flow of docs/ui-states.md that it covers.
+ * Screenshot tests (docs/development.md#screenshot-tests): each test gets its own FakeApi, fills it
+ * before opening a page, and may change it while the test runs, as the unit tests do. Each test
+ * title starts with the ID of the state or flow of docs/ui-states.md that it covers.
  */
 export const test = guarded.extend<{ api: FakeApi }>({
   // eslint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from this pattern.

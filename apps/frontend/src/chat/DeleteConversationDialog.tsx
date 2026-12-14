@@ -12,7 +12,7 @@ interface DeleteConversationDialogProps {
   onCancel: () => void
 }
 
-/** Confirms the deletion of a Conversation (ADR-0036). */
+/** Confirms the deletion of a Conversation (docs/architecture.md#conversation-deletion). */
 export function DeleteConversationDialog({ title, answering, busy, onDelete, onCancel }: DeleteConversationDialogProps) {
   return (
     <Modal

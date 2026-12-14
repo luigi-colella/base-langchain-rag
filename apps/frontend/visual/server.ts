@@ -7,8 +7,8 @@ import type { ReadableStream as NodeReadableStream } from 'node:stream/web'
 import type { FakeApi } from '../tests/fakeApi.ts'
 
 // One server per test: the production build from dist/, and the api answered by the test's own
-// FakeApi, streams included (ADR-0037). Playwright's request routing cannot stream a response,
-// and the chat page reads its Answers from a stream that stays open.
+// FakeApi, streams included (docs/development.md#screenshot-tests). Playwright's request routing
+// cannot stream a response, and the chat page reads its Answers from a stream that stays open.
 
 const DIST = join(import.meta.dirname, '..', 'dist')
 

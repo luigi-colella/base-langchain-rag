@@ -1,10 +1,12 @@
-"""Conversations: Questions answered by the RAG graph and stored in our tables (ADR-0007).
+"""Conversations: Questions answered by the RAG graph and stored in our tables.
+
+See docs/architecture.md#question-flow.
 
 A Question and its Answer are stored together, with the Answer's Citations, once the graph has
 answered; a Question that fails is not stored. Conversations live in the `conversations`,
 `messages` and `citations` tables, not in a LangGraph checkpointer. A deleted Conversation keeps
-only its row, as a tombstone (ADR-0036): reading or answering in it raises
-`ConversationDeletedError`.
+only its row, as a tombstone (docs/architecture.md#conversation-deletion): reading or answering in
+it raises `ConversationDeletedError`.
 """
 
 import uuid
@@ -151,7 +153,9 @@ def _turns(messages: Sequence[Message]) -> list[Turn]:
 def trace_config(
     conversation_id: uuid.UUID, question_id: uuid.UUID, answer_id: uuid.UUID
 ) -> RunnableConfig:
-    """Label a graph run's traces with its Conversation, Question and Answer (ADR-0035).
+    """Label a graph run's traces with its Conversation, Question and Answer.
+
+    See docs/architecture.md#evaluations.
 
     LangSmith groups the traces of one Conversation by `thread_id` into a thread.
     """
@@ -175,7 +179,9 @@ class Conversations:
         tracing: bool = False,
         tracing_client: Client | None = None,
     ) -> None:
-        """Answer with `graph`; trace its runs to LangSmith only if `tracing` (ADR-0019).
+        """Answer with `graph`; trace its runs to LangSmith only if `tracing`.
+
+        See docs/architecture.md#observability.
 
         `tracing_client` replaces the client configured by the `LANGSMITH_*` variables.
         """
@@ -245,7 +251,8 @@ class Conversations:
         The messages get `question_id` and `answer_id` when given, new ids otherwise. A Citation
         of a Document deleted meanwhile is stored as a deleted-document Citation (FM-28): the
         cited Documents are locked against deletion until the commit, and so is the Conversation:
-        one deleted meanwhile raises `ConversationDeletedError` (ADR-0036).
+        one deleted meanwhile raises `ConversationDeletedError`
+        (docs/architecture.md#conversation-deletion).
         """
         async with self._sessions.begin() as session:
             if conversation_id is None:

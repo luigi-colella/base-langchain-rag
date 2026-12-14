@@ -1,8 +1,10 @@
-"""The Library's operations: upload, confirm, list, delete, replace and retry (ADR-0011).
+"""The Library's operations: upload, confirm, list, delete, replace and retry.
+
+See docs/architecture.md#document-lifecycle.
 
 Every operation that creates or resets a Document publishes its ingest job inside the database
-transaction, after writing the row and before the commit (ADR-0015): if the broker does not
-confirm the job, nothing is saved.
+transaction, after writing the row and before the commit (docs/architecture.md#queues): if the
+broker does not confirm the job, nothing is saved.
 """
 
 import uuid
@@ -42,7 +44,7 @@ from base_langchain_rag.library.validation import validate_upload
 from base_langchain_rag.messaging.publisher import IngestPublisher, PublishError
 
 PENDING_UPLOAD_LIFETIME = timedelta(hours=1)
-"""How long a Pending Upload waits for confirmation (ADR-0013)."""
+"""How long a Pending Upload waits for confirmation (docs/architecture.md#scripts)."""
 
 _IN_INGESTION = (DocumentStatus.PENDING, DocumentStatus.PROCESSING)
 

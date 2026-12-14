@@ -1,4 +1,7 @@
-"""Upload validation (ADR-0003): which files are accepted, checked in a fixed order."""
+"""Upload validation: which files are accepted, checked in a fixed order.
+
+See docs/architecture.md#validation.
+"""
 
 from enum import Enum
 from pathlib import PurePosixPath

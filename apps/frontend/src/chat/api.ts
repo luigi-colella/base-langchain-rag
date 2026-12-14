@@ -19,7 +19,10 @@ export interface CitationInfo {
   document_deleted_at: string | null
 }
 
-/** The reliability signals of an Answer (ADR-0008), by the id of its message. */
+/**
+ * The reliability signals of an Answer (docs/architecture.md#answer-status), by the id of its
+ * message.
+ */
 export interface AnswerInfo {
   message_id: string
   status: AnswerStatus | null
@@ -47,13 +50,19 @@ export async function getConversation(conversationId: string): Promise<Conversat
   return (await send(api.GET('/api/conversations/{conversation_id}', { params: { path } }))).data
 }
 
-/** Delete a Conversation; a Question being answered is stopped (ADR-0036). */
+/**
+ * Delete a Conversation; a Question being answered is stopped
+ * (docs/architecture.md#conversation-deletion).
+ */
 export async function deleteConversation(conversationId: string): Promise<void> {
   const path = { conversation_id: conversationId }
   await send(api.DELETE('/api/conversations/{conversation_id}', { params: { path } }))
 }
 
-/** Whether the api refused because the Conversation was deleted (ADR-0036). */
+/**
+ * Whether the api refused because the Conversation was deleted
+ * (docs/architecture.md#conversation-deletion).
+ */
 export function isDeletedConversation(error: unknown): boolean {
   return error instanceof ApiError && error.code === 'conversation_deleted'
 }

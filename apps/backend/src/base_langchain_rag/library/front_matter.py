@@ -1,4 +1,7 @@
-"""YAML front matter (ADR-0014): kept out of the indexed text, its `title` names the Document."""
+"""YAML front matter: kept out of the indexed text, its `title` names the Document.
+
+See docs/architecture.md#front-matter.
+"""
 
 import base64
 import datetime as dt

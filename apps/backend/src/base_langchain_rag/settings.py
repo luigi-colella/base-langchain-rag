@@ -79,7 +79,10 @@ class HeartbeatSettings(_Settings):
 
 
 def _rate_limit(value: str) -> str:
-    """Accept only the notation of the `limits` library, such as `30/minute` (ADR-0028)."""
+    """Accept only the notation of the `limits` library, such as `30/minute`.
+
+    See docs/architecture.md#rate-limits.
+    """
     try:
         parse(value)
     except ValueError as error:
@@ -92,7 +95,7 @@ type RateLimit = Annotated[str, AfterValidator(_rate_limit)]
 
 
 class ScheduleSettings(_Settings):
-    """Intervals of the scheduled Jobs (`*_INTERVAL_SECONDS`, ADR-0016).
+    """Intervals of the scheduled Jobs (`*_INTERVAL_SECONDS`, docs/architecture.md#maintenance).
 
     The scheduler publishes each Job once per interval; the worker skips a Job older than one
     interval; the api's `/readyz` reports degraded when a Job has not run for two intervals.
@@ -135,14 +138,20 @@ class StuckDocumentSettings(_Settings):
 
 
 class EmbeddingSettings(_Settings):
-    """The Gemini API, which embeds Chunks and Questions (`GOOGLE_API_KEY`, ADR-0006)."""
+    """The Gemini API, which embeds Chunks and Questions (`GOOGLE_API_KEY`).
+
+    See docs/architecture.md#models.
+    """
 
     google_api_key: SecretStr | None = None
     """Required unless the fake models are on; see `AiModelSettings`."""
 
 
 class FakeModelSettings(_Settings):
-    """Deterministic fake AI models, for end-to-end tests only (`FAKE_AI_MODELS`, ADR-0032)."""
+    """Deterministic fake AI models, for end-to-end tests only (`FAKE_AI_MODELS`).
+
+    See docs/architecture.md#fake-models.
+    """
 
     fake_ai_models: bool = False
     """Embed and answer with deterministic fakes instead of Gemini: answers are not real."""
@@ -174,19 +183,22 @@ DEFAULT_CHAT_MODEL = "google_genai:gemini-3.5-flash-lite"
 
 
 class QuestionSettings(_Settings):
-    """Answering Questions: the chat model, the retrieval cutoff and tracing (ADR-0007, 0030)."""
+    """Answering Questions: the chat model, the retrieval cutoff and tracing.
+
+    See docs/architecture.md#question-flow and docs/architecture.md#retrieval.
+    """
 
     chat_model: str = Field(default=DEFAULT_CHAT_MODEL, min_length=1)
     """`<provider>:<model>` for LangChain's `init_chat_model`; the provider's integration package
     must be installed and its credentials set (for `google_genai`, `GOOGLE_API_KEY`)."""
     retrieval_min_similarity: float = Field(default=0.6, ge=0, le=1)
     """Cosine similarity a Chunk needs to pass the retrieval cutoff, unless it matches the
-    Question's words in full-text search (ADR-0030)."""
+    Question's words in full-text search (docs/architecture.md#retrieval)."""
     retrieval_top_k: int = Field(default=6, ge=1, le=20)
     """Chunks given to the chat model at most."""
     langsmith_tracing: bool = False
-    """Send traces of the RAG graph to LangSmith (ADR-0019); the other `LANGSMITH_*` variables
-    are read by the LangSmith client."""
+    """Send traces of the RAG graph to LangSmith (docs/architecture.md#observability); the other
+    `LANGSMITH_*` variables are read by the LangSmith client."""
 
 
 class ApiSettings(

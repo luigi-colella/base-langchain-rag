@@ -1,10 +1,10 @@
 """Which ingestion failures are worth retrying, and what the user reads when one is final.
 
 A failure is permanent when retrying cannot change it: the text holds Markdown that the splitter
-does not handle (ADR-0029), or the embedding service refused the request with a client error
-other than a timeout (408) or a rate limit (429). Every other failure (rate limits,
-server errors, timeouts, an unreachable database or broker, an unexpected error) is transient
-and retried with backoff a bounded number of times (ADR-0015).
+does not handle (docs/architecture.md#supported-markdown), or the embedding service refused the
+request with a client error other than a timeout (408) or a rate limit (429). Every other failure
+(rate limits, server errors, timeouts, an unreachable database or broker, an unexpected error) is
+transient and retried with backoff a bounded number of times (docs/architecture.md#queues).
 """
 
 from http import HTTPStatus
@@ -19,7 +19,10 @@ UNSUPPORTED_REASON = (
     "This document contains Markdown that is not supported yet: {elements}. Delete it, change "
     "these parts of the file and upload it again."
 )
-"""The Document's failure reason when its text cannot be split (ADR-0029)."""
+"""The Document's failure reason when its text cannot be split.
+
+See docs/architecture.md#supported-markdown.
+"""
 
 REJECTED_REASON = "The embedding service refused this document: {message}"
 """The Document's failure reason after a permanent failure, with the service's explanation."""
