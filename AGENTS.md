@@ -47,4 +47,6 @@ Every change reaches `main` through a pull request that the maintainer reviews a
 4. Check the CI run on the pull request and fix a red run on the branch. When the pull request falls behind `main`, rebase and force-push the branch (`--force-with-lease`); force-push only your own branch.
 5. Stop when CI is green: the maintainer reviews and merges. Do not merge your own pull request, and do not enable auto-merge.
 
+The job names in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) are the required status checks of the ruleset on `main`. A change that renames, adds or removes a CI job must say so in its pull request description, so the maintainer updates the ruleset when merging it: a required check that no job reports leaves every pull request blocked.
+
 History on `main` stays linear, and `main` is never force-pushed or deleted. Creating or configuring the GitHub repository, its secrets or rulesets, merging pull requests, and publishing anything outside the repository require the maintainer's explicit confirmation.
