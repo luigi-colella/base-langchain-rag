@@ -37,73 +37,73 @@ repos:
 
   - repo: local
     hooks:
-      # Backend: versions come from backend/uv.lock.
+      # Backend: versions come from apps/backend/uv.lock.
       - id: ruff-check
         name: backend ruff lint
-        entry: uv run --directory backend --locked ruff check --fix
+        entry: uv run --directory apps/backend --locked ruff check --fix
         language: system
-        files: ^backend/
+        files: ^apps/backend/
         types_or: [python, pyi, toml]
         pass_filenames: false
       - id: ruff-format
         name: backend ruff format
-        entry: uv run --directory backend --locked ruff format
+        entry: uv run --directory apps/backend --locked ruff format
         language: system
-        files: ^backend/
+        files: ^apps/backend/
         types_or: [python, pyi]
         pass_filenames: false
       - id: pyright
         name: backend pyright (strict)
-        entry: uv run --directory backend --locked pyright
+        entry: uv run --directory apps/backend --locked pyright
         language: system
-        files: ^backend/
+        files: ^apps/backend/
         pass_filenames: false
         stages: [pre-push]
       - id: pytest
         name: backend pytest (100% line and branch coverage)
-        entry: uv run --directory backend --locked pytest
+        entry: uv run --directory apps/backend --locked pytest
         language: system
-        files: ^(backend/|infra/rabbitmq/) # tests also check the RabbitMQ topology
+        files: ^(apps/backend/|infra/rabbitmq/) # tests also check the RabbitMQ topology
         pass_filenames: false
         stages: [pre-push]
 
-      # Frontend: versions come from frontend/package-lock.json.
+      # Frontend: versions come from apps/frontend/package-lock.json.
       - id: frontend-lint
         name: frontend eslint
-        entry: npm --prefix frontend run lint
+        entry: npm --prefix apps/frontend run lint
         language: system
-        files: ^frontend/
+        files: ^apps/frontend/
         pass_filenames: false
         stages: [pre-push]
       - id: frontend-typecheck
         name: frontend typecheck
-        entry: npm --prefix frontend run typecheck
+        entry: npm --prefix apps/frontend run typecheck
         language: system
-        files: ^frontend/
+        files: ^apps/frontend/
         pass_filenames: false
         stages: [pre-push]
       - id: frontend-test
         name: frontend vitest (100% coverage)
-        entry: npm --prefix frontend run test
+        entry: npm --prefix apps/frontend run test
         language: system
-        files: ^frontend/
+        files: ^apps/frontend/
         pass_filenames: false
         stages: [pre-push]
       # Screenshot tests in the Playwright image (ADR-0037): they need Docker.
       - id: frontend-visual
         name: frontend screenshot tests
-        entry: npm --prefix frontend run visual
+        entry: npm --prefix apps/frontend run visual
         language: system
-        files: ^(frontend/|docs/ui-states\.md$)
+        files: ^(apps/frontend/|docs/ui-states\.md$)
         pass_filenames: false
         stages: [pre-push]
 
       # The API client's types follow the api's routes (ADR-0031): regenerated here, the hook
-      # fails when frontend/openapi.json or frontend/src/api/schema.ts change.
+      # fails when apps/frontend/openapi.json or apps/frontend/src/api/schema.ts change.
       - id: api-client
         name: frontend API client up to date with the api
-        entry: npm --prefix frontend run generate:api
+        entry: npm --prefix apps/frontend run generate:api
         language: system
-        files: ^(backend/(src/|uv\.lock$)|frontend/(openapi\.json|src/api/schema\.ts|scripts/|package-lock\.json))
+        files: ^(apps/backend/(src/|uv\.lock$)|apps/frontend/(openapi\.json|src/api/schema\.ts|scripts/|package-lock\.json))
         pass_filenames: false
         stages: [pre-push]

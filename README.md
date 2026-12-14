@@ -37,6 +37,18 @@ Details: [`docs/architecture.md`](docs/architecture.md).
 | Frontend | React, TypeScript, Vite, Cloudscape |
 | Observability | LangSmith (optional), JSON logs, health endpoints |
 
+## Repository layout
+
+Source code lives in `apps/` and `infra/`, documentation in `docs/` ([ADR-0040](docs/adr/0040-monorepo-layout-with-apps.md)).
+
+| Path | Kind | Content |
+|---|---|---|
+| [`apps/backend/`](apps/backend/) | Source code | Python package `base_langchain_rag` (api, worker, scheduler, migrations) and its tests |
+| [`apps/frontend/`](apps/frontend/) | Source code | React + TypeScript SPA, its unit, screenshot and end-to-end tests |
+| [`infra/`](infra/) | Source code | Caddy and RabbitMQ configuration mounted by the compose stack |
+| [`docs/`](docs/) | Documentation | ADRs, architecture, glossary, failure modes, UI states, deployment, evaluations (see [Documentation](#documentation)) |
+| Root | Configuration | Compose files, `.env.example`, repository tooling (pre-commit), CI (`.github/`) |
+
 ## Quick start
 
 Requirements: Docker Engine 25 or later with the Compose plugin, and a [Gemini API key](https://aistudio.google.com/apikey).
@@ -84,16 +96,16 @@ Requirements: [uv](https://docs.astral.sh/uv/) (it installs Python 3.13), Node.j
 ### Setup
 
 ```bash
-uv sync                                # repository tooling (pre-commit)
-uv run pre-commit install              # install the pre-commit and pre-push hooks
-uv sync --directory backend            # backend environment
-npm --prefix frontend ci               # frontend dependencies
+uv sync                          # repository tooling (pre-commit)
+uv run pre-commit install        # install the pre-commit and pre-push hooks
+uv sync --directory apps/backend # backend environment
+npm --prefix apps/frontend ci    # frontend dependencies
 ```
 
 ### Backend
 
 ```bash
-cd backend
+cd apps/backend
 uv run pytest                          # tests, 100% line and branch coverage required
 uv run ruff check                      # lint
 uv run ruff format                     # format
@@ -103,9 +115,9 @@ uv run pyright                         # type check (strict)
 Migrations live in `src/base_langchain_rag/db/migrations/`; the models in `src/base_langchain_rag/db/models.py` are their reference, and a test fails when the two differ. With the compose stack running (Postgres published on `localhost:5432` by the override):
 
 ```bash
-uv run --env-file ../.env alembic upgrade head                               # apply
-uv run --env-file ../.env alembic revision --autogenerate -m "add a table"   # create one, then review it
-uv run --env-file ../.env alembic check                                      # models and migrations agree
+uv run --env-file ../../.env alembic upgrade head                               # apply
+uv run --env-file ../../.env alembic revision --autogenerate -m "add a table"   # create one, then review it
+uv run --env-file ../../.env alembic check                                      # models and migrations agree
 ```
 
 ### Evaluations
@@ -115,26 +127,26 @@ Answer quality is evaluated in LangSmith on the app's traced Questions, with the
 ### Frontend
 
 ```bash
-npm --prefix frontend run dev          # development server; proxies /api to the api on port 8000
-npm --prefix frontend run test         # tests, 100% coverage required
-npm --prefix frontend run lint         # ESLint
-npm --prefix frontend run typecheck    # TypeScript (strict)
-npm --prefix frontend run build        # production build
-npm --prefix frontend run generate:api # regenerate the API client's types after changing api routes
-npm --prefix frontend run visual       # screenshot tests, in the Playwright image (needs Docker)
-npm --prefix frontend run visual:update # accept new screenshots; review the changed images before committing
+npm --prefix apps/frontend run dev           # development server; proxies /api to the api on port 8000
+npm --prefix apps/frontend run test          # tests, 100% coverage required
+npm --prefix apps/frontend run lint          # ESLint
+npm --prefix apps/frontend run typecheck     # TypeScript (strict)
+npm --prefix apps/frontend run build         # production build
+npm --prefix apps/frontend run generate:api  # regenerate the API client's types after changing api routes
+npm --prefix apps/frontend run visual        # screenshot tests, in the Playwright image (needs Docker)
+npm --prefix apps/frontend run visual:update # accept new screenshots; review the changed images before committing
 ```
 
-Screenshot tests compare every state and flow of the UI listed in [`docs/ui-states.md`](docs/ui-states.md) with the baselines in `frontend/visual/__screenshots__/`, on a desktop and a mobile viewport ([ADR-0037](docs/adr/0037-quality-gates-with-screenshot-tests-of-the-ui.md)). They run the production build against the unit tests' fake api, always in the official Playwright image, so the screenshots are the same on every machine. A failed comparison leaves the expected, actual and diff images in `frontend/test-results/`.
+Screenshot tests compare every state and flow of the UI listed in [`docs/ui-states.md`](docs/ui-states.md) with the baselines in `apps/frontend/visual/__screenshots__/`, on a desktop and a mobile viewport ([ADR-0037](docs/adr/0037-quality-gates-with-screenshot-tests-of-the-ui.md)). They run the production build against the unit tests' fake api, always in the official Playwright image, so the screenshots are the same on every machine. A failed comparison leaves the expected, actual and diff images in `apps/frontend/test-results/`.
 
 Unit, screenshot and end-to-end tests fail on any console error or warning, uncaught exception or request without a response that the test does not declare.
 
 End-to-end tests drive Chromium against the compose stack on http://localhost (set `E2E_BASE_URL` for another address). They upload, replace and delete Documents whose names start with `e2e-`, and delete them afterwards. The chat tests need the stack started with deterministic fake models (`FAKE_AI_MODELS=true`, [ADR-0032](docs/adr/0032-fake-ai-models-for-end-to-end-tests.md)), as CI does:
 
 ```bash
-npm --prefix frontend exec playwright install chromium   # once
+npm --prefix apps/frontend exec playwright install chromium   # once
 FAKE_AI_MODELS=true docker compose up -d --build --wait
-npm --prefix frontend run e2e
+npm --prefix apps/frontend run e2e
 ```
 
 ### Quality gate
@@ -145,7 +157,7 @@ uv run pre-commit run --all-files --hook-stage pre-push
 
 The pre-commit hook runs ruff, file checks and gitleaks on staged changes. The pre-push hook runs the full deterministic suite — both linters and type checkers, both test suites with coverage, the screenshot tests, and gitleaks over the whole history — and blocks the push when anything fails. CI runs the same checks on every pull request to `main` and on every push to `main`.
 
-The pre-push hook also regenerates the API client's types and fails when they change; commit the regenerated `frontend/openapi.json` and `frontend/src/api/schema.ts`. CI additionally runs the end-to-end tests on the compose stack. Answer quality is not part of the gate or CI: it is evaluated in LangSmith (see Evaluations above).
+The pre-push hook also regenerates the API client's types and fails when they change; commit the regenerated `apps/frontend/openapi.json` and `apps/frontend/src/api/schema.ts`. CI additionally runs the end-to-end tests on the compose stack. Answer quality is not part of the gate or CI: it is evaluated in LangSmith (see Evaluations above).
 
 ## Documentation
 

@@ -10,7 +10,7 @@ name: base-langchain-rag
 
 x-backend: &backend
   build:
-    context: ./backend
+    context: ./apps/backend
   image: base-langchain-rag/backend:${IMAGE_TAG:-local}
   restart: unless-stopped
   init: true
@@ -46,7 +46,7 @@ x-healthcheck-timing: &healthcheck-timing
 services:
   caddy:
     build:
-      context: ./frontend
+      context: ./apps/frontend
     image: base-langchain-rag/caddy:${IMAGE_TAG:-local}
     restart: unless-stopped
     ports:

@@ -25,7 +25,7 @@ Decisions are recorded in [MADR 4.0](https://adr.github.io/madr) format. Rules: 
 | [0019](0019-observability-with-langsmith.md) | Observability with LangSmith | accepted |
 | [0020](0020-evaluations-with-langsmith-and-openevals.md) | Evaluations with LangSmith and openevals | superseded by ADR-0026 |
 | [0021](0021-quality-gates.md) | Quality gates | superseded by ADR-0025 |
-| [0022](0022-tooling-and-monorepo.md) | Tooling and monorepo | accepted |
+| [0022](0022-tooling-and-monorepo.md) | Tooling and monorepo | superseded by ADR-0040 |
 | [0023](0023-public-repository-and-trunk-based-workflow.md) | Public repository and trunk-based workflow | superseded by ADR-0024 |
 | [0024](0024-direct-pushes-to-main-with-ci-on-every-push.md) | Direct pushes to main with CI on every push | superseded by ADR-0027 |
 | [0025](0025-quality-gates-with-pre-push-as-the-blocking-gate.md) | Quality gates with pre-push as the blocking gate | superseded by ADR-0037 |
@@ -43,3 +43,4 @@ Decisions are recorded in [MADR 4.0](https://adr.github.io/madr) format. Rules: 
 | [0037](0037-quality-gates-with-screenshot-tests-of-the-ui.md) | Quality gates with screenshot tests of the UI | accepted |
 | [0038](0038-no-client-state-library.md) | No client state library | accepted |
 | [0039](0039-pull-requests-with-strict-checks-and-manual-squash-merge.md) | Pull requests with strict checks and a manual squash merge | accepted |
+| [0040](0040-monorepo-layout-with-apps.md) | Monorepo layout with the applications under apps/ | accepted |

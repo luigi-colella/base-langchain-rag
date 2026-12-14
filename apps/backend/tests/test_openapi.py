@@ -1,4 +1,4 @@
-"""The OpenAPI document that the frontend's API client is generated from (ADR-0022)."""
+"""The OpenAPI document that the frontend's API client is generated from (ADR-0040)."""
 
 import json
 import runpy

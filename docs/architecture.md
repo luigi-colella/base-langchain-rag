@@ -23,7 +23,7 @@ flowchart LR
 
 | Service | Role |
 |---|---|
-| `caddy` | Single entrypoint: TLS, serves the built SPA, proxies `/api/*` to the api. Image built from `frontend/Dockerfile`; configuration in `infra/caddy/Caddyfile`. |
+| `caddy` | Single entrypoint: TLS, serves the built SPA, proxies `/api/*` to the api. Image built from `apps/frontend/Dockerfile`; configuration in `infra/caddy/Caddyfile`. |
 | `api` | FastAPI: uploads and validation, documents, conversations, the RAG graph, streaming (Agent Protocol subset), rate limits. Application routes live under `/api`; `/healthz` and `/readyz` are at the root and are not proxied by Caddy. |
 | `worker` | No HTTP server. Consumes the job queues: ingestion and the scheduled maintenance Jobs. Liveness through a heartbeat file. |
 | `scheduler` | Publishes the maintenance Jobs on a timetable (APScheduler). No database access. Liveness through a heartbeat file. |
@@ -31,7 +31,7 @@ flowchart LR
 | `rabbitmq` | RabbitMQ 4.4 with management UI; topology declared in `infra/rabbitmq/definitions.json` and imported at boot. |
 | `migrate` | Runs Alembic migrations (`python -m base_langchain_rag.db.migrate`), then exits. `api` and `worker` start after it succeeds. |
 
-`api`, `worker`, `scheduler` and `migrate` run one image built from `backend/Dockerfile`, with different commands. Each reads only the settings it needs (`base_langchain_rag.settings`).
+`api`, `worker`, `scheduler` and `migrate` run one image built from `apps/backend/Dockerfile`, with different commands. Each reads only the settings it needs (`base_langchain_rag.settings`).
 
 ### Health
 
@@ -104,7 +104,7 @@ Every request counts against per-IP rate limits ([ADR-0028](adr/0028-per-ip-rate
 
 ## Frontend
 
-A single-page React application (`frontend/`) built from Cloudscape components ([ADR-0018](adr/0018-cloudscape-design-system.md)) and served by Caddy, which answers every path that is not a file with `index.html`.
+A single-page React application (`apps/frontend/`) built from Cloudscape components ([ADR-0018](adr/0018-cloudscape-design-system.md)) and served by Caddy, which answers every path that is not a file with `index.html`.
 
 | Path | Page |
 |---|---|
@@ -114,7 +114,7 @@ A single-page React application (`frontend/`) built from Cloudscape components (
 | `/documents` | The Library: upload, statuses, Retry, Retry all failed, Replace and Delete, with a help panel. Titles open the document view. |
 | `/documents/:documentId` | A Document: details, front matter and its text as written (Markdown and HTML shown as text, never rendered); `?passage=<chunk id>` highlights a cited passage and scrolls to it. |
 
-* **API client.** `src/api/schema.ts` holds the types of the api's routes, generated from `frontend/openapi.json`, which the backend writes (`npm --prefix frontend run generate:api`, [ADR-0031](adr/0031-api-client-types-generated-with-openapi-typescript.md)). Requests go through `openapi-fetch`; any refusal becomes an `ApiError` carrying the api's `code` and user-facing `message` (FM-57 for answers that are not refusals).
+* **API client.** `src/api/schema.ts` holds the types of the api's routes, generated from `apps/frontend/openapi.json`, which the backend writes (`npm --prefix apps/frontend run generate:api`, [ADR-0031](adr/0031-api-client-types-generated-with-openapi-typescript.md)). Requests go through `openapi-fetch`; any refusal becomes an `ApiError` carrying the api's `code` and user-facing `message` (FM-57 for answers that are not refusals).
 * **Server state.** TanStack Query caches the list of Documents and reads it again every 2 seconds while a Document is `pending` or `processing`, and after every change.
 * **Routing.** React Router; the side navigation follows links without reloading the page and lists the recent Conversations. The chat page, with LangChain's streaming client, is a separate bundle loaded when a Conversation opens.
 * **Uploads.** A refused upload opens the dialog its `code` asks for: a Pending Upload (202) the scripts dialog, `name_conflict` the Replace / Keep both dialog, `duplicate` the duplicate dialog; any other refusal is a notification with the api's message.

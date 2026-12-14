@@ -29,7 +29,7 @@ POSTGRES_IMAGE = "pgvector/pgvector:pg17"
 RABBITMQ_IMAGE = "rabbitmq:4.4-management"
 """The image of the compose `rabbitmq` service."""
 
-RABBITMQ_CONFIGURATION = Path(__file__).parents[2] / "infra" / "rabbitmq"
+RABBITMQ_CONFIGURATION = Path(__file__).parents[3] / "infra" / "rabbitmq"
 """The topology, entrypoint and configuration that compose mounts into the broker."""
 
 SETTINGS_VARIABLES = (

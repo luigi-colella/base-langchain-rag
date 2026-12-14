@@ -1,6 +1,6 @@
 """Write the api's OpenAPI document: `python -m base_langchain_rag.api.openapi PATH`.
 
-The frontend's API client is generated from this document (ADR-0022). The app is built with
+The frontend's API client is generated from this document (ADR-0040). The app is built with
 placeholder settings and fake models, so writing the document needs no service, credential or
 network access.
 """
