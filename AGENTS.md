@@ -6,7 +6,7 @@ base-langchain-rag: a web app to ask questions about uploaded Markdown documents
 
 - **Starting or resuming work** → the repository's open GitHub Issues: planned work, known limits and technical debt.
 - **Writing an Issue** → [`.github/ISSUE_TEMPLATE/task.md`](.github/ISSUE_TEMPLATE/task.md): fill every section, also when creating the Issue through the API.
-- **Changing any area** → read its sections in [`docs/architecture.md`](docs/architecture.md) (what the system does and why) and [`docs/development.md`](docs/development.md) (how it is developed and why) first. They hold the rules in force, each with its reason.
+- **Planning or changing any area** → read its sections in [`docs/architecture.md`](docs/architecture.md) (what the system does and why) and [`docs/development.md`](docs/development.md) (how it is developed and why) first. They hold the rules in force, each with its reason.
 - **Naming anything** (code, UI text, docs) → [`docs/glossary.md`](docs/glossary.md).
 - **Adding behaviour that can fail** → [`docs/failure-modes.md`](docs/failure-modes.md).
 - **Changing the UI** → [`docs/ui-states.md`](docs/ui-states.md): add or update the state or flow and its screenshot test, run `npm --prefix apps/frontend run visual:update`, and look at every changed image before committing it.
