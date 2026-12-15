@@ -2,6 +2,11 @@
 
 Ask questions in natural language about your Markdown documents. Upload files, chat with them, and get answers that always cite their sources and state whether they are supported by your documents.
 
+> [!IMPORTANT]
+> **Not intended for production environments.** This project is a reference implementation of a RAG pipeline, provided as is, without support, SLAs or security guarantees.
+>
+> If you want to use it commercially, or you need capabilities it does not offer, contact the [repository owner](https://github.com/luigi-colella).
+
 ## Current scope
 
 - Markdown files only (`.md`, `.markdown`, UTF-8, up to 5 MB), English content and questions. Plain-text Markdown for now: files with code blocks, tables, HTML or other unsupported elements are rejected at upload ([FM-36 to FM-50](docs/failure-modes.md)).
