@@ -1,12 +1,13 @@
 import type { Locator, Page } from '@playwright/test'
 
 // Visual aids for the demo video, drawn above the app: a mouse pointer (headless Chromium records
-// none), a caption bar, and full-screen title cards. They are not part of the app's UI.
+// none) and full-screen title cards. They are not part of the app's UI. Captions are not drawn in
+// the page, where they would hide the app: their times are recorded, and render.ts draws them in
+// a band below it.
 
 declare global {
   interface Window {
     demoOverlay: {
-      caption: (text: string) => void
       card: (title: string, subtitle: string, footer: string) => void
       hideCard: () => void
     }
@@ -22,7 +23,7 @@ function install(): void {
     return element
   }
 
-  const pointer = layer(2147483647)
+  const pointer = layer(2147483646)
   pointer.style.cssText +=
     'left:0;top:0;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;' +
     'background:rgba(0,0,0,0.35);border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,0.5);' +
@@ -44,20 +45,15 @@ function install(): void {
     place(1)
   }, true)
 
-  const caption = layer(2147483646)
-  caption.style.cssText +=
-    'left:50%;bottom:28px;transform:translateX(-50%);max-width:80%;padding:12px 24px;border-radius:12px;' +
-    `background:rgba(15,20,26,0.88);color:#fff;font:600 22px/1.35 ${font};text-align:center;` +
-    'opacity:0;transition:opacity 250ms ease-in-out;'
-
-  const card = layer(2147483645)
+  // Above the pointer, which it hides.
+  const card = layer(2147483647)
   card.style.cssText +=
     'inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;' +
     `background:#0f141a;color:#fff;font-family:${font};text-align:center;padding:0 10%;` +
     'opacity:0;transition:opacity 400ms ease-in-out;'
 
   const attach = (): void => {
-    document.body.append(card, caption, pointer)
+    document.body.append(pointer, card)
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', attach)
@@ -66,10 +62,6 @@ function install(): void {
   }
 
   window.demoOverlay = {
-    caption: (text) => {
-      caption.textContent = text
-      caption.style.opacity = text === '' ? '0' : '1'
-    },
     card: (title, subtitle, footer) => {
       card.replaceChildren()
       const line = (text: string, style: string): void => {
@@ -89,22 +81,40 @@ function install(): void {
   }
 }
 
+/** A caption shown from `start` to `end`, in seconds from the start of the recording. */
+export interface Caption {
+  text: string
+  start: number
+  end: number
+}
+
 export class Overlay {
+  /** Every caption shown so far, the last one possibly still open (`end` is Infinity). */
+  readonly captions: Caption[] = []
   private readonly page: Page
+  private readonly startedAt: number
 
-  constructor(page: Page) {
+  constructor(page: Page, startedAt: number) {
     this.page = page
+    this.startedAt = startedAt
   }
 
-  static async install(page: Page): Promise<Overlay> {
+  /** `startedAt`: when the recording started, as `Date.now()` gives it. */
+  static async install(page: Page, startedAt: number): Promise<Overlay> {
     await page.addInitScript(install)
-    return new Overlay(page)
+    return new Overlay(page, startedAt)
   }
 
-  async caption(text: string): Promise<void> {
-    await this.page.evaluate((value) => {
-      window.demoOverlay.caption(value)
-    }, text)
+  /** Show `text` below the app until the next caption; an empty `text` shows none. */
+  caption(text: string): void {
+    const now = (Date.now() - this.startedAt) / 1000
+    const open = this.captions.at(-1)
+    if (open?.end === Infinity) {
+      open.end = now
+    }
+    if (text !== '') {
+      this.captions.push({ text, start: now, end: Infinity })
+    }
   }
 
   async card(title: string, subtitle: string, footer: string): Promise<void> {

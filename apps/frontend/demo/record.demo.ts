@@ -12,30 +12,30 @@ const FOLLOW_UP = 'How long do I have to submit the receipt?'
 const OUT_OF_SCOPE = "What was Acme Corp's revenue last year?"
 const REPOSITORY = 'github.com/luigi-colella/base-langchain-rag'
 
-/** Stretches of the recording that the render script speeds up, in seconds from its start. */
-interface FastSegment {
-  start: number
-  end: number
-  speed: number
-}
-
 /** Asking a Question, indexing and streaming take as long as Gemini needs. */
 test.setTimeout(10 * 60_000)
 
 test('demo', async ({ page, request }, testInfo) => {
+  // The video starts with the page, just before the test does.
   const startedAt = Date.now()
-  const seconds = (): number => (Date.now() - startedAt) / 1000
-  const fast: FastSegment[] = []
-  /** Run `wait` and play it back `speed` times faster. */
-  const fastForward = async (speed: number, wait: () => Promise<void>): Promise<void> => {
-    const start = seconds()
-    await wait()
-    fast.push({ start, end: seconds(), speed })
-  }
-
   await emptyLibrary(request)
-  const overlay = await Overlay.install(page)
-  const answer = (): ReturnType<Page['getByRole']> => page.getByRole('group', { name: 'Answer' }).last()
+  const overlay = await Overlay.install(page, startedAt)
+  const answers = page.getByRole('group', { name: 'Answer' })
+  const answer = (): ReturnType<Page['getByRole']> => answers.last()
+  /** Run `send`, then wait until its Answer is complete; return the Answer Status. */
+  const answered = async (send: () => Promise<void>): Promise<string> => {
+    const before = await answers.count()
+    await send()
+    await expect(answers).toHaveCount(before + 1, { timeout: 30_000 })
+    const status = answer().getByText(/^(Supported|Unsupported|Not found)$/)
+    await expect(status).toBeVisible({ timeout: 120_000 })
+    return (await status.textContent()) ?? ''
+  }
+  const ask = (question: string): Promise<string> =>
+    answered(async () => {
+      await overlay.type(page.getByRole('textbox', { name: 'Question' }), question)
+      await overlay.click(page.getByRole('button', { name: 'Send question' }))
+    })
 
   // Title card, over the empty Library.
   await page.goto('/documents')
@@ -50,69 +50,69 @@ test('demo', async ({ page, request }, testInfo) => {
   await page.waitForTimeout(600)
 
   // 1. Upload.
-  await overlay.caption('Upload Markdown documents: a fictional company handbook')
+  overlay.caption('Upload Markdown documents: a fictional company handbook')
   await page.waitForTimeout(1200)
   for (const name of DOCUMENTS) {
-    const chooser = page.waitForEvent('filechooser')
-    await overlay.click(page.getByRole('button', { name: 'Upload document' }))
-    await (await chooser).setFiles({
+    // The button that shows is decorative; the file input behind it is hidden.
+    await overlay.moveTo(page.locator('button[aria-hidden="true"]', { hasText: 'Upload document' }))
+    await page.locator('input[type="file"]').setInputFiles({
       name,
       mimeType: 'text/markdown',
       buffer: await readFile(new URL(`documents/${name}`, import.meta.url)),
     })
     await page.waitForTimeout(700)
   }
-  await overlay.caption('Each document is split, embedded and indexed in the background')
+  overlay.caption('Each document is split, embedded and indexed in the background')
   await page.waitForTimeout(1500)
-  await fastForward(6, async () => {
-    await expect(page.getByText('Indexed', { exact: true })).toHaveCount(DOCUMENTS.length, { timeout: 120_000 })
+  await expect(page.getByRole('row').filter({ hasText: 'Indexed' })).toHaveCount(DOCUMENTS.length, {
+    timeout: 120_000,
   })
   await page.waitForTimeout(1500)
+  // The upload notifications would stay above every later scene.
+  const dismiss = page.getByRole('button', { name: 'Dismiss' })
+  while ((await dismiss.count()) > 0) {
+    await overlay.click(dismiss.first())
+    await page.waitForTimeout(300)
+  }
 
   // 2. A Question.
-  await overlay.caption('Ask a question in plain English')
+  overlay.caption('Ask a question in plain English')
   await overlay.click(page.getByRole('navigation').getByRole('link', { name: 'New conversation' }))
   await expect(page.getByRole('heading', { level: 1, name: 'New conversation' })).toBeVisible()
-  await overlay.type(page.getByRole('textbox', { name: 'Question' }), QUESTION)
-  await overlay.click(page.getByRole('button', { name: 'Send question' }))
-  await overlay.caption('The answer streams in, with numbered citations')
-  await expect(answer().getByText('Supported', { exact: true })).toBeVisible({ timeout: 120_000 })
+  overlay.caption('The answer streams in, with numbered citations')
+  expect(await ask(QUESTION)).toBe('Supported')
   await page.waitForTimeout(1000)
-  await overlay.caption('Supported: every citation points to a passage retrieved from your documents')
+  overlay.caption('Supported: every citation points to a passage retrieved from your documents')
   await overlay.moveTo(answer().getByText('Supported', { exact: true }))
   await page.waitForTimeout(3500)
 
   // 3. A citation, down to its passage.
-  await overlay.caption('Check any citation: its document, headings and excerpt')
+  overlay.caption('Check any citation: its document, headings and excerpt')
   await overlay.click(answer().getByRole('button', { name: /^\[\d+\]$/ }).first())
   await page.waitForTimeout(3000)
-  await overlay.caption('Open the cited passage in its document')
+  overlay.caption('Open the cited passage in its document')
   await overlay.click(page.getByRole('link', { name: 'Open the passage in its document' }))
-  await expect(page.getByText('Cited passage')).toBeVisible()
+  await expect(page.getByText('Cited passage', { exact: true })).toBeVisible()
   await overlay.moveTo(page.locator('mark').first())
   await page.waitForTimeout(3500)
   await overlay.click(page.getByRole('navigation').getByRole('link', { name: QUESTION }))
   await expect(answer().getByText('Supported', { exact: true })).toBeVisible()
 
   // 4. A follow-up Question.
-  await overlay.caption('Follow-up questions use the earlier turns of the conversation')
-  await overlay.type(page.getByRole('textbox', { name: 'Question' }), FOLLOW_UP)
-  await overlay.click(page.getByRole('button', { name: 'Send question' }))
-  await expect(answer().getByText('Supported', { exact: true })).toBeVisible({ timeout: 120_000 })
+  overlay.caption('Follow-up questions use the earlier turns of the conversation')
+  expect(await ask(FOLLOW_UP)).toBe('Supported')
   await overlay.moveTo(answer())
   await page.waitForTimeout(4000)
 
   // 5. A Question the documents do not answer.
-  await overlay.caption('No answer in your documents? It says so, instead of making one up')
-  await overlay.type(page.getByRole('textbox', { name: 'Question' }), OUT_OF_SCOPE)
-  await overlay.click(page.getByRole('button', { name: 'Send question' }))
-  await expect(answer().getByText('Not found', { exact: true })).toBeVisible({ timeout: 120_000 })
+  overlay.caption('No answer in your documents? It says so, instead of making one up')
+  expect(await ask(OUT_OF_SCOPE)).toBe('Not found')
   await overlay.moveTo(answer().getByText('Not found', { exact: true }))
   await page.waitForTimeout(3500)
 
   // 6. Deleting a cited Document.
   const conversation = page.url()
-  await overlay.caption('Delete a document, and the answers that cite it say so')
+  overlay.caption('Delete a document, and the answers that cite it say so')
   await overlay.click(page.getByRole('navigation').getByRole('link', { name: 'Documents' }))
   await overlay.click(page.getByRole('button', { name: 'Actions for Remote work guidelines' }))
   await overlay.click(page.getByRole('menuitem', { name: 'Delete' }))
@@ -128,15 +128,15 @@ test('demo', async ({ page, request }, testInfo) => {
   await expect(alert).toBeVisible()
   await overlay.moveTo(alert)
   await page.waitForTimeout(3000)
-  await overlay.caption('Ask again, with the documents you have now')
-  await overlay.click(page.getByRole('button', { name: 'Ask again with current documents' }).first())
-  await expect(page.getByRole('button', { name: 'Send question' })).toBeEnabled({ timeout: 120_000 })
-  await expect(answer().getByText(/^(Supported|Unsupported|Not found)$/)).toBeVisible()
+  overlay.caption('Ask again, with the documents you have now')
+  await answered(async () => {
+    await overlay.click(page.getByRole('button', { name: 'Ask again with current documents' }).first())
+  })
   await overlay.moveTo(answer())
   await page.waitForTimeout(4000)
 
   // Closing card.
-  await overlay.caption('')
+  overlay.caption('')
   await overlay.card(
     'base-langchain-rag',
     'Two-step RAG with LangGraph · hybrid search on PostgreSQL + pgvector · Gemini · React + Cloudscape',
@@ -144,7 +144,7 @@ test('demo', async ({ page, request }, testInfo) => {
   )
   await page.waitForTimeout(5000)
 
-  await writeFile(testInfo.outputPath('segments.json'), JSON.stringify(fast, null, 2))
+  await writeFile(testInfo.outputPath('captions.json'), JSON.stringify(overlay.captions, null, 2))
 })
 
 /** The demo starts from an empty Library, without Conversations in the navigation. */
