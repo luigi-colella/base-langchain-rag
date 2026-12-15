@@ -1,4 +1,4 @@
-# The base-langchain-rag stack (ADR-0005). Services and queues: docs/architecture.md.
+# The base-langchain-rag stack (docs/architecture.md#services). Queues: docs/architecture.md#queues.
 #
 #   cp .env.example .env     # set the passwords
 #   docker compose up -d --wait
@@ -32,7 +32,8 @@ x-broker-environment: &broker-environment
 
 x-schedule-environment: &schedule-environment
   # Intervals of the scheduled Jobs: the scheduler publishes them, the worker skips stale ones,
-  # the api's /readyz reports Jobs that have not run for two intervals (ADR-0016).
+  # the api's /readyz reports Jobs that have not run for two intervals
+  # (docs/architecture.md#maintenance).
   RECONCILE_INTERVAL_SECONDS: ${RECONCILE_INTERVAL_SECONDS:-}
   PURGE_EXPIRED_INTERVAL_SECONDS: ${PURGE_EXPIRED_INTERVAL_SECONDS:-}
 
@@ -72,20 +73,22 @@ services:
     environment:
       <<: [*database-environment, *broker-environment, *schedule-environment]
       # Only Caddy and the other services reach the api, and Caddy sets X-Forwarded-For to the
-      # client's address: trust it from any peer (ADR-0028).
+      # client's address: trust it from any peer (docs/architecture.md#rate-limits).
       FORWARDED_ALLOW_IPS: "*"
       RATE_LIMIT_API: ${RATE_LIMIT_API:-}
       RATE_LIMIT_UPLOADS: ${RATE_LIMIT_UPLOADS:-}
       DOCUMENTS_STUCK_AFTER_SECONDS: ${DOCUMENTS_STUCK_AFTER_SECONDS:-}
-      # The api embeds Questions and answers them with the chat model (ADR-0006, ADR-0030). The
-      # api refuses to start without GOOGLE_API_KEY unless FAKE_AI_MODELS is on (FM-65).
+      # The api embeds Questions and answers them with the chat model (docs/architecture.md#models,
+      # docs/architecture.md#retrieval). The api refuses to start without GOOGLE_API_KEY unless
+      # FAKE_AI_MODELS is on (FM-65).
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
       CHAT_MODEL: ${CHAT_MODEL:-}
-      # Deterministic fake models for end-to-end tests only (ADR-0032).
+      # Deterministic fake models for end-to-end tests only (docs/architecture.md#fake-models).
       FAKE_AI_MODELS: ${FAKE_AI_MODELS:-}
       RETRIEVAL_MIN_SIMILARITY: ${RETRIEVAL_MIN_SIMILARITY:-}
       RETRIEVAL_TOP_K: ${RETRIEVAL_TOP_K:-}
-      # LangSmith tracing, off unless enabled (ADR-0019); the EU region by default.
+      # LangSmith tracing, off unless enabled (docs/architecture.md#observability); the EU region
+      # by default.
       LANGSMITH_TRACING: ${LANGSMITH_TRACING:-false}
       LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
       LANGSMITH_ENDPOINT: ${LANGSMITH_ENDPOINT:-https://eu.api.smith.langchain.com}
@@ -109,8 +112,8 @@ services:
     environment:
       <<: [*database-environment, *broker-environment, *schedule-environment]
       DOCUMENTS_STUCK_AFTER_SECONDS: ${DOCUMENTS_STUCK_AFTER_SECONDS:-}
-      # The worker embeds Chunks with Gemini (ADR-0006); like the api, it needs GOOGLE_API_KEY
-      # unless FAKE_AI_MODELS is on (FM-65).
+      # The worker embeds Chunks with Gemini (docs/architecture.md#models); like the api, it needs
+      # GOOGLE_API_KEY unless FAKE_AI_MODELS is on (FM-65).
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
       FAKE_AI_MODELS: ${FAKE_AI_MODELS:-}
       INGEST_CONCURRENCY: ${INGEST_CONCURRENCY:-}
