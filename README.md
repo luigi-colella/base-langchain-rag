@@ -1,4 +1,4 @@
-# base-langchain-rag
+# Base LangChain RAG
 
 Ask questions in natural language about your Markdown documents. Upload files, chat with them, and get answers that always cite their sources and state whether they are supported by your documents.
 
