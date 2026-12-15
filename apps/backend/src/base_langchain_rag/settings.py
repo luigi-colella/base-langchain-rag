@@ -131,20 +131,21 @@ class ScheduleSettings(_Settings):
 class JobRunRetentionSettings(ScheduleSettings):
     """How long the worker keeps the runs of scheduled Jobs (`JOB_RUNS_RETENTION_SECONDS`).
 
-    `scheduler.jobs.purge-runs` deletes older `job_runs` rows. The api's `/readyz` reads the last
-    run of every Job from them, so the retention must exceed two intervals of every Job.
+    `scheduler.jobs.purge-runs` deletes older `job_runs` rows, except the last run of each Job.
+    The worker skips a Job older than one interval before claiming its key, so the retention must
+    exceed one interval of every Job: a copy of a Job whose key was deleted is then stale.
     """
 
     job_runs_retention_seconds: int = Field(default=604_800, ge=1)
     """Age after which a run is deleted from `job_runs` (7 days by default)."""
 
     @model_validator(mode="after")
-    def _keep_runs_for_more_than_two_intervals(self) -> Self:
+    def _keep_runs_for_more_than_one_interval(self) -> Self:
         retention = self.job_runs_retention
-        short = [queue.value for queue, every in self.intervals.items() if retention <= 2 * every]
+        short = [queue.value for queue, every in self.intervals.items() if retention <= every]
         if short:
             message = (
-                "job_runs_retention_seconds must exceed two intervals of every scheduled Job "
+                "job_runs_retention_seconds must exceed the interval of every scheduled Job "
                 f"(JOB_RUNS_RETENTION_SECONDS): {', '.join(short)}"
             )
             raise ValueError(message)

@@ -214,13 +214,19 @@ async def test_expired_pending_uploads_are_deleted_and_the_others_kept(
     assert await execute(database, "SELECT id FROM pending_uploads") == [(kept,)]
 
 
-async def _insert_job_run(database: DatabaseSettings, key: str, *, age: timedelta) -> None:
+async def _insert_job_run(
+    database: DatabaseSettings,
+    key: str,
+    *,
+    age: timedelta,
+    queue: Queue = Queue.DOCUMENTS_RECONCILE,
+) -> None:
     await execute(
         database,
         "INSERT INTO job_runs (idempotency_key, queue, scheduled_at, completed_at) "
         "VALUES (:key, :queue, now() - CAST(:age AS interval), now() - CAST(:age AS interval))",
         key=key,
-        queue=Queue.DOCUMENTS_RECONCILE.value,
+        queue=queue.value,
         age=age,
     )
 
@@ -243,3 +249,33 @@ async def test_runs_older_than_the_retention_are_deleted_and_the_others_kept(
 
     keys = await execute(database, "SELECT idempotency_key FROM job_runs ORDER BY completed_at")
     assert keys == [("recent",), (ScheduledJob.decode(body).idempotency_key,)]
+
+
+async def test_the_last_run_of_each_job_is_kept_however_old(
+    database: DatabaseSettings,
+) -> None:
+    retention = timedelta(days=7)
+    await _insert_job_run(database, "reconcile-older", age=retention + timedelta(days=2))
+    await _insert_job_run(database, "reconcile-last", age=retention + timedelta(days=1))
+    await _insert_job_run(
+        database,
+        "uploads-only",
+        age=retention + timedelta(days=3),
+        queue=Queue.UPLOADS_PURGE_EXPIRED,
+    )
+    body = scheduled_body(Queue.JOBS_PURGE_RUNS)
+
+    async with scheduled_handler(
+        database,
+        JobRunPurger(retention=retention),
+        queue=Queue.JOBS_PURGE_RUNS,
+        interval=timedelta(hours=1),
+    ) as handler:
+        await handler(body)
+
+    keys = await execute(database, "SELECT idempotency_key FROM job_runs ORDER BY completed_at")
+    assert keys == [
+        ("uploads-only",),
+        ("reconcile-last",),
+        (ScheduledJob.decode(body).idempotency_key,),
+    ]

@@ -31,13 +31,16 @@ async def test_the_second_copy_of_a_job_is_skipped(
 async def test_a_copy_arriving_after_its_run_was_purged_is_stale_and_skipped(
     database: DatabaseSettings,
 ) -> None:
-    """Runs are kept for more than two intervals (FM-66): a copy older than that is stale."""
+    """Runs are kept for more than one interval (FM-66): a copy older than that is stale."""
     clock = FakeClock()
     body = scheduled_body(scheduled_at=clock.now)
     async with scheduled_handler(database, purge_expired_uploads, clock=clock) as handler:
         await handler(body)
     await execute(database, "UPDATE job_runs SET completed_at = now() - interval '8 days'")
     clock.advance(timedelta(days=8))
+    later = scheduled_body(scheduled_at=clock.now)
+    async with scheduled_handler(database, purge_expired_uploads, clock=clock) as handler:
+        await handler(later)  # the last run of the Job is kept, so the first one can go
     purge_runs = scheduled_body(Queue.JOBS_PURGE_RUNS, scheduled_at=clock.now)
     async with scheduled_handler(
         database,
@@ -53,8 +56,10 @@ async def test_a_copy_arriving_after_its_run_was_purged_is_stale_and_skipped(
         await handler(body)
 
     assert await execute(database, "SELECT id FROM pending_uploads") == [(expired,)]
-    assert await execute(database, "SELECT idempotency_key FROM job_runs") == [
-        (ScheduledJob.decode(purge_runs).idempotency_key,)
+    keys = await execute(database, "SELECT idempotency_key FROM job_runs ORDER BY completed_at")
+    assert keys == [
+        (ScheduledJob.decode(later).idempotency_key,),
+        (ScheduledJob.decode(purge_runs).idempotency_key,),
     ]
 
 

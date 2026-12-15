@@ -16,17 +16,18 @@ A Document is stuck when it has been `pending` or `processing` for longer than
 published before the commit (docs/architecture.md#queues) and the dead letters are acked after it.
 
 The purges delete the expired Pending Uploads, and the `job_runs` rows older than
-`JOB_RUNS_RETENTION_SECONDS`. The retention exceeds two intervals of every Job, so the api's
-`/readyz` still finds the last run of every Job, and a copy of a Job whose key is gone is stale
-and skipped before its claim.
+`JOB_RUNS_RETENTION_SECONDS` except the last run of each Job, which the api's `/readyz` reads
+whatever the retention. The retention exceeds one interval of every Job, so a copy of a Job whose
+key is gone is stale and skipped before its claim.
 """
 
 import logging
 from contextlib import AsyncExitStack
 from datetime import timedelta
 
-from sqlalchemy import delete, func, update
+from sqlalchemy import delete, exists, func, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from base_langchain_rag.db.models import Document, DocumentStatus, JobRun, PendingUpload
 from base_langchain_rag.ingestion.failures import DEAD_LETTERED_REASON, EXHAUSTED_REASON
@@ -168,14 +169,24 @@ class JobRunPurger:
     """The work of `scheduler.jobs.purge-runs` Jobs."""
 
     def __init__(self, *, retention: timedelta) -> None:
-        """Keep the `job_runs` rows completed in the last `retention`."""
+        """Keep the `job_runs` rows completed in the last `retention`, and each Job's last run."""
         self._retention = retention
 
     async def __call__(self, session: AsyncSession, _after_commit: AsyncExitStack) -> None:
-        """Delete the older `job_runs` rows, in the session's transaction."""
+        """Delete the older `job_runs` rows, in the session's transaction.
+
+        A row goes only if a later run of the same queue exists, so a Job's last run stays even
+        when it is older than the retention (a Job that has not run for long): `/readyz` reads it.
+        """
+        later = aliased(JobRun)
         deleted = await session.scalars(
             delete(JobRun)
-            .where(JobRun.completed_at <= func.now() - self._retention)
+            .where(
+                JobRun.completed_at <= func.now() - self._retention,
+                exists().where(
+                    later.queue == JobRun.queue, later.completed_at > JobRun.completed_at
+                ),
+            )
             .returning(JobRun.idempotency_key)
         )
         logger.info("old job runs deleted", extra={"count": len(deleted.all())})

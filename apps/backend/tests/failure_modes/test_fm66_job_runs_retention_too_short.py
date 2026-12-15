@@ -1,7 +1,8 @@
-"""FM-66: `JOB_RUNS_RETENTION_SECONDS` does not exceed two intervals of every scheduled Job.
+"""FM-66: `JOB_RUNS_RETENTION_SECONDS` does not exceed the interval of every scheduled Job.
 
-`scheduler.jobs.purge-runs` would delete the last run of a Job before the api's `/readyz` reads
-it, so the worker refuses to start, naming the variable and the Jobs whose interval is too long.
+`scheduler.jobs.purge-runs` could delete the key of a Job whose copy is not stale yet, so the copy
+would run again (FM-22): the worker refuses to start, naming the variable and the Jobs whose
+interval is too long.
 """
 
 import re
@@ -25,11 +26,11 @@ def _required(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.parametrize(
     ("retention", "short"),
     [
-        ("1800", "scheduler.uploads.purge-expired, scheduler.jobs.purge-runs"),
-        ("2400", "scheduler.jobs.purge-runs"),
+        ("900", "scheduler.uploads.purge-expired, scheduler.jobs.purge-runs"),
+        ("1200", "scheduler.jobs.purge-runs"),
     ],
 )
-def test_the_worker_refuses_a_retention_of_two_intervals_or_less(
+def test_the_worker_refuses_a_retention_of_one_interval_or_less(
     monkeypatch: pytest.MonkeyPatch, retention: str, short: str
 ) -> None:
     monkeypatch.setenv("JOB_RUNS_RETENTION_SECONDS", retention)
@@ -39,9 +40,9 @@ def test_the_worker_refuses_a_retention_of_two_intervals_or_less(
         WorkerSettings.from_env()
 
 
-def test_the_worker_accepts_a_retention_longer_than_two_intervals(
+def test_the_worker_accepts_a_retention_longer_than_every_interval(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("JOB_RUNS_RETENTION_SECONDS", "2401")
+    monkeypatch.setenv("JOB_RUNS_RETENTION_SECONDS", "1201")
 
-    assert WorkerSettings.from_env().job_runs_retention_seconds == 2401
+    assert WorkerSettings.from_env().job_runs_retention_seconds == 1201
