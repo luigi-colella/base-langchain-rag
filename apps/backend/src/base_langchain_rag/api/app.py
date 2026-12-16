@@ -138,7 +138,7 @@ def create_app(
         await engine.dispose()
 
     app = FastAPI(
-        title="base-langchain-rag",
+        title="Base LangChain RAG",
         lifespan=lifespan,
         openapi_url=f"{API_PREFIX}/openapi.json",
         docs_url=f"{API_PREFIX}/docs",

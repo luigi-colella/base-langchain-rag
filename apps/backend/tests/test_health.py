@@ -117,6 +117,6 @@ async def test_api_documentation_is_served_under_the_api_prefix(
         docs = await client.get("/api/docs")
 
     assert schema.status_code == 200
-    assert schema.json()["info"]["title"] == "base-langchain-rag"
+    assert schema.json()["info"]["title"] == "Base LangChain RAG"
     assert "/healthz" not in schema.json()["paths"]
     assert docs.status_code == 200
