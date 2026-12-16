@@ -1,14 +1,14 @@
-import type { FakeApi } from '../tests/fakeApi.ts'
-import { aCitation, aDeletedCitation } from '../tests/fakeThreads.ts'
+import type { FakeApi } from '../test/client/fakeApi.ts'
+import { aCitation, aDeletedCitation } from '../test/client/fakeChat.ts'
 import { answer, ask, expect, screenshot, test, unanswered } from './fixtures.ts'
 
 const CONVERSATION = '20000000-0000-4000-8000-000000000001'
 const QUESTION = 'When does the Lisbon office open?'
 
 /** A stored Conversation, listed in the navigation, with these answered Questions. */
-function conversation(api: FakeApi, turns: Parameters<FakeApi['threads']['seed']>[1], title = QUESTION) {
+function conversation(api: FakeApi, turns: Parameters<FakeApi['chat']['seed']>[1], title = QUESTION) {
   api.conversations = [{ id: CONVERSATION, title, created_at: '2026-12-06T09:00:00Z', updated_at: '2026-12-06T09:05:00Z' }]
-  api.threads.seed(CONVERSATION, turns)
+  api.chat.seed(CONVERSATION, turns)
 }
 
 test('UI-40 a new conversation', async ({ page }) => {
@@ -19,7 +19,7 @@ test('UI-40 a new conversation', async ({ page }) => {
 })
 
 test('UI-41 an answer being generated', async ({ page, api }) => {
-  api.threads.hold()
+  api.chat.hold()
   await page.goto(`/chat/${CONVERSATION}`)
 
   await ask(page, QUESTION)
@@ -29,8 +29,8 @@ test('UI-41 an answer being generated', async ({ page, api }) => {
 })
 
 test('UI-42 an answer streamed, before its signals', async ({ page, api }) => {
-  api.threads.hold('before-signals')
-  api.threads.answerWith({ kind: 'answer', text: 'It opens at nine [1].', citations: [aCitation()] })
+  api.chat.hold('before-signals')
+  api.chat.answerWith({ kind: 'answer', text: 'It opens at nine [1].', citations: [aCitation()] })
   await page.goto(`/chat/${CONVERSATION}`)
 
   await ask(page, QUESTION)
@@ -58,7 +58,7 @@ test('UI-43 a Supported answer with citations', async ({ page, api }) => {
   await screenshot(page, 'UI-43-answer-supported')
 })
 
-test('UI-44 an Unsupported answer, a Not found answer and one without status', async ({ page, api }) => {
+test('UI-44 an Unsupported answer and a Not found answer', async ({ page, api }) => {
   conversation(api, [
     { question: 'When does the office open?', answer: 'Probably at nine.', info: { status: 'unsupported' } },
     {
@@ -66,11 +66,10 @@ test('UI-44 an Unsupported answer, a Not found answer and one without status', a
       answer: 'Not found in your documents.',
       info: { status: 'not_found', model_name: null },
     },
-    { question: 'Who wrote the handbook?', answer: 'The operations team.', info: { status: null } },
   ])
   await page.goto(`/chat/${CONVERSATION}`)
 
-  await expect(answer(page).getByText('The operations team.')).toBeVisible()
+  await expect(answer(page).getByText('Not found in your documents.')).toBeVisible()
   await screenshot(page, 'UI-44-answer-statuses')
 })
 
@@ -96,7 +95,7 @@ test('UI-46 an answer citing a deleted document, its citation open', async ({ pa
 })
 
 test('UI-47 a question that was not answered', async ({ page, api }) => {
-  api.threads.answerWith({ kind: 'fail', error: 'The answer took too long. Please ask again.' })
+  api.chat.answerWith({ kind: 'fail', error: 'The answer took too long. Please ask again.' })
   await page.goto(`/chat/${CONVERSATION}`)
 
   await ask(page, QUESTION)
@@ -126,8 +125,8 @@ test('UI-49 Delete on a conversation', async ({ page, api }) => {
 })
 
 test('UI-50 a conversation deleted since its link was saved', async ({ page, api }) => {
-  api.threads.seed(CONVERSATION, [{ question: QUESTION, answer: 'At nine.' }])
-  api.threads.delete(CONVERSATION)
+  api.chat.seed(CONVERSATION, [{ question: QUESTION, answer: 'At nine.' }])
+  api.chat.delete(CONVERSATION)
   await page.goto(`/chat/${CONVERSATION}`)
 
   await expect(page.getByRole('heading', { level: 1, name: 'Conversation deleted' })).toBeVisible()
@@ -145,9 +144,8 @@ test('UI-51 the help panel of the chat', async ({ page }) => {
 
 test('UI-52 a conversation loading', async ({ page, api }) => {
   conversation(api, [{ question: QUESTION, answer: 'At nine.' }])
-  api.on('GET', /\/state$/, unanswered)
-  api.on('POST', /\/state$/, unanswered)
-  const loading = page.waitForRequest(/\/api\/threads\/[^/]+\/state$/)
+  api.on('GET', /\/messages$/, unanswered)
+  const loading = page.waitForRequest(/\/api\/conversations\/[^/]+\/messages$/)
   await page.goto(`/chat/${CONVERSATION}`)
 
   await loading

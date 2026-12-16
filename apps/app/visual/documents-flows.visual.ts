@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { aDocument, type FakeApi } from '../tests/fakeApi.ts'
+import { aDocument, type FakeApi } from '../test/client/fakeApi.ts'
 import { expect, screenshot, test } from './fixtures.ts'
 
 // Flows of the Documents page: a screenshot after every step (docs/ui-states.md).

@@ -4,13 +4,13 @@ import type { AddressInfo } from 'node:net'
 import { extname, join, normalize } from 'node:path'
 import { Readable } from 'node:stream'
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web'
-import type { FakeApi } from '../tests/fakeApi.ts'
+import type { FakeApi } from '../test/client/fakeApi.ts'
 
-// One server per test: the production build from dist/, and the api answered by the test's own
+// One server per test: the client's production build from dist/client/, and the api answered by the test's own
 // FakeApi, streams included (docs/development.md#screenshot-tests). Playwright's request routing
 // cannot stream a response, and the chat page reads its Answers from a stream that stays open.
 
-const DIST = join(import.meta.dirname, '..', 'dist')
+const DIST = join(import.meta.dirname, '..', 'dist', 'client')
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',

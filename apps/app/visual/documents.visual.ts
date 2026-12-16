@@ -1,4 +1,4 @@
-import { aDocument, refusal } from '../tests/fakeApi.ts'
+import { aDocument, refusal } from '../test/client/fakeApi.ts'
 import { expect, screenshot, test, unanswered } from './fixtures.ts'
 
 test('UI-10 the Library is empty', async ({ page }) => {
