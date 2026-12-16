@@ -41,7 +41,7 @@ test('demo', async ({ page, request }, testInfo) => {
   await page.goto('/documents')
   await expect(page.getByText('No documents')).toBeVisible()
   await overlay.card(
-    'base-langchain-rag',
+    'Base LangChain RAG',
     'Ask questions about your Markdown documents. Every answer cites its sources and says whether they support it.',
     'A reference RAG implementation with LangChain and LangGraph',
   )
@@ -138,7 +138,7 @@ test('demo', async ({ page, request }, testInfo) => {
   // Closing card.
   overlay.caption('')
   await overlay.card(
-    'base-langchain-rag',
+    'Base LangChain RAG',
     'Two-step RAG with LangGraph · hybrid search on PostgreSQL + pgvector · Gemini · React + Cloudscape',
     REPOSITORY,
   )
