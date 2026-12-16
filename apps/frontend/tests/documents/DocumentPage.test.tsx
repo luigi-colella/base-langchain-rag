@@ -16,11 +16,15 @@ function libraryWithGuide() {
 
 function textContainer() {
   const containers = createWrapper().findAllContainers()
-  return present(containers.find((container) => container.findHeader()?.getElement().textContent === 'Text'))
+  return present(containers.find((container) => container.findHeader()?.findHeader()?.findHeadingText().getElement().textContent === 'Text'))
+}
+
+function viewControl() {
+  return present(textContainer().findHeader()?.findSegmentedControl())
 }
 
 describe('the document view', () => {
-  test('shows the details and the text as written, HTML included', async () => {
+  test('shows the details and the text formatted, HTML as text', async () => {
     const { api, document } = libraryWithGuide()
     renderApp(api, `/documents/${document.id}`)
 
@@ -28,10 +32,30 @@ describe('the document view', () => {
     expect(screen.getAllByText('guide.md').length).toBeGreaterThan(0)
     expect(screen.getByText('Indexed')).toBeInTheDocument()
     expect(screen.getByText('Press <b>Start</b> first.')).toBeInTheDocument()
+    expect(within(textContainer().getElement()).getByRole('heading', { level: 1, name: 'Guide' })).toBeInTheDocument()
+    expect(viewControl().findSelectedSegment()?.getElement()).toHaveTextContent('Formatted')
     expect(textContainer().getElement().querySelector('b')).toBeNull()
     expect(textContainer().getElement().querySelector('mark')).toBeNull()
     expect(screen.queryByRole('heading', { name: /Front matter/ })).not.toBeInTheDocument()
     expect(screen.queryByText('Cited passage')).not.toBeInTheDocument()
+  })
+
+  test('switches between the text formatted and as written', async () => {
+    const { api, document } = libraryWithGuide()
+    renderApp(api, `/documents/${document.id}`)
+    await screen.findByRole('heading', { level: 1, name: 'Guide' })
+
+    present(viewControl().findSegmentById('original')).click()
+
+    expect(viewControl().findSelectedSegment()?.getElement()).toHaveTextContent('Original')
+    expect(screen.getByText('# Guide')).toBeInTheDocument()
+    expect(screen.getByText('Press <b>Start</b> first.')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1, name: 'Guide' })).not.toBeInTheDocument()
+
+    present(viewControl().findSegmentById('formatted')).click()
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Guide' })).toBeInTheDocument()
+    expect(screen.queryByText('# Guide')).not.toBeInTheDocument()
   })
 
   test('lists the front matter, values that are not text as JSON', async () => {
@@ -59,6 +83,12 @@ describe('the document view', () => {
     const marks = [...textContainer().getElement().querySelectorAll('mark')].map((mark) => mark.textContent)
     expect(marks).toEqual(['The office opens at nine.', 'It closes at five.'])
     expect(scrolled).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('# Guide')).toBeInTheDocument()
+    expect(viewControl().findSelectedSegment()?.getElement()).toHaveTextContent('Original')
+    const formatted = present(viewControl().findSegmentById('formatted'))
+    expect(formatted.getElement()).toHaveAttribute('aria-disabled', 'true')
+    formatted.click()
+    expect(viewControl().findSelectedSegment()?.getElement()).toHaveTextContent('Original')
   })
 
   test('says nothing about headings for a passage that has none', async () => {
@@ -77,6 +107,8 @@ describe('the document view', () => {
     expect(await screen.findByText('The cited passage cannot be highlighted')).toBeInTheDocument()
     expect(screen.getByText('The cited passage could not be found in this document.')).toBeInTheDocument()
     expect(screen.getByText('Press <b>Start</b> first.')).toBeInTheDocument()
+    expect(viewControl().findSelectedSegment()?.getElement()).toHaveTextContent('Formatted')
+    expect(present(viewControl().findSegmentById('formatted')).getElement()).not.toHaveAttribute('aria-disabled')
   })
 
   test('explains a document that could not be loaded', async () => {

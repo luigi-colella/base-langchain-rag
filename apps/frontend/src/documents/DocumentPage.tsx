@@ -4,19 +4,22 @@ import Container from '@cloudscape-design/components/container'
 import ContentLayout from '@cloudscape-design/components/content-layout'
 import Header from '@cloudscape-design/components/header'
 import KeyValuePairs from '@cloudscape-design/components/key-value-pairs'
+import SegmentedControl from '@cloudscape-design/components/segmented-control'
 import SpaceBetween from '@cloudscape-design/components/space-between'
 import Spinner from '@cloudscape-design/components/spinner'
-import { useEffect, useRef, type ReactNode } from 'react'
+import TextContent from '@cloudscape-design/components/text-content'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import type { DocumentDetails, Passage } from '../api/client.ts'
 import { errorMessage, formatDateTime, formatSize } from '../format.ts'
 import { Shell } from '../layout/Shell.tsx'
 import { useDocumentDetails, usePassage } from './api.ts'
+import { renderMarkdown } from './markdown.tsx'
 import { textLines } from './textLines.ts'
 import { DocumentStatus } from './DocumentStatus.tsx'
 
 /** The Document's text as written: Markdown and any HTML are shown as text, never rendered. */
-function DocumentText({ content, passage }: { content: string; passage: Passage | null }) {
+function OriginalText({ content, passage }: { content: string; passage: Passage | null }) {
   const firstHighlight = useRef<HTMLElement>(null)
   useEffect(() => {
     firstHighlight.current?.scrollIntoView({ block: 'center' })
@@ -45,6 +48,53 @@ function DocumentText({ content, passage }: { content: string; passage: Passage 
         </Box>
       ))}
     </Box>
+  )
+}
+
+type View = 'formatted' | 'original'
+
+/**
+ * The Text container: the Document formatted or as written. A cited passage is highlighted in the
+ * text as written only, so while there is one to highlight the view stays Original. The choice
+ * lasts as long as the page shows this Document and passage.
+ */
+function DocumentText({ content, passage, citing }: { content: string; passage: Passage | null; citing: boolean }) {
+  const [chosen, setChosen] = useState<View>('formatted')
+  const view = citing ? 'original' : chosen
+  return (
+    <Container
+      header={
+        <Header
+          variant="h2"
+          actions={
+            <SegmentedControl
+              label="View"
+              selectedId={view}
+              onChange={({ detail }) => {
+                setChosen(detail.selectedId as View)
+              }}
+              options={[
+                {
+                  id: 'formatted',
+                  text: 'Formatted',
+                  disabled: citing,
+                  disabledReason: 'The passage an answer cited is highlighted in the original text only.',
+                },
+                { id: 'original', text: 'Original' },
+              ]}
+            />
+          }
+        >
+          Text
+        </Header>
+      }
+    >
+      {view === 'formatted' ? (
+        <TextContent>{renderMarkdown(content)}</TextContent>
+      ) : (
+        <OriginalText content={content} passage={passage} />
+      )}
+    </Container>
   )
 }
 
@@ -123,9 +173,12 @@ export function DocumentPage() {
             {passage.data.heading_path === '' ? '.' : `, under ${passage.data.heading_path}.`}
           </Alert>
         )}
-        <Container header={<Header variant="h2">Text</Header>}>
-          <DocumentText content={document.content} passage={passage.data ?? null} />
-        </Container>
+        <DocumentText
+          key={`${documentId}/${chunkId ?? ''}`}
+          content={document.content}
+          passage={passage.data ?? null}
+          citing={chunkId !== null && !passage.isError}
+        />
       </SpaceBetween>
     )
   }

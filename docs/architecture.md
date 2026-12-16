@@ -117,7 +117,7 @@ Caddy refuses bodies over 6 MB before they reach the api.
 * The api parses the file with `markdown-it-py` (CommonMark) and finds `<script>` elements in raw HTML only, not in code blocks or inline code. Matching is case-insensitive and covers attributes and self-closing forms.
 * A file with scripts becomes a **Pending Upload**, and nothing is indexed. The response asks: "This file contains N `<script>` elements (lines …). They will be removed before upload. Continue?". An unclosed `<script>` extends to the end of the file under CommonMark rules, so the dialog states how many lines will be removed.
 * **Continue** stores only the sanitized text, on which the Fingerprint is computed. **Cancel**, or no answer within one hour, discards the Pending Upload; confirming an expired one is refused, and the scheduler purges them ([Maintenance](#maintenance)).
-* The document view shows raw HTML as text, never rendered, which also neutralises `onerror` attributes, `<iframe>` and `javascript:` links.
+* The document view shows raw HTML as text, never rendered, in both its views ([Document view](#document-view)), which also neutralises `onerror` attributes and `<iframe>`; a link to a `javascript:` URL stays text.
 
 **Why:** executable content has no use in the product and never reaches storage, documentation examples in code stay untouched, and the user knows what is removed before it happens. The text-only viewer is defence in depth.
 
@@ -275,15 +275,26 @@ A single-page React application (`apps/frontend/`) built from Cloudscape compone
 | `/chat` | Starts a Conversation: redirects to `/chat/<new UUID>`; the first Question creates it. |
 | `/chat/:conversationId` | A Conversation: its Questions and Answers streamed with `useStream` and `HttpAgentServerAdapter` ([Streaming](#streaming)), each Answer with its citation popovers, Answer Status, model name and, when it cites a deleted Document, an alert with **Ask again with current documents** (FM-29); **Delete** with a confirmation dialog, after which a new Conversation opens; a help panel. A deleted Conversation, opened from an old link or shown again in another tab, says "Conversation deleted" (FM-63, FM-64). |
 | `/documents` | The Library: upload, statuses, Retry, Retry all failed, Replace and Delete, with a help panel. Titles open the document view. |
-| `/documents/:documentId` | A Document: details, front matter and its text as written (Markdown and HTML shown as text, never rendered); `?passage=<chunk id>` highlights a cited passage and scrolls to it. |
+| `/documents/:documentId` | A Document: details, front matter and its text, formatted or as written ([Document view](#document-view)); `?passage=<chunk id>` highlights a cited passage in the text as written and scrolls to it. |
 
 * **Routing.** React Router; the side navigation follows links without reloading the page and lists the recent Conversations. The chat page, with LangChain's streaming client, is a separate bundle loaded when a Conversation opens.
 * **Uploads.** A refused upload opens the dialog its `code` asks for: a Pending Upload (202) the scripts dialog, `name_conflict` the Replace / Keep both dialog, `duplicate` the duplicate dialog; any other refusal is a notification with the api's message.
 * **Tests.** Vitest with Testing Library and Cloudscape's test utilities, against an in-memory fake of the api's routes (`tests/fakeApi.ts`), 100% coverage. The chat page runs LangChain's real `useStream` against an in-memory fake of the thread routes (`tests/fakeThreads.ts`). Screenshot and end-to-end tests: [`development.md`](development.md#tests).
 
+### Document view
+
+The Text container of `/documents/:documentId` shows the Document's text in one of two views, chosen with a segmented control in its header:
+
+* **Formatted**, the default: the Markdown is rendered. The text is parsed with `markdown-it` in its CommonMark preset with raw HTML off, and its tokens are mapped to React elements (`apps/frontend/src/documents/markdown.tsx`), never to an HTML string. Every element of [Supported Markdown](#supported-markdown) is rendered, and so are the other CommonMark elements that uploads refuse (code blocks as preformatted text, setext headings as headings), so that lifting a limit does not need a new renderer. Raw HTML is shown as the text it is. markdown-it's link validation leaves a link or autolink to a `javascript:`, `vbscript:`, `file:` or non-image `data:` URL as text; any other link opens in a new tab. An image is a link to it, labelled with its alternative text: the page loads nothing the Document points to.
+* **Original**: the text as written, Markdown and HTML shown as text.
+* **Cited passage.** With `?passage=<chunk id>`, the view is Original and Formatted is disabled while the passage is loading or highlighted: the passage's offsets are characters of the text as written, which the formatted view no longer has. When the passage cannot be found (FM-58) both views are available.
+* The chosen view is not remembered: it starts again from the default for every Document and passage shown.
+
+**Why:** long Documents are easier to read formatted, while what is indexed and cited is the text as written ([Scope](#scope)), so the Original view stays one click away and a Citation is always shown in it. markdown-it is the parser that the api's markdown-it-py ports, so the browser and the api parse a Document's CommonMark alike; it is MIT-licensed and mature, its dependency tree had no known vulnerability when chosen, and its token stream maps to Cloudscape elements without `dangerouslySetInnerHTML`. Rendering tokens, not HTML, keeps the Formatted view free of markup the Document did not ask for, on top of the script removal at upload ([Scripts](#scripts)). Remembering the view across pages would need shared client state for little gain ([Client state](#client-state)).
+
 ### Design system
 
-The UI is built from Cloudscape components, layout components (`SpaceBetween` and the like) and design tokens only; it is customised only through tokens. Its generative-AI patterns (chat bubbles, prompt input, loading states, sources and inline citations) are used for the chat; the Answer Status is composed from popovers and status indicators, which Cloudscape has no dedicated component for.
+The UI is built from Cloudscape components, layout components (`SpaceBetween` and the like) and design tokens only; it is customised only through tokens. Rich text, as in the Formatted [Document view](#document-view), is native elements (headings, paragraphs, lists, emphasis, code) inside Cloudscape's `TextContent`, which styles them; `<mark>` for a highlighted passage and `<br>` for a hard line break are the only elements outside it, since Cloudscape has no component for either. Its generative-AI patterns (chat bubbles, prompt input, loading states, sources and inline citations) are used for the chat; the Answer Status is composed from popovers and status indicators, which Cloudscape has no dedicated component for.
 
 **Why:** a mature, accessible, Apache-licensed React system with ready patterns for generative-AI chat, whose spacing and tokens leave little room for ad-hoc styling: the UI looks consistent and professional rather than generic. It looks like an AWS console product.
 
