@@ -1,4 +1,4 @@
-# Repository tooling only (pre-commit hooks). The application lives in apps/backend/ and apps/frontend/.
+# Repository tooling only (pre-commit hooks). The application lives in apps/app/.
 [project]
 name = "base-langchain-rag-tooling"
 version = "0.0.0"

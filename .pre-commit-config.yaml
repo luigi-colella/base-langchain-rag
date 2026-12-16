@@ -37,75 +37,52 @@ repos:
 
   - repo: local
     hooks:
-      # Backend: versions come from apps/backend/uv.lock.
-      - id: ruff-check
-        name: backend ruff lint
-        entry: uv run --directory apps/backend --locked ruff check --fix
+      # The app: versions come from apps/app/package-lock.json.
+      - id: app-lint
+        name: app eslint
+        entry: npm --prefix apps/app run lint
         language: system
-        files: ^apps/backend/
-        types_or: [python, pyi, toml]
+        files: ^apps/app/
         pass_filenames: false
-      - id: ruff-format
-        name: backend ruff format
-        entry: uv run --directory apps/backend --locked ruff format
+      - id: app-typecheck
+        name: app typecheck
+        entry: npm --prefix apps/app run typecheck
         language: system
-        files: ^apps/backend/
-        types_or: [python, pyi]
-        pass_filenames: false
-      - id: pyright
-        name: backend pyright (strict)
-        entry: uv run --directory apps/backend --locked pyright
-        language: system
-        files: ^apps/backend/
+        files: ^apps/app/
         pass_filenames: false
         stages: [pre-push]
-      - id: pytest
-        name: backend pytest (100% line and branch coverage)
-        entry: uv run --directory apps/backend --locked pytest
+      # Server and client unit tests, the failure-mode tests and the catalogue checks.
+      - id: app-test
+        name: app vitest (100% coverage)
+        entry: npm --prefix apps/app run test
         language: system
-        files: ^(apps/backend/|infra/rabbitmq/) # tests also check the RabbitMQ topology
+        files: ^(apps/app/|docs/)
         pass_filenames: false
         stages: [pre-push]
-
-      # Frontend: versions come from apps/frontend/package-lock.json.
-      - id: frontend-lint
-        name: frontend eslint
-        entry: npm --prefix apps/frontend run lint
+      # Integration tests with testcontainers: they need Docker.
+      - id: app-integration
+        name: app integration tests
+        entry: npm --prefix apps/app run test:integration
         language: system
-        files: ^apps/frontend/
-        pass_filenames: false
-        stages: [pre-push]
-      - id: frontend-typecheck
-        name: frontend typecheck
-        entry: npm --prefix apps/frontend run typecheck
-        language: system
-        files: ^apps/frontend/
-        pass_filenames: false
-        stages: [pre-push]
-      - id: frontend-test
-        name: frontend vitest (100% coverage)
-        entry: npm --prefix apps/frontend run test
-        language: system
-        files: ^apps/frontend/
+        files: ^apps/app/
         pass_filenames: false
         stages: [pre-push]
       # Screenshot tests in the Playwright image (docs/development.md#quality-gate): they need
       # Docker.
-      - id: frontend-visual
-        name: frontend screenshot tests
-        entry: npm --prefix apps/frontend run visual
+      - id: app-visual
+        name: app screenshot tests
+        entry: npm --prefix apps/app run visual
         language: system
-        files: ^(apps/frontend/|docs/ui-states\.md$)
+        files: ^(apps/app/|docs/ui-states\.md$)
         pass_filenames: false
         stages: [pre-push]
 
-      # The API client's types follow the api's routes (docs/architecture.md#api-client):
-      # regenerated here, the hook fails when apps/frontend/openapi.json or
-      # apps/frontend/src/api/schema.ts change.
+      # The API client's types follow the server's routes and DTOs: regenerated here, the hook
+      # fails when apps/app/src/client/api/openapi.json or schema.ts change.
       - id: api-client
-        name: frontend API client up to date with the api
-        entry: npm --prefix apps/frontend run generate:api
+        name: app API client up to date with the server
+        entry: npm --prefix apps/app run generate:api
         language: system
-        files: ^(apps/backend/(src/|uv\.lock$)|apps/frontend/(openapi\.json|src/api/schema\.ts|scripts/|package-lock\.json))
+        files: ^apps/app/(src/server/|src/client/api/|scripts/|nest-cli\.json$|package-lock\.json$)
         pass_filenames: false
         stages: [pre-push]

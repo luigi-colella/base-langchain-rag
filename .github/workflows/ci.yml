@@ -23,28 +23,33 @@ jobs:
   backend:
     name: Backend lint, typecheck and tests
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     defaults:
       run:
-        working-directory: apps/backend
+        working-directory: apps/app
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2 (no floating major tag is published)
+      - uses: actions/setup-node@v7
         with:
-          working-directory: apps/backend
-          enable-cache: true
+          node-version-file: apps/app/.nvmrc
+          cache: npm
+          cache-dependency-path: apps/app/package-lock.json
       - name: Install dependencies
-        run: uv sync --locked
-      - name: Ruff lint
-        run: uv run --locked ruff check --output-format=github
-      - name: Ruff format
-        run: uv run --locked ruff format --check
-      - name: Pyright (strict)
-        run: uv run --locked pyright
-      - name: Pytest (100% line and branch coverage; integration tests use testcontainers)
-        run: uv run --locked pytest
+        run: npm ci
+      - name: API client up to date with the server
+        run: |
+          npm run generate:api
+          git diff --exit-code -- src/client/api
+      - name: ESLint
+        run: npm run lint
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Vitest, server and client (100% coverage)
+        run: npm test
+      - name: Integration tests (testcontainers)
+        run: npm run test:integration
 
   frontend:
     name: Frontend lint, typecheck and tests
@@ -52,34 +57,23 @@ jobs:
     timeout-minutes: 15
     defaults:
       run:
-        working-directory: apps/frontend
+        working-directory: apps/app
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version-file: apps/frontend/.nvmrc
+          node-version-file: apps/app/.nvmrc
           cache: npm
-          cache-dependency-path: apps/frontend/package-lock.json
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2 (no floating major tag is published)
-        with:
-          working-directory: apps/backend
-          enable-cache: true
+          cache-dependency-path: apps/app/package-lock.json
       - name: Install dependencies
         run: npm ci
-      - name: API client up to date with the api
+      - name: Production build of the server and the client
         run: |
-          npm run generate:api
-          git diff --exit-code -- openapi.json src/api/schema.ts
-      - name: ESLint
-        run: npm run lint
-      - name: Typecheck
-        run: npm run typecheck
-      - name: Vitest (100% coverage)
-        run: npm run test
-      - name: Build
-        run: npm run build
+          npm run build
+          test -f dist/server/main.js
+          grep -q '<div id="root">' dist/client/index.html
 
   visual:
     name: Frontend screenshot tests
@@ -87,16 +81,16 @@ jobs:
     timeout-minutes: 20
     defaults:
       run:
-        working-directory: apps/frontend
+        working-directory: apps/app
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version-file: apps/frontend/.nvmrc
+          node-version-file: apps/app/.nvmrc
           cache: npm
-          cache-dependency-path: apps/frontend/package-lock.json
+          cache-dependency-path: apps/app/package-lock.json
       - name: Install dependencies
         run: npm ci
       - name: Screenshot tests in the Playwright image
@@ -107,8 +101,8 @@ jobs:
         with:
           name: visual-report
           path: |
-            apps/frontend/playwright-report/
-            apps/frontend/test-results/
+            apps/app/playwright-report/
+            apps/app/test-results/
           retention-days: 7
 
   stack:
@@ -122,27 +116,27 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Create .env with throwaway passwords
-        # The Gemini key is a placeholder: Gemini refuses it, so the worker marks the uploaded
-        # Document failed, which proves that the job went through the broker and the worker.
+      - name: Create .env with a throwaway password
+        # The Gemini key is a placeholder: Gemini refuses it, so the uploaded Document fails, which
+        # proves that the job went through Redis and the ingest queue.
         run: |
           cp .env.example .env
           sed -i "s/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=$(openssl rand -hex 16)/" .env
-          sed -i "s/^RABBITMQ_PASSWORD=$/RABBITMQ_PASSWORD=$(openssl rand -hex 16)/" .env
           sed -i "s/^GOOGLE_API_KEY=$/GOOGLE_API_KEY=ci-placeholder-key/" .env
-      - name: Build the images
+      - name: Build the image
         run: docker compose build
       - name: Start the stack and wait until every service is healthy
         run: docker compose up -d --wait --wait-timeout 180
-      - name: Smoke test through Caddy and the api
+      - name: Smoke test
         run: |
           curl -fsS http://localhost/ | grep -q '<div id="root">'
           curl -fsS http://localhost/documents | grep -q '<div id="root">'
           curl -fsS http://localhost/api/openapi.json | grep -q '"title":"Base LangChain RAG"'
+          curl -fsS http://localhost/readyz
           printf '# Smoke test\n\nUploaded by CI.\n' > smoke.md
           curl -fsS -F file=@smoke.md http://localhost/api/documents | grep -q '"status":"pending"'
           curl -fsS http://localhost/api/documents | grep -q '"file_name":"smoke.md"'
-          # The worker takes the job: the Document leaves pending and processing.
+          # The ingest queue takes the job: the Document leaves pending and processing.
           for attempt in $(seq 60); do
             if curl -fsS http://localhost/api/documents | grep -Eq '"status":"(failed|indexed)"'; then
               break
@@ -150,28 +144,21 @@ jobs:
             sleep 2
           done
           curl -fsS http://localhost/api/documents | grep -Eq '"status":"(failed|indexed)"'
-          # A Question streams through Caddy until its run ends (failed with the placeholder key).
-          thread=$(python3 -c 'import uuid; print(uuid.uuid4())')
-          question='{"id":1,"method":"run.start","params":{"input":{"messages":[{"type":"human","content":"What does the smoke test say?"}]}}}'
-          curl -fsS -H 'content-type: application/json' -d "$question" "http://localhost/api/threads/$thread/commands" | grep -q '"type":"success"'
-          python3 - "$thread" <<'PYTHON'
-          import json, sys, urllib.request
-          request = urllib.request.Request(
-              f"http://localhost/api/threads/{sys.argv[1]}/stream/events",
-              data=b'{"channels": ["lifecycle"]}',
-              headers={"content-type": "application/json"},
-          )
-          with urllib.request.urlopen(request, timeout=60) as response:
+          # A Question streams its events until its run ends (an error with the placeholder key).
+          conversation=$(python3 -c 'import uuid; print(uuid.uuid4())')
+          curl -fsS -H 'content-type: application/json' -d '{"question":"What does the smoke test say?"}' \
+            "http://localhost/api/conversations/$conversation/questions" | grep -q '"run_id"'
+          python3 - "$conversation" <<'PYTHON'
+          import sys, urllib.request
+          url = f"http://localhost/api/conversations/{sys.argv[1]}/events"
+          with urllib.request.urlopen(url, timeout=60) as response:
               for line in response:
-                  if line.startswith(b"data: "):
-                      data = json.loads(line[len(b"data: "):])["params"]["data"]
-                      if data["event"] in ("completed", "failed"):
-                          print("run ended:", data)
-                          break
+                  if line.strip() in (b"event: completed", b"event: error"):
+                      print("run ended:", line.decode().strip())
+                      break
               else:
                   sys.exit("the stream ended before the run")
           PYTHON
-          docker compose exec -T api python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=5).read().decode())"
       - name: Show the services and their logs
         if: always()
         run: |
@@ -191,30 +178,28 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Create .env with throwaway passwords
-        # Deterministic fake models replace Gemini (docs/architecture.md#fake-models), so no Gemini
-        # key is needed.
+      - name: Create .env with a throwaway password
+        # Deterministic fake models replace Gemini, so no Gemini key is needed.
         run: |
           cp .env.example .env
           sed -i "s/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=$(openssl rand -hex 16)/" .env
-          sed -i "s/^RABBITMQ_PASSWORD=$/RABBITMQ_PASSWORD=$(openssl rand -hex 16)/" .env
           sed -i "s/^FAKE_AI_MODELS=$/FAKE_AI_MODELS=true/" .env
-      - name: Build the images
+      - name: Build the image
         run: docker compose build
       - name: Start the stack and wait until every service is healthy
         run: docker compose up -d --wait --wait-timeout 180
       - uses: actions/setup-node@v7
         with:
-          node-version-file: apps/frontend/.nvmrc
+          node-version-file: apps/app/.nvmrc
           cache: npm
-          cache-dependency-path: apps/frontend/package-lock.json
+          cache-dependency-path: apps/app/package-lock.json
       - name: Install dependencies and Chromium
-        working-directory: apps/frontend
+        working-directory: apps/app
         run: |
           npm ci
           npx playwright install --with-deps chromium
       - name: Playwright
-        working-directory: apps/frontend
+        working-directory: apps/app
         run: npm run e2e
       - name: Keep the Playwright report
         if: failure()
@@ -222,8 +207,8 @@ jobs:
         with:
           name: playwright-report
           path: |
-            apps/frontend/playwright-report/
-            apps/frontend/test-results/
+            apps/app/playwright-report/
+            apps/app/test-results/
           retention-days: 7
       - name: Show the services and their logs
         if: failure()
@@ -249,8 +234,8 @@ jobs:
       - name: Install pre-commit
         run: uv sync --locked
       - name: File checks and gitleaks over the whole history
-        # The pre-push gate minus the backend and frontend hooks, which run in their own jobs.
-        # A new hook that is not listed here also runs in this job, so CI never drops a check.
+        # The pre-push gate minus the app hooks, which run in their own jobs. A new hook that is
+        # not listed here also runs in this job, so CI never drops a check.
         env:
-          SKIP: ruff-check,ruff-format,pyright,pytest,frontend-lint,frontend-typecheck,frontend-test,frontend-visual,api-client
+          SKIP: app-lint,app-typecheck,app-test,app-integration,app-visual,api-client
         run: uv run --locked pre-commit run --all-files --hook-stage pre-push --show-diff-on-failure
