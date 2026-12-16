@@ -29,11 +29,13 @@ The api is answered by the unit tests' fakes (`apps/frontend/tests/fakeApi.ts`, 
 | UI-24 | Documents | Delete on a row, stating how many Answers cite the Document | `apps/frontend/visual/dialogs.visual.ts` |
 | UI-25 | Documents | Delete on a row, when the citing Answers cannot be counted | `apps/frontend/visual/dialogs.visual.ts` |
 | UI-26 | Documents | An upload refused (Unsupported Markdown), its reason in a notification | `apps/frontend/visual/dialogs.visual.ts` |
-| UI-30 | Document | Details, front matter and the text as written | `apps/frontend/visual/document.visual.ts` |
-| UI-31 | Document | The cited passage highlighted, under its headings | `apps/frontend/visual/document.visual.ts` |
+| UI-30 | Document | Details, front matter and the text formatted (the default view), raw HTML as text | `apps/frontend/visual/document.visual.ts` |
+| UI-31 | Document | The cited passage highlighted, under its headings, in the text as written; Formatted disabled | `apps/frontend/visual/document.visual.ts` |
 | UI-32 | Document | The cited passage cannot be found: the text without highlight | `apps/frontend/visual/document.visual.ts` |
 | UI-33 | Document | The Document could not be loaded | `apps/frontend/visual/document.visual.ts` |
 | UI-34 | Document | The Document is loading | `apps/frontend/visual/document.visual.ts` |
+| UI-35 | Document | The text as written, chosen with Original | `apps/frontend/visual/document.visual.ts` |
+| UI-36 | Document | Every supported Markdown element formatted | `apps/frontend/visual/document.visual.ts` |
 | UI-40 | Chat | A new Conversation, before its first Question | `apps/frontend/visual/chat.visual.ts` |
 | UI-41 | Chat | A Question asked, its Answer being generated | `apps/frontend/visual/chat.visual.ts` |
 | UI-42 | Chat | An Answer streamed, before its status and citations arrive | `apps/frontend/visual/chat.visual.ts` |
