@@ -12,9 +12,11 @@
     "dev:server": "nest start --watch",
     "dev:client": "vite",
     "lint": "eslint . --max-warnings 0",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.client.json && tsc --noEmit -p tsconfig.node.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.client.json && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.e2e.json",
     "test": "vitest run --coverage",
     "test:watch": "vitest",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "e2e": "playwright test --config playwright.e2e.config.ts",
     "generate:api": "nest build && node dist/server/openapi.js src/client/api/openapi.json && node scripts/generate-api-types.ts"
   },
   "dependencies": {
@@ -51,6 +53,7 @@
     "@eslint/js": "^10.0.1",
     "@nestjs/cli": "^12.0.15",
     "@nestjs/testing": "^12.7.0",
+    "@playwright/test": "1.65.2",
     "@testing-library/react": "^16.3.3",
     "@types/express": "^5.0.6",
     "@types/multer": "^2.3.0",
