@@ -1,32 +1,40 @@
-"""Splitting a Document into Chunks with LangChain's Markdown splitters.
+"""Splitting a Document into Chunks with Docling.
 
 See docs/architecture.md#supported-markdown.
 
-`MarkdownHeaderTextSplitter` splits the text at every ATX heading and records the headings above
-each section; `RecursiveCharacterTextSplitter` then cuts the sections longer than a Chunk. The
-heading text leaves the Chunk's text and goes to its heading path.
+Docling's Markdown backend parses the text into a `DoclingDocument`, and its `HybridChunker`
+makes Chunks of whole blocks under the same headings, merging small neighbours and cutting
+blocks longer than a Chunk at sentence ends where it can. Sizes are counted in characters. The
+headings go to the Chunk's heading path, without their inline Markdown.
 
 Text with Markdown that the splitter does not handle yet is refused before splitting
-(`markdown_support`). After splitting, the Chunks must hold every character of the text that is
-not whitespace and not part of a heading, in order: a split that would lose, add or move text
-(a case no rule foresaw) is refused too, naming the line where the text first differs.
+(`markdown_support`). Docling rewrites the Markdown of each Chunk, so after splitting the Chunks
+must hold every letter and digit a reader sees in the text that is not a heading, in order
+(`plain_text`): a split that would lose, add or move text is refused, naming the line where the
+text first differs.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
+from io import BytesIO
 from itertools import zip_longest
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
+from docling.datamodel.base_models import DocumentStream, InputFormat
+from docling.document_converter import DocumentConverter
+from docling_core.transforms.chunker.hybrid_chunker import HybridChunker
+from docling_core.transforms.chunker.tokenizer.base import BaseTokenizer
 from langchain_core.documents import Document
-from langchain_text_splitters import MarkdownHeaderTextSplitter, RecursiveCharacterTextSplitter
 
 from base_langchain_rag.ingestion.markdown_support import (
     UNREADABLE_TEXT,
     UnsupportedElement,
     UnsupportedMarkdownError,
     find_unsupported,
-    heading_lines,
-    parse,
 )
+from base_langchain_rag.ingestion.plain_text import characters, letters
+
+if TYPE_CHECKING:
+    from docling_core.transforms.chunker.doc_chunk import DocChunk
 
 CHUNK_SIZE = 1500
 """Characters a Chunk may hold."""
@@ -34,37 +42,40 @@ CHUNK_SIZE = 1500
 HEADING_PATH_SEPARATOR = " › "  # noqa: RUF001 - the separator of the glossary
 """Joins the headings above a Chunk, outermost first."""
 
-HEADINGS = [("#" * level, f"h{level}") for level in range(1, 7)]
-"""The ATX headings the splitter follows, with their metadata keys, outermost first."""
+
+class CharacterTokenizer(BaseTokenizer):
+    """Counts a Chunk's size in characters, as the rest of the system does."""
+
+    max_tokens: int
+
+    def count_tokens(self, text: str) -> int:
+        """Return the characters of `text`."""
+        return len(text)
+
+    def get_max_tokens(self) -> int:
+        """Return the characters a Chunk may hold."""
+        return self.max_tokens
+
+    def get_tokenizer(self) -> Any:  # noqa: ANN401 - semchunk takes any token counter
+        """Return the token counter that `semchunk` calls."""
+        return len
 
 
-def heading_path(metadata: Mapping[str, Any]) -> str:
-    """Join the headings recorded by `MarkdownHeaderTextSplitter`, outermost first."""
-    return HEADING_PATH_SEPARATOR.join(
-        metadata[key] for _marker, key in HEADINGS if key in metadata
-    )
+def heading_path(headings: Sequence[str] | None) -> str:
+    """Join the headings above a Chunk, outermost first."""
+    return HEADING_PATH_SEPARATOR.join(headings or [])
 
 
-def _first_changed_line(text: str, chunks: list[Document]) -> int | None:
+def first_changed_line(text: str, chunks: Sequence[str]) -> int | None:
     """Return the line (from 1) where the Chunks first differ from the text, else `None`.
 
-    Only characters that are not whitespace count, and heading lines are left out of the text.
+    Only the letters and digits a reader sees count, and headings are left out of the text.
     """
-    lines = text.split("\n")
-    headings = heading_lines(parse(text)[0])
-    expected = [
-        (character, index + 1)
-        for index, line in enumerate(lines)
-        if index not in headings
-        for character in line
-        if not character.isspace()
-    ]
-    actual = [
-        character for chunk in chunks for character in chunk.page_content if not character.isspace()
-    ]
+    expected = characters(text, headings=False)
+    actual = "".join(letters(chunk) for chunk in chunks)
     for wanted, found in zip_longest(expected, actual):
         if wanted is None:  # the Chunks hold more text: from which line cannot be told
-            return max(index + 1 for index, line in enumerate(lines) if line.strip())
+            return len(text.rstrip("\n").split("\n"))
         if wanted[0] != found:
             return wanted[1]
     return None
@@ -75,8 +86,10 @@ class MarkdownSplitter:
 
     def __init__(self, chunk_size: int = CHUNK_SIZE) -> None:
         """Make Chunks of at most `chunk_size` characters, without overlap."""
-        self._sections = MarkdownHeaderTextSplitter(HEADINGS)
-        self._chunks = RecursiveCharacterTextSplitter(chunk_size=chunk_size, chunk_overlap=0)
+        self._converter = DocumentConverter(allowed_formats=[InputFormat.MD])
+        self._chunker = HybridChunker(
+            tokenizer=CharacterTokenizer(max_tokens=chunk_size), merge_peers=True
+        )
 
     def split(self, text: str, metadata: Mapping[str, Any] | None = None) -> list[Document]:
         """Split the text into Chunks with `metadata` and their `heading_path`.
@@ -87,14 +100,21 @@ class MarkdownSplitter:
         unsupported = find_unsupported(text)
         if unsupported:
             raise UnsupportedMarkdownError(unsupported)
-        chunks = self._chunks.split_documents(self._sections.split_text(text))
-        changed = _first_changed_line(text, chunks)
+        if not text.strip():
+            return []
+        stream = DocumentStream(name="document.md", stream=BytesIO(text.encode()))
+        document = self._converter.convert(stream).document
+        chunks = [
+            (chunk.text, cast("DocChunk", chunk).meta.headings)
+            for chunk in self._chunker.chunk(document)
+        ]
+        changed = first_changed_line(text, [chunk_text for chunk_text, _headings in chunks])
         if changed is not None:
             raise UnsupportedMarkdownError([UnsupportedElement(UNREADABLE_TEXT, changed)])
         return [
             Document(
-                page_content=chunk.page_content,
-                metadata={**(metadata or {}), "heading_path": heading_path(chunk.metadata)},
+                page_content=chunk_text,
+                metadata={**(metadata or {}), "heading_path": heading_path(headings)},
             )
-            for chunk in chunks
+            for chunk_text, headings in chunks
         ]

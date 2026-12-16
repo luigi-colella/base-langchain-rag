@@ -2,11 +2,9 @@
 
 See docs/architecture.md#supported-markdown.
 
-LangChain's `MarkdownHeaderTextSplitter` reads the text line by line: it strips every line,
-removes the characters that are not printable and takes any line starting with `#` and a space
-for a heading. That is right for plain text with ATX headings and wrong for code blocks, tables,
-raw HTML and several other elements. The text is parsed as CommonMark (tables enabled) with
-markdown-it-py, and every element outside a short list of supported ones is reported.
+The elements below were refused by the line-based splitter that preceded Docling, and stay
+refused until each is checked with Docling. The text is parsed as CommonMark (tables enabled)
+with markdown-it-py, and every element outside a short list of supported ones is reported.
 
 Supported: paragraphs, ATX headings outside block quotes and lists, block quotes, lists whose
 items hold at most one paragraph, thematic breaks, and any inline Markdown. Syntax outside
@@ -75,16 +73,6 @@ def parse(text: str) -> tuple[list[Token], dict[str, Any]]:
     """Parse the text as CommonMark with tables; return its tokens and markdown-it's env."""
     env: dict[str, Any] = {}
     return _parser().parse(text, env), env
-
-
-def heading_lines(tokens: Iterable[Token]) -> set[int]:
-    """Return the indexes (from 0) of the lines that hold a heading."""
-    return {
-        line
-        for token in tokens
-        if token.type == "heading_open" and token.map is not None
-        for line in range(*token.map)
-    }
 
 
 def _line(node: SyntaxTreeNode) -> int:

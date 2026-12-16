@@ -1,8 +1,8 @@
-"""FM-45: a split that would lose or change text is refused, at upload and at ingestion.
+r"""FM-45: a split that would lose or change text is refused, at upload and at ingestion.
 
-No rule foresees every way the splitter can misread Markdown, so the Chunks are compared with
-the text. Here CommonMark continues a paragraph on an indented line, while the splitter strips
-that line and reads it as a heading.
+No rule foresees every way the splitter can rewrite Markdown, so the Chunks are compared with
+the text. Here Docling drops the escape of `1\.`, so the Chunk reads as a list item and the
+number is no longer text.
 """
 
 from fakes import (
@@ -21,13 +21,13 @@ from base_langchain_rag.db.models import EMBEDDING_DIMENSIONS
 from base_langchain_rag.ingestion.indexer import Indexer
 from base_langchain_rag.settings import DatabaseSettings
 
-CONTENT = "# Notes\n\nThe paragraph goes on\n    # on an indented line.\n"
+CONTENT = "# Notes\n\nSome text.\n\n1\\. Not a list item.\n"
 
 
 async def test_the_upload_is_rejected_naming_the_line(database: DatabaseSettings) -> None:
     message = await unsupported_markdown_message(database, CONTENT)
 
-    assert "text that the splitter cannot read correctly (line 4)" in message
+    assert "text that the splitter cannot read correctly (line 5)" in message
 
 
 async def test_a_stored_document_fails_at_ingestion_without_retry(
@@ -49,7 +49,7 @@ async def test_a_stored_document_fails_at_ingestion_without_retry(
     assert publisher.published == []
     reason = (
         "This document contains Markdown that is not supported yet: text that the splitter "
-        "cannot read correctly (line 4). Delete it, change these parts of the file and upload "
+        "cannot read correctly (line 5). Delete it, change these parts of the file and upload "
         "it again."
     )
     assert await document_state(database, document_id) == ("failed", reason, 1)

@@ -34,7 +34,7 @@ async def test_a_chunk_is_located_in_the_document_text_with_its_heading_path(
 ) -> None:
     document_id = await index_document(database, GUIDE)
     chunks = await _chunks(database, document_id)
-    chunk_id = chunks["The office opens   at nine.\nIt closes at five."]
+    chunk_id = chunks["The office opens   at nine. It closes at five."]
 
     async with library_api(database) as client:
         response = await client.get(f"/api/documents/{document_id}/passages/{chunk_id}")
