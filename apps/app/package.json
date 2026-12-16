@@ -19,6 +19,9 @@
   },
   "dependencies": {
     "@keyv/redis": "^6.2.0",
+    "@langchain/core": "^1.5.5",
+    "@langchain/google-genai": "^2.3.10",
+    "@langchain/langgraph": "^1.8.1",
     "@nestjs/bullmq": "^12.0.2",
     "@nestjs/cache-manager": "^12.0.5",
     "@nestjs/common": "^12.7.0",
@@ -37,6 +40,7 @@
     "class-validator": "^0.15.1",
     "ioredis": "^6.2.0",
     "keyv": "^6.2.0",
+    "langchain": "^1.6.12",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",

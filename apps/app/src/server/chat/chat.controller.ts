@@ -1,17 +1,52 @@
 /** Asking Questions and following their Answers as Server-Sent Events (docs/architecture.md#streaming). */
-import { Body, Controller, Headers, HttpCode, HttpStatus, type MessageEvent, Post, Sse } from '@nestjs/common'
+import { Body, Controller, Get, Headers, HttpCode, HttpStatus, type MessageEvent, Post, Sse } from '@nestjs/common'
 import { ApiExtraModels, ApiHeader, ApiOkResponse, ApiProduces, ApiTags, getSchemaPath } from '@nestjs/swagger'
-import { map, type Observable } from 'rxjs'
+import { Observable } from 'rxjs'
 import { ApiErrors } from '../common/api-errors.decorator.js'
 import { ApiLimited } from '../common/throttling.js'
 import { UuidParam } from '../common/uuid-param.js'
+import { ConversationMessages } from '../conversations/dto/conversation.dto.js'
 import { ChatService } from './chat.service.js'
 import { CHAT_EVENT_MODELS, type ChatEvent } from './dto/chat-event.dto.js'
 import { AcceptedQuestion, QuestionRequest } from './dto/question.dto.js'
 
+/** Milliseconds of silence after which a stream gets a keep-alive comment, which clients ignore. */
+export const KEEP_ALIVE_MS = 15_000
+
 /** Write an event as a Server-Sent Event: its type, its JSON body and its id. */
 export function toMessageEvent(event: ChatEvent): MessageEvent {
   return { id: event.id, type: event.type, data: event.data }
+}
+
+/** The events as Server-Sent Events, with a keep-alive comment after every `KEEP_ALIVE_MS` of silence. */
+export function withKeepAlive(events: Observable<ChatEvent>, keepAliveMs = KEEP_ALIVE_MS): Observable<MessageEvent> {
+  return new Observable<MessageEvent>((subscriber) => {
+    let timer: NodeJS.Timeout | undefined
+    const idle = (): void => {
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        subscriber.next({ comment: '' })
+        idle()
+      }, keepAliveMs)
+    }
+    idle()
+    const subscription = events.subscribe({
+      next: (event) => {
+        subscriber.next(toMessageEvent(event))
+        idle()
+      },
+      error: (error: unknown) => {
+        subscriber.error(error)
+      },
+      complete: () => {
+        subscriber.complete()
+      },
+    })
+    return () => {
+      clearTimeout(timer)
+      subscription.unsubscribe()
+    }
+  })
 }
 
 @ApiTags('conversations')
@@ -63,6 +98,13 @@ export class ChatController {
     @UuidParam('conversation_id') conversationId: string,
     @Headers('last-event-id') lastEventId?: string,
   ): Promise<Observable<MessageEvent>> {
-    return (await this.chat.events(conversationId, lastEventId)).pipe(map(toMessageEvent))
+    return withKeepAlive(await this.chat.events(conversationId, lastEventId))
+  }
+
+  /** The stored messages of a Conversation with their Answers' signals, and the Question being answered. */
+  @Get('messages')
+  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.UNPROCESSABLE_ENTITY)
+  getMessages(@UuidParam('conversation_id') conversationId: string): Promise<ConversationMessages> {
+    return this.chat.messages(conversationId)
   }
 }

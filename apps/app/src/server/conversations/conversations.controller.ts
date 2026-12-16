@@ -5,7 +5,7 @@ import { ApiErrors } from '../common/api-errors.decorator.js'
 import { ApiLimited } from '../common/throttling.js'
 import { UuidParam } from '../common/uuid-param.js'
 import { ConversationsService } from './conversations.service.js'
-import { ConversationMessages, ConversationSummary } from './dto/conversation.dto.js'
+import { ConversationSummary } from './dto/conversation.dto.js'
 
 @ApiTags('conversations')
 @ApiErrors(HttpStatus.TOO_MANY_REQUESTS)
@@ -28,13 +28,6 @@ export class ConversationsController {
   @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.UNPROCESSABLE_ENTITY)
   getConversation(@UuidParam('conversation_id') conversationId: string): Promise<ConversationSummary> {
     return this.conversations.summary(conversationId)
-  }
-
-  /** The stored messages of a Conversation with their Answers' signals, and the Question being answered. */
-  @Get(':conversation_id/messages')
-  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.UNPROCESSABLE_ENTITY)
-  getMessages(@UuidParam('conversation_id') conversationId: string): Promise<ConversationMessages> {
-    return this.conversations.messages(conversationId)
   }
 
   /**

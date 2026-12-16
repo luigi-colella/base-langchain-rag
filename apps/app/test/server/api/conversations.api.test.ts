@@ -51,7 +51,7 @@ describe('conversations API', () => {
       ],
       active_run: null,
     }
-    api.conversations.messages.mockResolvedValue(messages)
+    api.chat.messages.mockResolvedValue(messages)
     await request(api.server).get(`/api/conversations/${CONVERSATION_ID}/messages`).expect(200, messages)
   })
 
