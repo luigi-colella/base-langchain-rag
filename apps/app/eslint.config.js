@@ -1,10 +1,11 @@
 import js from '@eslint/js'
 import { defineConfig, globalIgnores } from 'eslint/config'
+import reactHooks from 'eslint-plugin-react-hooks'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
 export default defineConfig([
-  globalIgnores(['dist', 'coverage', 'src/client/api/schema.ts']),
+  globalIgnores(['dist', 'coverage', 'playwright-report', 'test-results', 'src/client/api/schema.ts']),
   {
     files: ['**/*.{ts,tsx,js}'],
     extends: [js.configs.recommended, tseslint.configs.strictTypeChecked, tseslint.configs.stylisticTypeChecked],
@@ -12,7 +13,7 @@ export default defineConfig([
       ecmaVersion: 2023,
       globals: { ...globals.node, ...globals.browser },
       parserOptions: {
-        project: ['./tsconfig.json', './tsconfig.client.json', './tsconfig.node.json'],
+        project: ['./tsconfig.json', './tsconfig.client.json', './tsconfig.client-test.json', './tsconfig.node.json'],
         tsconfigRootDir: import.meta.dirname,
       },
     },
@@ -26,6 +27,10 @@ export default defineConfig([
       // Stubs and overrides keep the parameters of their contract.
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
+  },
+  {
+    files: ['src/client/**/*.{ts,tsx}', 'test/client/**/*.{ts,tsx}'],
+    extends: [reactHooks.configs.flat.recommended],
   },
   {
     files: ['eslint.config.js'],
