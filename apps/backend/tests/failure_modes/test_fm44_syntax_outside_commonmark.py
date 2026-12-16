@@ -29,7 +29,7 @@ def test_the_chunk_holds_the_syntax_as_text() -> None:
     (chunk,) = MarkdownSplitter().split(content)
 
     assert chunk.page_content == (
-        "Energy is $E = mc^2$, see the note[^1].  \n"
-        "!!! warning\nNot an admonition here.  \n"
+        "Energy is $E = mc^2$, see the note[^1].\n\n"
+        "!!! warning\nNot an admonition here.\n\n"
         "[^1]: Einstein, 1905."
     )

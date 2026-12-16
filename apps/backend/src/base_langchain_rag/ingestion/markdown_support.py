@@ -2,10 +2,8 @@
 
 See docs/architecture.md#supported-markdown.
 
-LangChain's `MarkdownHeaderTextSplitter` reads the text line by line: it strips every line,
-removes the characters that are not printable and takes any line starting with `#` and a space
-for a heading. That is right for plain text with ATX headings and wrong for code blocks, tables,
-raw HTML and several other elements. The text is parsed as CommonMark (tables enabled) with
+The elements below were refused by the line-based splitter that preceded the current one, and
+stay refused until each is handled. The text is parsed as CommonMark (tables enabled) with
 markdown-it-py, and every element outside a short list of supported ones is reported.
 
 Supported: paragraphs, ATX headings outside block quotes and lists, block quotes, lists whose
