@@ -1,4 +1,4 @@
-"""LangChain's Markdown splitters make the Chunks; a split that would change the text is refused."""
+"""Chunks are exact passages under their heading path; a split that changes the text is refused."""
 
 from textwrap import dedent
 
@@ -7,11 +7,10 @@ from langchain_core.documents import Document
 
 from base_langchain_rag.ingestion.markdown_support import (
     FENCED_CODE_BLOCK,
-    UNREADABLE_TEXT,
     UnsupportedElement,
     UnsupportedMarkdownError,
 )
-from base_langchain_rag.ingestion.splitter import MarkdownSplitter
+from base_langchain_rag.ingestion.splitter import MarkdownSplitter, first_changed_line
 
 
 def _split(text: str, chunk_size: int = 1500) -> list[Document]:
@@ -91,21 +90,58 @@ def test_unsupported_markdown_is_refused_before_splitting() -> None:
     )
 
 
-def test_a_line_read_as_a_heading_by_mistake_is_refused() -> None:
-    # CommonMark continues the paragraph; LangChain strips the line and sees a heading.
-    assert _refusal("A paragraph\n    # that goes on.\n") == (
-        UnsupportedElement(UNREADABLE_TEXT, 2),
+def test_a_paragraph_going_on_on_an_indented_line_stays_a_paragraph() -> None:
+    (chunk,) = _split("A paragraph\n    # that goes on.\n")
+
+    assert chunk.page_content == "A paragraph\n    # that goes on."
+    assert chunk.metadata["heading_path"] == ""
+
+
+def test_a_line_that_is_no_code_fence_does_not_hide_the_heading_after_it() -> None:
+    chunks = _split("``` not a fence `` here\n\n# Title\n\nMore text.\n")
+
+    assert [(chunk.metadata["heading_path"], chunk.page_content) for chunk in chunks] == [
+        ("", "``` not a fence `` here"),
+        ("Title", "More text."),
+    ]
+
+
+def test_a_chunk_is_the_exact_passage_of_its_blocks() -> None:
+    content = (
+        "# Notes\n\n   First paragraph,  \nwith a hard line break.\n\n\n> A quote.\n\n- An item\n"
     )
 
+    (chunk,) = MarkdownSplitter().split(content)
 
-def test_a_heading_missed_at_the_end_is_refused_at_the_last_line_with_text() -> None:
-    # LangChain takes the first line for a code fence, so it misses the heading after it.
-    assert _refusal("``` not a fence `` here\n\n# Title\n\n") == (
-        UnsupportedElement(UNREADABLE_TEXT, 3),
+    assert chunk.page_content == (
+        "First paragraph,  \nwith a hard line break.\n\n\n> A quote.\n\n- An item"
+    )
+    assert chunk.page_content in content
+
+
+def test_blocks_of_a_section_are_grouped_up_to_the_size_limit() -> None:
+    chunks = _split("# Notes\n\nOne one.\n\nTwo two.\n\nThree three.\n", chunk_size=20)
+
+    assert [chunk.page_content for chunk in chunks] == ["One one.\n\nTwo two.", "Three three."]
+
+
+def test_the_heading_path_holds_the_text_a_reader_sees() -> None:
+    content = (
+        "# Using `frob` with **care** ##\n\nText.\n\n"
+        "## See [the docs](https://example.com) and ![a logo](logo.png)\n\nMore.\n"
     )
 
+    chunks = MarkdownSplitter().split(content)
 
-def test_a_heading_missed_before_more_text_is_refused_where_the_text_differs() -> None:
-    assert _refusal("``` not a fence `` here\n\n# Title\n\nMore text.\n") == (
-        UnsupportedElement(UNREADABLE_TEXT, 5),
-    )
+    assert [chunk.metadata["heading_path"] for chunk in chunks] == [
+        "Using frob with care",
+        "Using frob with care › See the docs and a logo",  # noqa: RUF001
+    ]
+
+
+def test_a_split_that_loses_text_is_refused_at_the_line_where_it_differs() -> None:
+    assert first_changed_line("# Notes\n\nOne.\n\nTwo.\n", ["One."]) == 5
+
+
+def test_chunks_holding_more_text_are_refused_at_the_last_line_with_text() -> None:
+    assert first_changed_line("One.\n\nTwo.\n\n", ["One.", "Two.", "Three."]) == 3

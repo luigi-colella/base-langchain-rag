@@ -1,9 +1,8 @@
 """Where a Chunk's text lies in its Document's text, to highlight a cited passage.
 
-A Chunk's text is not an exact passage of its Document (FM-46): the splitter strips lines, drops
-blank lines and joins blocks with hard line breaks. It keeps every other character in order
-(docs/architecture.md#supported-markdown), so a Chunk is found by its characters that are not
-whitespace.
+A Chunk's text is an exact passage of its Document (docs/architecture.md#supported-markdown),
+but Chunks indexed by the earlier splitter differ from their passage in whitespace, so a Chunk is
+found by its characters that are not whitespace.
 """
 
 from dataclasses import dataclass
