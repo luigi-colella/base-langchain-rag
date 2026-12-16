@@ -138,7 +138,7 @@ jobs:
         run: |
           curl -fsS http://localhost/ | grep -q '<div id="root">'
           curl -fsS http://localhost/documents | grep -q '<div id="root">'
-          curl -fsS http://localhost/api/openapi.json | grep -q '"title":"base-langchain-rag"'
+          curl -fsS http://localhost/api/openapi.json | grep -q '"title":"Base LangChain RAG"'
           printf '# Smoke test\n\nUploaded by CI.\n' > smoke.md
           curl -fsS -F file=@smoke.md http://localhost/api/documents | grep -q '"status":"pending"'
           curl -fsS http://localhost/api/documents | grep -q '"file_name":"smoke.md"'

@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "base-langchain-rag",
+    "title": "Base LangChain RAG",
     "version": "0.1.0"
   },
   "paths": {
