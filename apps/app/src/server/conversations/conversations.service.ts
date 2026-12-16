@@ -113,6 +113,7 @@ function storedMessage(row: MessageRow, citations: Citation[]): StoredMessage {
   return { id: row.id, kind: row.kind, content: row.content, created_at: row.created_at, answer }
 }
 
+/* v8 ignore next 2 -- @preserve: the metadata of an injected class is guarded by a typeof check that is always true */
 @Injectable()
 export class ConversationsService {
   constructor(

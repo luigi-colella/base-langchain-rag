@@ -56,12 +56,17 @@ export function failureCode(error: unknown): RunErrorCode {
   return isQuotaExhausted(error) ? 'ai_quota_exhausted' : 'answer_failed'
 }
 
-function deferred(): { promise: Promise<void>; resolve: () => void } {
-  let resolve = (): void => undefined
-  const promise = new Promise<void>((done) => {
-    resolve = done
+interface Deferred {
+  promise: Promise<void>
+  resolve: () => void
+}
+
+function deferred(): Deferred {
+  const resolvers: Partial<Deferred> = {}
+  resolvers.promise = new Promise<void>((resolve) => {
+    resolvers.resolve = resolve
   })
-  return { promise, resolve }
+  return resolvers as Deferred
 }
 
 /** A run answering one Question, with its events so far. */
@@ -79,9 +84,9 @@ interface Run {
   /** Set once the run ended, with or without an Answer. */
   done: boolean
   /** Settles once the graph stopped: storing may still be left. */
-  answered: ReturnType<typeof deferred>
+  answered: Deferred
   /** Settles once the run ended. */
-  finished: ReturnType<typeof deferred>
+  finished: Deferred
 }
 
 function citation({ marker, chunk }: GraphAnswer['citations'][number]): Citation {
@@ -145,6 +150,8 @@ export class ChatService implements OnApplicationShutdown {
     try {
       await this.conversations.open(conversationId, question)
     } catch (error) {
+      run.done = true
+      run.finished.resolve()
       if (previous === undefined) {
         this.runs.delete(conversationId)
       } else {
@@ -309,10 +316,14 @@ export class ChatService implements OnApplicationShutdown {
     }
   }
 
-  /** End the deleted Conversation's event streams (FM-64). */
+  /**
+   * End the deleted Conversation's event streams (FM-64), once its stopped run has sent its error:
+   * a run storing its Answer finds the Conversation deleted once the deletion commits.
+   */
   @OnEvent(CONVERSATION_DELETED)
-  endStreams(conversationId: string): void {
+  async endStreams(conversationId: string): Promise<void> {
     this.deleted.add(conversationId)
+    await this.runs.get(conversationId)?.finished.promise
     this.runs.delete(conversationId)
     this.streams.get(conversationId)?.complete()
     this.streams.delete(conversationId)

@@ -147,7 +147,7 @@ describe('ChatService', () => {
 
   it('ends the streams of a Conversation deleted after it was checked', async () => {
     harness = await chatHarness(fakeGraph(replying()))
-    harness.chat.endStreams(CONVERSATION_ID)
+    await harness.chat.endStreams(CONVERSATION_ID)
     const events = await harness.chat.events(CONVERSATION_ID, undefined)
     await expect(untilRunEnds(events)).resolves.toEqual([])
   })
@@ -181,5 +181,17 @@ describe('failureCode', () => {
 
   it('names the service', () => {
     expect(ChatService.name).toBe('ChatService')
+  })
+})
+
+describe('ChatService tokens', () => {
+  it('skips the empty pieces of a streamed Answer', async () => {
+    const harness = await chatHarness(fakeGraph(replying('')))
+    const ended = untilRunEnds(await harness.chat.events(CONVERSATION_ID, undefined))
+    await harness.chat.ask(CONVERSATION_ID, 'When?')
+    const events = await ended
+    expect(events.map((event) => event.type)).toEqual(['token', 'answer', 'stored', 'completed'])
+    expect(events[1]?.data).toMatchObject({ status: 'unsupported' })
+    await harness.moduleRef.close()
   })
 })
