@@ -10,7 +10,7 @@ Ask questions in natural language about your Markdown documents. Upload files, c
 ## Current scope
 
 - Markdown files only (`.md`, `.markdown`, UTF-8, up to 5 MB), English content and questions. Plain-text Markdown for now: files with code blocks, tables, HTML or other unsupported elements are rejected at upload ([FM-36 to FM-50](docs/failure-modes.md)).
-- One shared document library; a single user; **no authentication** — restrict network access when deploying.
+- One shared document library; a single user; **no authentication** — restrict network access when deploying. The app serves plain HTTP: put a TLS reverse proxy in front of it.
 - Every answer carries an Answer Status: **Supported**, **Unsupported** or **Not found**.
 
 Planned for later versions: authentication and workspaces, more input formats.
@@ -19,38 +19,29 @@ Planned for later versions: authentication and workspaces, more input formats.
 
 ```mermaid
 flowchart LR
-  user([Browser]) -->|HTTPS| caddy[caddy]
-  caddy -->|/api| api[api<br/>FastAPI + LangGraph]
-  api --> pg[(postgres<br/>pgvector)]
-  api -->|api.documents.ingest| mq{{rabbitmq}}
-  scheduler[scheduler] -->|scheduler.*| mq
-  mq --> worker[worker]
-  worker --> pg
-  api --> gemini[[Gemini API]]
-  worker --> gemini
-  api -.-> langsmith[[LangSmith]]
+  user([Browser]) --> app[app<br/>NestJS + LangGraph.js]
+  app --> pg[(postgres<br/>pgvector)]
+  app --> redis[(redis<br/>ingest queue, Pending Uploads)]
+  app --> gemini[[Gemini API]]
+  app -.-> langsmith[[LangSmith]]
 ```
 
 Details: [`docs/architecture.md`](docs/architecture.md).
 
 | Area | Technology |
 |---|---|
-| Backend | Python 3.13, FastAPI, LangChain, LangGraph, SQLAlchemy, Alembic |
+| Server | Node.js 22, NestJS, TypeORM, BullMQ, LangChain.js, LangGraph.js |
 | Retrieval | PostgreSQL 17 + pgvector, hybrid search (vector + full-text) |
-| Models | Gemini via `langchain-google-genai` |
-| Messaging | RabbitMQ 4.4 (aio-pika), APScheduler |
-| Frontend | React, TypeScript, Vite, Cloudscape |
+| Models | Gemini via `@langchain/google-genai` |
+| Client | React, TypeScript, Vite, Cloudscape |
 | Observability | LangSmith (optional), JSON logs, health endpoints |
 
 ## Repository layout
 
-Source code lives in `apps/`, documentation in `docs/` ([Repository layout and tools](docs/development.md#repository-layout-and-tools)).
-
 | Path | Kind | Content |
 |---|---|---|
-| [`apps/backend/`](apps/backend/) | Source code | Python package `base_langchain_rag` (api, worker, scheduler, migrations) and its tests |
-| [`apps/frontend/`](apps/frontend/) | Source code | React + TypeScript SPA, its unit, screenshot and end-to-end tests |
-| [`docs/`](docs/) | Documentation | Architecture, development, glossary, failure modes, UI states, deployment, evaluations (see [Documentation](#documentation)) |
+| [`apps/app/`](apps/app/) | Source code | The NestJS server, the React client, their unit, integration, screenshot and end-to-end tests |
+| [`docs/`](docs/) | Documentation | See [Documentation](#documentation) |
 | Root | Configuration | Compose files, `.env.example`, repository tooling (pre-commit), CI (`.github/`) |
 
 ## Quick start
@@ -58,17 +49,14 @@ Source code lives in `apps/`, documentation in `docs/` ([Repository layout and t
 Requirements: Docker Engine 25 or later with the Compose plugin, and a [Gemini API key](https://aistudio.google.com/apikey).
 
 ```bash
-cp .env.example .env              # set POSTGRES_PASSWORD, RABBITMQ_PASSWORD and GOOGLE_API_KEY
+cp .env.example .env              # set POSTGRES_PASSWORD and GOOGLE_API_KEY
 docker compose up -d --wait       # build, start, and wait until every service is healthy
-docker compose ps --all           # every service healthy; migrate exited (0)
-docker compose logs -f api worker scheduler
+docker compose logs -f app
 docker compose down               # stop and remove the containers; data volumes are kept
-docker compose down --volumes     # also delete the database and broker data
+docker compose down --volumes     # also delete the database and Redis data
 ```
 
-The app is served on http://localhost (Caddy). `migrate` applies the database migrations and exits before the api and worker start.
-
-`compose.override.yaml` is read automatically and adds development conveniences, all bound to `127.0.0.1`: the api on port 8000 (`/api/docs`), Postgres on 5432 and RabbitMQ on 5672 with its management UI on http://localhost:15672. On a server, leave it out with `docker compose -f compose.yaml up -d --wait`.
+The app is served on http://localhost. `compose.override.yaml` is read automatically and publishes, on `127.0.0.1` only, the app on port 8000 (API docs at `/api/docs`), Postgres on 5432 and Redis on 6379. On a server, leave it out with `docker compose -f compose.yaml up -d --wait`.
 
 ### Using the app
 
@@ -81,77 +69,45 @@ Each page has a help panel, in the drawer on the right, that explains its status
 
 ### Configuration
 
-Every setting is an environment variable read from `.env`; [`.env.example`](.env.example) lists them with their defaults. Required: `POSTGRES_PASSWORD`, `RABBITMQ_PASSWORD`, `GOOGLE_API_KEY` (not needed with `FAKE_AI_MODELS=true`, which end-to-end tests use). The most useful optional ones:
-
-| Variable | Default | Purpose |
-|---|---|---|
-| `SITE_ADDRESS` | `:80` | A domain name makes Caddy serve HTTPS with an automatic certificate. |
-| `CHAT_MODEL` | `google_genai:gemini-3.5-flash-lite` | The chat model, in LangChain's `<provider>:<model>` notation. |
-| `RETRIEVAL_MIN_SIMILARITY`, `RETRIEVAL_TOP_K` | `0.6`, `6` | The retrieval cutoff and the most Chunks given to the model. |
-| `RATE_LIMIT_API`, `RATE_LIMIT_UPLOADS` | `600/minute`, `30/minute` | Per-address rate limits. |
-| `LANGSMITH_TRACING`, `LANGSMITH_API_KEY` | `false` | Tracing of every Question to LangSmith. |
-
-Deploying, every variable, TLS, data use, backups, upgrades and security: [`docs/deployment.md`](docs/deployment.md).
+Every setting is an environment variable read from `.env`; [`.env.example`](.env.example) lists them with their defaults. Required: `POSTGRES_PASSWORD`, `GOOGLE_API_KEY` (not needed with `FAKE_AI_MODELS=true`, which end-to-end tests use). Deploying, every variable, TLS, data use, backups, upgrades and security: [`docs/deployment.md`](docs/deployment.md).
 
 ## Development
 
-Requirements: [uv](https://docs.astral.sh/uv/) (it installs Python 3.13), Node.js 24 or later with npm, git, and Docker (the backend tests start PostgreSQL and RabbitMQ with [testcontainers](https://testcontainers-python.readthedocs.io)).
-
-### Setup
+Requirements: Node.js 22.18 or later with npm, [uv](https://docs.astral.sh/uv/) (for the pre-commit hooks), git, and Docker (integration tests with [testcontainers](https://node.testcontainers.org), screenshot tests in the Playwright image, the compose stack).
 
 ```bash
-uv sync                          # repository tooling (pre-commit)
-uv run pre-commit install        # install the pre-commit and pre-push hooks
-uv sync --directory apps/backend # backend environment
-npm --prefix apps/frontend ci    # frontend dependencies
+uv sync && uv run pre-commit install   # repository tooling and the pre-commit and pre-push hooks
+npm --prefix apps/app ci               # dependencies
 ```
 
-### Backend
+With Postgres and Redis running (`docker compose up -d postgres redis`, published by the override) and the variables of `.env` exported (`set -a; . ./.env; set +a`; the app reads only its environment):
 
 ```bash
-cd apps/backend
-uv run pytest                          # tests, 100% line and branch coverage required
-uv run ruff check                      # lint
-uv run ruff format                     # format
-uv run pyright                         # type check (strict)
+npm --prefix apps/app run dev:server         # the server with hot reload, on port 8000
+npm --prefix apps/app run dev:client         # the client's development server; proxies /api to port 8000
 ```
 
-Migrations live in `src/base_langchain_rag/db/migrations/`; the models in `src/base_langchain_rag/db/models.py` are their reference, and a test fails when the two differ. With the compose stack running (Postgres published on `localhost:5432` by the override):
+| Command (`npm --prefix apps/app run …`) | Does |
+|---|---|
+| `test` | Server and client unit and failure-mode tests, 100% coverage required |
+| `test:integration` | Integration tests against PostgreSQL in testcontainers |
+| `lint`, `typecheck` | ESLint, TypeScript (strict) |
+| `build` | Production build of the server and the client |
+| `generate:api` | Regenerate the OpenAPI document and the client's types after changing routes or DTOs |
+| `visual`, `visual:update` | Screenshot tests in the Playwright image; accept new screenshots (review every changed image) |
+| `e2e` | End-to-end tests against the compose stack |
+
+Screenshot tests compare every state and flow listed in [`docs/ui-states.md`](docs/ui-states.md) with the baselines in `apps/app/visual/__screenshots__/` ([Screenshot tests](docs/development.md#screenshot-tests)); a failed comparison leaves the expected, actual and diff images in `apps/app/test-results/`.
+
+End-to-end tests drive Chromium against the compose stack on http://localhost (set `E2E_BASE_URL` for another address). They upload and delete Documents whose names start with `e2e-`, and need the stack started with deterministic fake models ([Fake models](docs/architecture.md#fake-models)), as CI does:
 
 ```bash
-uv run --env-file ../../.env alembic upgrade head                               # apply
-uv run --env-file ../../.env alembic revision --autogenerate -m "add a table"   # create one, then review it
-uv run --env-file ../../.env alembic check                                      # models and migrations agree
-```
-
-### Evaluations
-
-Answer quality is evaluated in LangSmith on the app's traced Questions, with the deployment's own documents: turn tracing on with `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY`, then use online evaluators, annotation queues and datasets ([`docs/evals.md`](docs/evals.md)).
-
-### Frontend
-
-```bash
-npm --prefix apps/frontend run dev           # development server; proxies /api to the api on port 8000
-npm --prefix apps/frontend run test          # tests, 100% coverage required
-npm --prefix apps/frontend run lint          # ESLint
-npm --prefix apps/frontend run typecheck     # TypeScript (strict)
-npm --prefix apps/frontend run build         # production build
-npm --prefix apps/frontend run generate:api  # regenerate the API client's types after changing api routes
-npm --prefix apps/frontend run visual        # screenshot tests, in the Playwright image (needs Docker)
-npm --prefix apps/frontend run visual:update # accept new screenshots; review the changed images before committing
-```
-
-Screenshot tests compare every state and flow of the UI listed in [`docs/ui-states.md`](docs/ui-states.md) with the baselines in `apps/frontend/visual/__screenshots__/`, on a desktop and a mobile viewport ([Screenshot tests](docs/development.md#screenshot-tests)). They run the production build against the unit tests' fake api, always in the official Playwright image, so the screenshots are the same on every machine. A failed comparison leaves the expected, actual and diff images in `apps/frontend/test-results/`.
-
-Unit, screenshot and end-to-end tests fail on any console error or warning, uncaught exception or request without a response that the test does not declare.
-
-End-to-end tests drive Chromium against the compose stack on http://localhost (set `E2E_BASE_URL` for another address). They upload, replace and delete Documents whose names start with `e2e-`, and delete them afterwards. The chat tests need the stack started with deterministic fake models (`FAKE_AI_MODELS=true`, [Fake models](docs/architecture.md#fake-models)), as CI does:
-
-```bash
-npm --prefix apps/frontend exec playwright install chromium   # once
+npm --prefix apps/app exec playwright install chromium   # once
 FAKE_AI_MODELS=true docker compose up -d --build --wait
-npm --prefix apps/frontend run e2e
+npm --prefix apps/app run e2e
 ```
+
+Answer quality is evaluated in LangSmith on the app's traced Questions, with the deployment's own documents ([`docs/evals.md`](docs/evals.md)).
 
 ### Quality gate
 
@@ -159,9 +115,7 @@ npm --prefix apps/frontend run e2e
 uv run pre-commit run --all-files --hook-stage pre-push
 ```
 
-The pre-commit hook runs ruff, file checks and gitleaks on staged changes. The pre-push hook runs the full deterministic suite — both linters and type checkers, both test suites with coverage, the screenshot tests, and gitleaks over the whole history — and blocks the push when anything fails. CI runs the same checks on every pull request to `main` and on every push to `main`.
-
-The pre-push hook also regenerates the API client's types and fails when they change; commit the regenerated `apps/frontend/openapi.json` and `apps/frontend/src/api/schema.ts`. CI additionally runs the end-to-end tests on the compose stack. Answer quality is not part of the gate or CI: it is evaluated in LangSmith (see Evaluations above).
+It runs everything deterministic and blocks the push when anything fails ([Quality gate](docs/development.md#quality-gate)); CI runs the same checks, plus the image, the compose stack and the end-to-end tests, on every pull request to `main` and every push to `main`.
 
 ## Documentation
 

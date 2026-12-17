@@ -18,72 +18,70 @@ The rules in force live in the documentation, next to what they govern, each wit
 
 * These documents describe the current state only. A change that alters a rule updates its section in the same pull request; nothing describes a rule that is no longer in force.
 * Each rule says why it holds, with general drivers: portability, maturity, licensing, operability, testability, security. The alternatives weighed for a change, and why they lost, go in its pull request description, not in the documentation.
-* A rule is written once. Other documents and code comments refer to its section by path and anchor, for example `docs/architecture.md#streaming`, instead of restating it. A test (`apps/frontend/tests/docLinks.test.ts`) fails when a reference names a document or a heading that does not exist, so renaming a heading means updating its references in the same change.
+* A rule is written once. Other documents and code comments refer to its section by path and anchor, for example `docs/architecture.md#streaming`, instead of restating it. Where a framework module does the job, the rule names the module instead of describing its mechanism ([Framework modules](architecture.md#framework-modules)). A test (`apps/app/test/docLinks.test.ts`) fails when a reference names a document or a heading that does not exist, so renaming a heading means updating its references in the same change.
 * History is in Git: `git log -p -- docs/` shows how a rule changed, and the subject of each squash commit on `main` ends with the number of its pull request, whose description holds the alternatives weighed. Decisions taken before these documents became the record were written as Architecture Decision Records; they are in the history under `docs/adr/` (for example `git show ad02287:docs/adr/README.md`).
 
-Why: superseded records and decisions restated by their successors made the rules in force slow to find for reviewers and costly in context for coding agents. One current description, updated with the code, is shorter to read and simpler to change.
+**Why:** superseded records and decisions restated by their successors made the rules in force slow to find for reviewers and costly in context for coding agents. One current description, updated with the code, is shorter to read and simpler to change.
 
 ## Language
 
 Every committed file is in English: code, UI text, documentation, `AGENTS.md`, commit messages and pull requests.
 
-Why: the repository is public and read by an international audience and by coding agents; one language keeps identifiers, UI labels and the [glossary](glossary.md) consistent.
+**Why:** the repository is public and read by an international audience and by coding agents; one language keeps identifiers, UI labels and the [glossary](glossary.md) consistent.
 
 ## Repository layout and tools
 
-One monorepo:
-
 ```
-apps/
-  backend/    Python package base_langchain_rag (api, worker, scheduler, rag, ingestion, messaging, streaming, db) and its tests
-  frontend/   React + TypeScript SPA and its tests
-infra/        Caddy and RabbitMQ configuration
-docs/         Documentation
+apps/app/
+  src/server/   NestJS modules: config, documents, ingestion, rag, conversations, chat, health
+  src/client/   React + Cloudscape SPA; api/ holds the generated OpenAPI document and types
+  test/         Vitest: server/, client/, failure_modes/, integration/ (testcontainers)
+  visual/ e2e/  Playwright: screenshot tests, end-to-end tests
+docs/           Documentation
 ```
 
-The root holds only repository-wide configuration: the compose files, `.env.example`, the repository tooling (`pyproject.toml`, `.pre-commit-config.yaml`) and `.github/`.
+The root holds only repository-wide configuration: the compose files, `.env.example`, the repository tooling (`pyproject.toml` and `uv.lock` for pre-commit, `.pre-commit-config.yaml`) and `.github/`.
 
-* Backend: Python 3.13 with uv (dependencies and environments), ruff (lint and format), pyright in strict mode.
-* Frontend: Vite, React and TypeScript in strict mode.
-* The frontend's API types are generated from the api's OpenAPI document and never edited by hand ([API client](architecture.md#api-client)).
+* One Node.js project (Node 22, npm, one lockfile) for server and client: NestJS with TypeScript in strict mode, ESM; Vite for the client; ESLint; LangChain.js and LangGraph for the RAG.
+* The client's API types are generated from the server's OpenAPI document and never edited by hand ([API client](architecture.md#api-client)).
 
-Why: one pull request can change the api and its client together, so they cannot drift apart unnoticed. The applications sit under `apps/`, so the folder names tell source code from infrastructure and documentation, and each application keeps its own toolchain, lockfile and Docker build context.
+**Why:** one pull request changes a route and its client together, with one toolchain, one dependency tree and one test runner, so they cannot drift apart unnoticed.
 
 ## Tests
 
-* **Coverage.** 100% of lines and branches, backend and frontend: pytest with `--cov-branch --cov-fail-under=100`; Vitest with 100% thresholds for lines, branches, functions and statements.
-* **Failure modes.** [`failure-modes.md`](failure-modes.md) lists every failure mode with the test that covers it, under `apps/backend/tests/failure_modes/` (frontend equivalents under `apps/frontend/tests/`). A new failure mode gets a row and a test in the same change.
-* **Unit tests** are deterministic: `GenericFakeChatModel`, `DeterministicFakeEmbedding` and an in-memory message publisher in the backend; in the frontend, in-memory fakes of the api's routes (`FakeApi`, `FakeThreads`) at the `fetch` boundary, so the whole application code runs. No test calls a real model.
-* **Integration tests** use testcontainers (PostgreSQL with pgvector, RabbitMQ).
-* **End-to-end tests** run Playwright in Chromium against the docker compose stack built from the release images, with [fake models](architecture.md#fake-models), locally and in CI.
+* **Coverage.** 100% of lines, branches, functions and statements, server and client, with Vitest's v8 provider (`apps/app/vitest.config.ts`). Only bootstrap glue (`main.ts`, the OpenAPI script, the client's `main.tsx`) and generated types are excluded.
+* **Failure modes.** [`failure-modes.md`](failure-modes.md) lists every failure mode with the test that covers it, under `apps/app/test/failure_modes/` (client equivalents under `apps/app/test/client/failure_modes/`). A new failure mode gets a row and a test in the same change.
+* **Unit tests** are deterministic: LangChain's fake models (`FakeListChatModel`, `SyntheticEmbeddings`), scripted chat models and in-memory fakes of the database and the RAG graph on the server; in the client, in-memory fakes of the API (`FakeApi`, `FakeChat`) at the `fetch` and `EventSource` boundary, so the whole application code runs. No test calls a real model.
+* **Integration tests** (`npm run test:integration`) run the SQL against PostgreSQL with pgvector in testcontainers.
+* **End-to-end tests** run Playwright in Chromium against the docker compose stack built from the release image, with [fake models](architecture.md#fake-models), locally and in CI.
 
-Why: "fully tested" must be checkable, not a matter of judgement, and a test that depends on a model, a network or a clock fails for reasons that are not in the change.
+**Why:** "fully tested" must be checkable, not a matter of judgement, and a test that depends on a model, a network or a clock fails for reasons that are not in the change.
 
 ### Screenshot tests
 
-* Playwright projects for a desktop and a mobile viewport take a full-page screenshot of every state of the UI and every step of every flow, and compare it with a baseline committed in `apps/frontend/visual/__screenshots__/`.
-* They load the production build served by `vite preview`. Every api request is answered by the unit tests' fakes through request routing, and a request nobody answers fails the test. The clock, time zone and locale are fixed and animations are off.
-* They always run in the official Playwright image pinned to the version of `@playwright/test`, so fonts and rendering are the same on every machine.
-* Baselines change only through `npm --prefix apps/frontend run visual:update`, and every changed image is looked at before it is committed.
+* Playwright projects for a desktop and a mobile viewport take a full-page screenshot of every state of the UI and every step of every flow, and compare it with a baseline committed in `apps/app/visual/__screenshots__/`.
+* Each test starts a small server (`apps/app/visual/server.ts`) that serves the client's production build and answers the API, streams included, with the unit tests' fakes; a request nobody answers fails the test. The clock, time zone and locale are fixed and animations are off.
+* They always run in the official Playwright image pinned to the version of `@playwright/test` (`npm --prefix apps/app run visual`), so fonts and rendering are the same on every machine.
+* Baselines change only through `npm --prefix apps/app run visual:update`, and every changed image is looked at before it is committed.
 * [`ui-states.md`](ui-states.md) lists every UI state (`UI-NN`) and flow (`UT-NN`); each ID names the screenshot test that covers it, and a test fails when an ID has no screenshot test or a screenshot test has no ID.
 
-Why: unit tests render in jsdom, which has no layout, and assert only what they name; pixels catch any visible change, including ones no assertion names. The fakes make the screenshots deterministic and the pinned image makes them identical everywhere, without a hosted service.
+**Why:** unit tests render in jsdom, which has no layout, and assert only what they name; pixels catch any visible change, including ones no assertion names. The fakes make the screenshots deterministic and the pinned image makes them identical everywhere, without a hosted service.
 
 ### Browser error guard
 
-A Vitest test fails when it logs a console error or warning; a Playwright test fails on a console error or warning, an uncaught exception or a request without a response (`apps/frontend/tests/consoleGuard.ts`, `apps/frontend/playwright/guard.ts`). A test that provokes one on purpose declares it. HTTP error statuses are not errors of the UI: the app shows them, and tests assert what it shows.
+A Vitest test fails when it logs a console error or warning; a Playwright test fails on a console error or warning, an uncaught exception or a request without a response (`apps/app/test/client/consoleGuard.ts`, `apps/app/playwright/guard.ts`). A test that provokes one on purpose declares it. HTTP error statuses are not errors of the UI: the app shows them, and tests assert what it shows.
 
-Why: an error the browser logs while the UI still works is a regression nobody sees.
+**Why:** an error the browser logs while the UI still works is a regression nobody sees.
 
 ## Quality gate
 
-* **pre-commit**, on every commit: ruff (lint and format), file checks, gitleaks on the staged changes.
-* **pre-push**, the blocking gate: the full deterministic suite — both linters and type checkers, both test suites with coverage, the screenshot tests and the UI catalogue check, the API client check, gitleaks over the whole history. Run it with `uv run pre-commit run --all-files --hook-stage pre-push`. Hooks are never skipped (`--no-verify` is never used).
-* **CI** (`.github/workflows/ci.yml`) runs the same checks in a clean environment, plus the image builds and the end-to-end tests, on every pull request to `main` and every push to `main`. Its jobs are the required status checks of the ruleset on `main`: a change that renames, adds or removes a job says so in its pull request, so the ruleset is updated when it is merged.
+* **pre-commit**, on every commit: file checks, ESLint, gitleaks on the staged changes.
+* **pre-push**, the blocking gate: the full deterministic suite — ESLint, the type checks, Vitest with coverage (failure-mode tests and the documentation and UI catalogue checks included), the integration tests, the screenshot tests, the API client check, gitleaks over the whole history. Run it with `uv run pre-commit run --all-files --hook-stage pre-push`. Hooks are never skipped (`--no-verify` is never used).
+* **CI** (`.github/workflows/ci.yml`) runs the same checks in a clean environment, plus the production build, the image and compose stack and the end-to-end tests, on every pull request to `main` and every push to `main`. Its jobs are the required status checks of the ruleset on `main`: a change that renames, adds or removes a job says so in its pull request, so the ruleset is updated when it is merged.
 * GitHub secret scanning push protection is the server-side gate for secrets. `.env` files are ignored; `.env.example` documents every variable without values.
 * Answer quality is not part of the gate: it is evaluated in LangSmith ([Evaluations](architecture.md#evaluations)).
 
-Why: a push leaves the machine only when everything that can be checked deterministically is green, and CI repeats the checks where nothing local can hide a failure.
+**Why:** a push leaves the machine only when everything that can be checked deterministically is green, and CI repeats the checks where nothing local can hide a failure. pre-commit is language-independent and runs gitleaks, so it stays the framework, run through uv.
 
 ## Git workflow
 
@@ -94,7 +92,7 @@ Why: a push leaves the machine only when everything that can be checked determin
 * The ruleset on `main` requires a pull request, the CI jobs as status checks in strict mode (they pass on a branch up to date with `main`) and linear history, and blocks force pushes and deletion.
 * The maintainer reviews every pull request and merges it with squash, so each change is one commit on `main` whose subject is the pull request title. Merge commits, rebase merges and auto-merge are disabled; merged branches are deleted.
 
-Why: several sessions, human and coding agents, work at the same time; each pushes only its own branch, every change is tested on top of the latest `main` before it lands, and the maintainer sees every change. The server, not discipline alone, keeps `main` linear and protected.
+**Why:** several sessions, human and coding agents, work at the same time; each pushes only its own branch, every change is tested on top of the latest `main` before it lands, and the maintainer sees every change. The server, not discipline alone, keeps `main` linear and protected.
 
 ## Public repository
 
@@ -104,4 +102,4 @@ The repository is public.
 * Workflows triggered from forks do not receive secrets, and `pull_request_target` is not used.
 * Creating or configuring the GitHub repository, its secrets or rulesets, merging pull requests, and publishing anything outside the repository need the maintainer's explicit confirmation.
 
-Why: anything committed is published for good, history included.
+**Why:** anything committed is published for good, history included.
