@@ -22,7 +22,7 @@ export type ChatEvents = Api.Serialized<Api.ChatEventData>
 export const UNREACHABLE_MESSAGE = 'The service could not be reached. Check your connection and try again.'
 
 /** The api refuses files over 5 MB itself; a reverse proxy may refuse larger bodies without an error body. */
-export const TOO_LARGE_MESSAGE = 'File exceeds 5 MB'
+const TOO_LARGE_MESSAGE = 'File exceeds 5 MB'
 
 /** A request the api refused or could not answer, with a message for the user. */
 export class ApiError extends Error {

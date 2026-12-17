@@ -1,19 +1,15 @@
-import { expect, test, vi } from 'vitest'
-import { ApiError, request } from '../../../src/client/api/client.ts'
+import { expect, test } from 'vitest'
+import { ApiError } from '../../../src/client/api/client.ts'
 import { json, refusal } from '../fakeApi.ts'
-
-function answering(response: Response | Error) {
-  vi.stubGlobal('fetch', () => (response instanceof Error ? Promise.reject(response) : Promise.resolve(response)))
-  return request('GET', '/api/documents')
-}
+import { requestAnswered } from '../render.tsx'
 
 test('returns the data and status of a success', async () => {
-  await expect(answering(json([], 200))).resolves.toEqual({ data: [], status: 200 })
+  await expect(requestAnswered(json([], 200))).resolves.toEqual({ data: [], status: 200 })
 })
 
 test("turns the api's refusal into an error with its code, message and Document", async () => {
   const document = { id: 'd1', title: 'Handbook', uploaded_at: '2026-12-06T09:41:00Z' }
-  const error = await answering(refusal(409, 'duplicate', 'Same content as Handbook', document)).catch(
+  const error = await requestAnswered(refusal(409, 'duplicate', 'Same content as Handbook', document)).catch(
     (caught: unknown) => caught,
   )
 
@@ -24,5 +20,5 @@ test("turns the api's refusal into an error with its code, message and Document"
 test('keeps no Document when the refusal names none', async () => {
   const response = json({ code: 'rate_limited', message: 'Too many requests.' }, 429)
 
-  await expect(answering(response)).rejects.toMatchObject({ code: 'rate_limited', document: null })
+  await expect(requestAnswered(response)).rejects.toMatchObject({ code: 'rate_limited', document: null })
 })

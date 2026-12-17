@@ -1,6 +1,7 @@
 import { aDocument } from '../test/client/fakeApi.ts'
 import { aCitation, aDeletedCitation } from '../test/client/fakeChat.ts'
-import { answer, ask, expect, screenshot, test } from './fixtures.ts'
+import { ask, lastAnswer } from '../playwright/pages.ts'
+import { expect, listConversation, screenshot, test } from './fixtures.ts'
 
 // Flows of the chat: a screenshot after every step (docs/ui-states.md).
 
@@ -19,9 +20,9 @@ test('UT-11 a question is answered, and no other is sent meanwhile', async ({ pa
   await expect(page.getByRole('button', { name: 'Send question' })).toBeDisabled()
   await screenshot(page, 'UT-11-1-generating')
 
-  api.conversations = [{ id: CONVERSATION, title: QUESTION, created_at: '2026-12-06T09:00:00Z', updated_at: '2026-12-06T09:05:00Z' }]
+  listConversation(api, CONVERSATION, QUESTION)
   api.chat.resume()
-  await expect(answer(page).getByText('Supported', { exact: true })).toBeVisible()
+  await expect(lastAnswer(page).getByText('Supported', { exact: true })).toBeVisible()
   // Listed in the navigation, which a mobile viewport keeps closed.
   await expect(page.getByRole('heading', { level: 1, name: QUESTION })).toBeVisible()
   await expect.poll(() => api.requests('GET', /^\/api\/conversations$/).length).toBeGreaterThan(1)
@@ -58,7 +59,7 @@ test('UT-12 a citation opens its passage in the Document, and Back returns to th
   await screenshot(page, 'UT-12-2-passage')
 
   await page.goBack()
-  await expect(answer(page).getByText('Supported', { exact: true })).toBeVisible()
+  await expect(lastAnswer(page).getByText('Supported', { exact: true })).toBeVisible()
   await screenshot(page, 'UT-12-3-back')
 })
 
@@ -72,12 +73,12 @@ test('UT-13 an answer citing a deleted document is asked again', async ({ page, 
   await screenshot(page, 'UT-13-1-cites-deleted')
 
   await page.getByRole('button', { name: 'Ask again with current documents' }).click()
-  await expect(answer(page).getByText('Not found', { exact: true })).toBeVisible()
+  await expect(lastAnswer(page).getByText('Not found', { exact: true })).toBeVisible()
   await screenshot(page, 'UT-13-2-asked-again')
 })
 
 test('UT-14 a conversation is deleted, and its old link says so', async ({ page, api }) => {
-  api.conversations = [{ id: CONVERSATION, title: QUESTION, created_at: '2026-12-06T09:00:00Z', updated_at: '2026-12-06T09:05:00Z' }]
+  listConversation(api, CONVERSATION, QUESTION)
   api.chat.seed(CONVERSATION, [{ question: QUESTION, answer: 'At nine.' }])
   await page.goto(`/chat/${CONVERSATION}`)
   await expect(page.getByRole('heading', { level: 1, name: QUESTION })).toBeVisible()
@@ -100,20 +101,20 @@ test('UT-14 a conversation is deleted, and its old link says so', async ({ page,
 
 test('UT-15 a conversation is the same after a reload', async ({ page, api }) => {
   await page.goto(`/chat/${CONVERSATION}`)
-  api.conversations = [{ id: CONVERSATION, title: QUESTION, created_at: '2026-12-06T09:00:00Z', updated_at: '2026-12-06T09:05:00Z' }]
+  listConversation(api, CONVERSATION, QUESTION)
 
   await ask(page, QUESTION)
-  await expect(answer(page).getByText('Supported', { exact: true })).toBeVisible()
+  await expect(lastAnswer(page).getByText('Supported', { exact: true })).toBeVisible()
   await screenshot(page, 'UT-15-1-answered')
 
   await page.reload()
-  await expect(answer(page).getByText('Supported', { exact: true })).toBeVisible()
+  await expect(lastAnswer(page).getByText('Supported', { exact: true })).toBeVisible()
   await screenshot(page, 'UT-15-2-reloaded')
 })
 
 test('UT-16 the navigation opens on a mobile viewport, and closes after a link is followed', async ({ page, api }, testInfo) => {
   test.skip(testInfo.project.name !== 'mobile', 'the navigation is always open on a desktop viewport')
-  api.conversations = [{ id: CONVERSATION, title: QUESTION, created_at: '2026-12-06T09:00:00Z', updated_at: '2026-12-06T09:05:00Z' }]
+  listConversation(api, CONVERSATION, QUESTION)
   await page.goto(`/chat/${CONVERSATION}`)
   await expect(page.getByText('Ask a question about your documents', { exact: true })).toBeVisible()
 

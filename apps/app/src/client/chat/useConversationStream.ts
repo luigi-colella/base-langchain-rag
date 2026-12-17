@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { UNREACHABLE_MESSAGE, type AnswerInfo, type ChatEvents } from '../api/client.ts'
+import { path, UNREACHABLE_MESSAGE, type AnswerInfo, type ChatEvents } from '../api/client.ts'
 import { errorMessage } from '../format.ts'
 import { askQuestion, CONVERSATIONS_KEY, getMessages, retryUnlessMissing } from './api.ts'
 
@@ -17,7 +17,7 @@ interface Asked {
 }
 
 /** A Question that was not answered, and why: it stays on the page, as asked, but is not stored. */
-export interface Unanswered {
+interface Unanswered {
   question: string
   message: string
 }
@@ -51,7 +51,7 @@ export function useConversationStream(conversationId: string) {
     if (runId === null || question === null) {
       return undefined
     }
-    const source = new EventSource(`/api/conversations/${conversationId}/events`)
+    const source = new EventSource(path`/api/conversations/${conversationId}/events`)
     /** End the run; a failed one keeps its Question on the page with the reason. */
     const end = async (message: string | null) => {
       source.close()

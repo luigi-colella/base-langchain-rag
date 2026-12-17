@@ -29,10 +29,6 @@ function dialog() {
   return within(screen.getByRole('dialog'))
 }
 
-async function findNotification(text: string | RegExp) {
-  return screen.findByText(text)
-}
-
 describe('the list', () => {
   test('shows every Document with its title, status, size and upload date', async () => {
     const api = new FakeApi([
@@ -118,7 +114,7 @@ describe('uploading', () => {
 
     chooseFile(markdownFile('guide.md', '# Guide\n'))
 
-    expect(await findNotification('guide.md uploaded')).toBeInTheDocument()
+    expect(await screen.findByText('guide.md uploaded')).toBeInTheDocument()
     expect(screen.getByText(/It is being indexed/)).toBeInTheDocument()
     expect(await table().findByText('Pending')).toBeInTheDocument()
     expect(api.requests('POST', /^\/api\/documents$/)).toEqual([
@@ -146,7 +142,7 @@ describe('uploading', () => {
 
     chooseFile(markdownFile('table.md', '| a |\n'))
 
-    expect(await findNotification('table.md was not uploaded')).toBeInTheDocument()
+    expect(await screen.findByText('table.md was not uploaded')).toBeInTheDocument()
     expect(screen.getByText(message)).toBeInTheDocument()
   })
 
@@ -158,7 +154,7 @@ describe('uploading', () => {
 
     chooseFile(markdownFile('guide.md', '# Guide\n'))
 
-    expect(await findNotification('guide.md was not uploaded')).toBeInTheDocument()
+    expect(await screen.findByText('guide.md was not uploaded')).toBeInTheDocument()
     expect(screen.getByText('The service could not be reached. Check your connection and try again.')).toBeInTheDocument()
   })
 
@@ -175,7 +171,7 @@ describe('uploading', () => {
       expect(dialog().getByText(/Cancel discards notes\.md/)).toBeInTheDocument()
       fireEvent.click(dialog().getByRole('button', { name: 'Continue' }))
 
-      expect(await findNotification('notes.md uploaded')).toBeInTheDocument()
+      expect(await screen.findByText('notes.md uploaded')).toBeInTheDocument()
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       expect(api.contents.get(api.documents[0]?.id ?? '')).toBe('# Notes\n\n\n')
     })
@@ -206,7 +202,7 @@ describe('uploading', () => {
 
       fireEvent.click(dialog().getByRole('button', { name: 'Cancel' }))
 
-      expect(await findNotification('The upload of notes.md could not be cancelled')).toBeInTheDocument()
+      expect(await screen.findByText('The upload of notes.md could not be cancelled')).toBeInTheDocument()
       expect(screen.getByText('Please try again. It is discarded within an hour anyway.')).toBeInTheDocument()
     })
 
@@ -220,7 +216,7 @@ describe('uploading', () => {
 
       fireEvent.click(dialog().getByRole('button', { name: 'Continue' }))
 
-      expect(await findNotification('notes.md was not uploaded')).toBeInTheDocument()
+      expect(await screen.findByText('notes.md was not uploaded')).toBeInTheDocument()
       expect(screen.getByText('Upload expired, please upload again')).toBeInTheDocument()
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
@@ -255,7 +251,7 @@ describe('uploading', () => {
 
       fireEvent.click(dialog().getByRole('button', { name: 'Replace' }))
 
-      expect(await findNotification('handbook.md uploaded')).toBeInTheDocument()
+      expect(await screen.findByText('handbook.md uploaded')).toBeInTheDocument()
       expect(api.requests('POST', /\/replace$/)).toEqual([
         { method: 'POST', path: `/api/documents/${existing.id}/replace`, fileName: 'handbook.md' },
       ])
@@ -268,7 +264,7 @@ describe('uploading', () => {
 
       fireEvent.click(dialog().getByRole('button', { name: 'Keep both' }))
 
-      expect(await findNotification('handbook.md uploaded')).toBeInTheDocument()
+      expect(await screen.findByText('handbook.md uploaded')).toBeInTheDocument()
       expect(api.requests('POST', /^\/api\/documents$/).map((request) => request.keepBoth)).toEqual([false, true])
       expect(api.documents).toHaveLength(2)
     })
@@ -309,7 +305,7 @@ describe('uploading', () => {
 
     fireEvent.click(dialog().getByRole('button', { name: 'Continue' }))
 
-    expect(await findNotification('notes.md was not uploaded')).toBeInTheDocument()
+    expect(await screen.findByText('notes.md was not uploaded')).toBeInTheDocument()
     expect(screen.getByText('A document named notes.md already exists.')).toBeInTheDocument()
   })
 })
@@ -329,7 +325,7 @@ describe('replacing', () => {
     fireEvent.change(modalFileInput(), { target: { files: [markdownFile('handbook-2027.md', '# 2027\n')] } })
     fireEvent.click(dialog().getByRole('button', { name: 'Replace' }))
 
-    expect(await findNotification('handbook-2027.md uploaded')).toBeInTheDocument()
+    expect(await screen.findByText('handbook-2027.md uploaded')).toBeInTheDocument()
     expect(await screen.findByText('handbook-2027.md')).toBeInTheDocument()
     expect(screen.queryByText('Handbook')).not.toBeInTheDocument()
   })
@@ -345,7 +341,7 @@ describe('replacing', () => {
     expect(await screen.findByRole('dialog', { name: 'Remove scripts?' })).toBeInTheDocument()
     fireEvent.click(dialog().getByRole('button', { name: 'Continue' }))
 
-    expect(await findNotification('handbook.md uploaded')).toBeInTheDocument()
+    expect(await screen.findByText('handbook.md uploaded')).toBeInTheDocument()
     expect(api.documents.map((document) => document.id)).not.toContain(existing.id)
   })
 
@@ -386,7 +382,7 @@ describe('deleting', () => {
 
     fireEvent.click(dialog().getByRole('button', { name: 'Delete' }))
 
-    expect(await findNotification('Handbook deleted')).toBeInTheDocument()
+    expect(await screen.findByText('Handbook deleted')).toBeInTheDocument()
     expect(await screen.findByText('No documents')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
@@ -401,7 +397,7 @@ describe('deleting', () => {
     expect(dialog().getByText('The request failed (HTTP 502). Please try again.')).toBeInTheDocument()
     fireEvent.click(dialog().getByRole('button', { name: 'Delete' }))
 
-    expect(await findNotification('Handbook deleted')).toBeInTheDocument()
+    expect(await screen.findByText('Handbook deleted')).toBeInTheDocument()
   })
 
   test('says when the deletion failed', async () => {
@@ -412,7 +408,7 @@ describe('deleting', () => {
 
     fireEvent.click(dialog().getByRole('button', { name: 'Delete' }))
 
-    expect(await findNotification('Handbook was not deleted')).toBeInTheDocument()
+    expect(await screen.findByText('Handbook was not deleted')).toBeInTheDocument()
     expect(screen.getByText('Nothing was changed.')).toBeInTheDocument()
     expect(screen.getByText('Handbook')).toBeInTheDocument()
   })
@@ -436,7 +432,7 @@ describe('retrying', () => {
 
     await rowAction('Handbook', 'Retry')
 
-    expect(await findNotification('Handbook is queued for indexing again')).toBeInTheDocument()
+    expect(await screen.findByText('Handbook is queued for indexing again')).toBeInTheDocument()
     expect(await table().findByText('Pending')).toBeInTheDocument()
   })
 
@@ -455,7 +451,7 @@ describe('retrying', () => {
 
     await rowAction('Handbook', 'Retry')
 
-    expect(await findNotification('Handbook was not retried')).toBeInTheDocument()
+    expect(await screen.findByText('Handbook was not retried')).toBeInTheDocument()
     expect(screen.getByText('The document could not be queued for indexing, please try again')).toBeInTheDocument()
   })
 
@@ -472,7 +468,7 @@ describe('retrying', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry all failed' }))
 
-    expect(await findNotification(message)).toBeInTheDocument()
+    expect(await screen.findByText(message)).toBeInTheDocument()
     expect(api.documents.filter((document) => document.status === 'pending')).toHaveLength(count)
   })
 
@@ -484,7 +480,7 @@ describe('retrying', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry all failed' }))
 
-    expect(await findNotification('No document had failed.')).toBeInTheDocument()
+    expect(await screen.findByText('No document had failed.')).toBeInTheDocument()
   })
 
   test('says when failed Documents could not be retried', async () => {
@@ -495,7 +491,7 @@ describe('retrying', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry all failed' }))
 
-    expect(await findNotification('Failed documents were not retried')).toBeInTheDocument()
+    expect(await screen.findByText('Failed documents were not retried')).toBeInTheDocument()
     expect(screen.getByText('Too many requests. Please wait 5 seconds and try again.')).toBeInTheDocument()
   })
 })

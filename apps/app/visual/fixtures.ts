@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test as guarded } from '../playwright/guard.ts'
-import { FakeApi } from '../test/client/fakeApi.ts'
+import { aDocument, FakeApi } from '../test/client/fakeApi.ts'
 import { serveApp } from './server.ts'
 
 /**
@@ -26,15 +26,19 @@ export function unanswered(): Promise<Response> {
   return new Promise<Response>(() => undefined)
 }
 
-/** Ask `question` in the open Conversation. */
-export async function ask(page: Page, question: string): Promise<void> {
-  await page.getByRole('textbox', { name: 'Question' }).fill(question)
-  await page.getByRole('button', { name: 'Send question' }).click()
+export const HANDBOOK = '# Handbook\n\nThe office opens at nine.\n'
+
+/** A Library with one indexed Document, the handbook. */
+export function libraryWithHandbook(api: FakeApi) {
+  const document = aDocument({ title: 'Employee handbook', file_name: 'handbook.md' })
+  api.documents = [document]
+  api.contents.set(document.id, HANDBOOK)
+  return document
 }
 
-/** The latest Answer of the open Conversation. */
-export function answer(page: Page) {
-  return page.getByRole('group', { name: 'Answer' }).last()
+/** List a Conversation in the navigation. */
+export function listConversation(api: FakeApi, id: string, title: string): void {
+  api.conversations = [{ id, title, created_at: '2026-12-06T09:00:00Z', updated_at: '2026-12-06T09:05:00Z' }]
 }
 
 /** Compare the whole page with the baseline `name`. */

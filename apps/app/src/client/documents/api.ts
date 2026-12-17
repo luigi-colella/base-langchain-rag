@@ -20,7 +20,7 @@ export const DOCUMENTS_KEY = ['documents'] as const
 /** How often the list is read again while a Document is in ingestion. */
 export const POLL_INTERVAL_MS = 2000
 
-export function isInIngestion(document: DocumentSummary): boolean {
+function isInIngestion(document: DocumentSummary): boolean {
   return document.status === 'pending' || document.status === 'processing'
 }
 
@@ -40,15 +40,15 @@ function uploadOutcome({ data, status }: { data: unknown; status: number }): Upl
     : { kind: 'created', document: data as DocumentSummary }
 }
 
-export async function listDocuments(): Promise<DocumentSummary[]> {
+async function listDocuments(): Promise<DocumentSummary[]> {
   return (await request<DocumentSummary[]>('GET', '/api/documents')).data
 }
 
-export async function getDocument(documentId: string): Promise<DocumentDetails> {
+async function getDocument(documentId: string): Promise<DocumentDetails> {
   return (await request<DocumentDetails>('GET', path`/api/documents/${documentId}`)).data
 }
 
-export async function getPassage(documentId: string, chunkId: string): Promise<Passage> {
+async function getPassage(documentId: string, chunkId: string): Promise<Passage> {
   return (await request<Passage>('GET', path`/api/documents/${documentId}/passages/${chunkId}`)).data
 }
 

@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, type APIRequestContext } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 
 interface Document {
@@ -37,16 +37,4 @@ export async function deleteDocumentsNamed(request: APIRequestContext, prefix: s
   for (const document of await documentsNamed(request, prefix)) {
     await request.delete(`/api/documents/${document.id}`)
   }
-}
-
-/** Choose a file in the Upload document button of the Documents page. */
-export async function upload(page: Page, name: string, text: string): Promise<void> {
-  await page
-    .locator('input[type="file"]')
-    .setInputFiles({ name, mimeType: 'text/markdown', buffer: Buffer.from(text) })
-}
-
-export async function rowAction(page: Page, title: string, action: string): Promise<void> {
-  await page.getByRole('button', { name: `Actions for ${title}` }).click()
-  await page.getByRole('menuitem', { name: action }).click()
 }

@@ -1,28 +1,12 @@
 import type { Page } from '@playwright/test'
-import { aDocument, refusal, type FakeApi } from '../test/client/fakeApi.ts'
-import { expect, screenshot, test } from './fixtures.ts'
+import { rowAction, upload as uploadFile } from '../playwright/pages.ts'
+import { refusal } from '../test/client/fakeApi.ts'
+import { expect, HANDBOOK, libraryWithHandbook, screenshot, test } from './fixtures.ts'
 
-const HANDBOOK = '# Handbook\n\nThe office opens at nine.\n'
-
-/** A Library with one indexed Document, the handbook. */
-function libraryWithHandbook(api: FakeApi) {
-  const document = aDocument({ title: 'Employee handbook', file_name: 'handbook.md' })
-  api.documents = [document]
-  api.contents.set(document.id, HANDBOOK)
-  return document
-}
-
-/** Choose a file in the Upload document button of the Documents page. */
+/** Upload a file once the handbook is listed. */
 async function upload(page: Page, name: string, text: string): Promise<void> {
   await page.getByText('Employee handbook').waitFor()
-  await page
-    .locator('input[type="file"]')
-    .setInputFiles({ name, mimeType: 'text/markdown', buffer: Buffer.from(text) })
-}
-
-async function rowAction(page: Page, action: string): Promise<void> {
-  await page.getByRole('button', { name: 'Actions for Employee handbook' }).click()
-  await page.getByRole('menuitem', { name: action }).click()
+  await uploadFile(page, name, text)
 }
 
 test('UI-20 the scripts of an upload, before their removal', async ({ page, api }) => {
@@ -59,7 +43,7 @@ test('UI-23 Replace on a row, a new file chosen', async ({ page, api }) => {
   libraryWithHandbook(api)
   await page.goto('/documents')
 
-  await rowAction(page, 'Replace')
+  await rowAction(page, 'Employee handbook', 'Replace')
   const dialog = page.getByRole('dialog', { name: 'Replace Employee handbook' })
   await dialog
     .locator('input[type="file"]')
@@ -74,7 +58,7 @@ test('UI-24 Delete on a row, with the answers citing the Document', async ({ pag
   api.citingAnswers.set(document.id, 3)
   await page.goto('/documents')
 
-  await rowAction(page, 'Delete')
+  await rowAction(page, 'Employee handbook', 'Delete')
 
   await expect(page.getByText(/^3 answers cite it/)).toBeVisible()
   await screenshot(page, 'UI-24-delete-dialog')
@@ -85,7 +69,7 @@ test('UI-25 Delete on a row, when the citing answers cannot be counted', async (
   api.on('GET', /^\/api\/documents\/[^/]+$/, () => refusal(503, 'database_error', 'The request could not be completed.'))
   await page.goto('/documents')
 
-  await rowAction(page, 'Delete')
+  await rowAction(page, 'Employee handbook', 'Delete')
 
   // The app retries a failed read three times, a few seconds apart, before it gives up.
   await expect(page.getByText('The number of citing answers could not be read')).toBeVisible({ timeout: 15_000 })

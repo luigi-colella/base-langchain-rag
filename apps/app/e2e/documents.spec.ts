@@ -1,13 +1,6 @@
 import { expect, test } from '../playwright/guard.ts'
-import {
-  deleteDocumentsNamed,
-  documentDetails,
-  documentsNamed,
-  rowAction,
-  uniquePrefix,
-  uniqueText,
-  upload,
-} from './library.ts'
+import { rowAction, upload } from '../playwright/pages.ts'
+import { deleteDocumentsNamed, documentDetails, documentsNamed, uniquePrefix, uniqueText } from './library.ts'
 
 let prefix = ''
 

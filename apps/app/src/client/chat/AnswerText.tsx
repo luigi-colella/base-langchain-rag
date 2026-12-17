@@ -11,7 +11,7 @@ import type { Citation } from '../api/client.ts'
 const MARKERS = /\[(\d+(?:\s*,\s*\d+)*)\]/g
 
 /** What a Citation points to: the cited passage, or the date its Document was deleted. */
-export function CitationDetails({ citation }: { citation: Citation }) {
+function CitationDetails({ citation }: { citation: Citation }) {
   const navigate = useNavigate()
   if (citation.document_id === null) {
     const deletedAt = citation.document_deleted_at

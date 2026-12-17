@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import { aCitation } from '../fakeChat.ts'
 import { FakeApi } from '../fakeApi.ts'
 import { present, renderApp } from '../render.tsx'
-import { answered, answers, ask, lastAnswer, openCitation } from './page.ts'
+import { answered, answers, ask, lastAnswer, newConversationOpened, openCitation } from './page.ts'
 
 const CONVERSATION = '20000000-0000-4000-8000-000000000001'
 
@@ -215,11 +215,7 @@ describe('the page', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'New conversation' }))
 
-    await waitFor(() => {
-      expect(window.location.pathname).not.toBe(`/chat/${CONVERSATION}`)
-    })
-    expect(window.location.pathname).toMatch(/^\/chat\/[0-9a-f-]{36}$/)
-    expect(await screen.findByText('Ask a question about your documents')).toBeInTheDocument()
+    await newConversationOpened(CONVERSATION)
   })
 
   test('opens the help panel from the Info link', async () => {
