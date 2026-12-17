@@ -1,9 +1,6 @@
-/**
- * A PostgreSQL with pgvector and the migrated schema: a `pgvector/pgvector:pg17` container, or the
- * server named by `TEST_POSTGRES_URL` (a database the tests may empty).
- */
-import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql'
+/** The integration PostgreSQL (test/integration/services.ts) with a freshly migrated schema. */
 import { DataSource } from 'typeorm'
+import { inject } from 'vitest'
 import { MIGRATIONS } from '../../src/server/database/database.options.js'
 import { ENTITIES } from '../../src/server/database/entities/index.js'
 
@@ -13,13 +10,17 @@ export interface TestDatabase {
 }
 
 export async function startDatabase(): Promise<TestDatabase> {
-  let container: StartedPostgreSqlContainer | undefined
-  let url = process.env.TEST_POSTGRES_URL
-  if (url === undefined || url === '') {
-    container = await new PostgreSqlContainer('pgvector/pgvector:pg17').start()
-    url = container.getConnectionUri()
-  }
-  const dataSource = new DataSource({ type: 'postgres', url, entities: ENTITIES, migrations: MIGRATIONS })
+  const services = inject('services')
+  const dataSource = new DataSource({
+    type: 'postgres',
+    host: services.POSTGRES_HOST,
+    port: Number(services.POSTGRES_PORT),
+    username: services.POSTGRES_USER,
+    password: services.POSTGRES_PASSWORD,
+    database: services.POSTGRES_DB,
+    entities: ENTITIES,
+    migrations: MIGRATIONS,
+  })
   await dataSource.initialize()
   await dataSource.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public')
   await dataSource.runMigrations()
@@ -27,7 +28,6 @@ export async function startDatabase(): Promise<TestDatabase> {
     dataSource,
     stop: async () => {
       await dataSource.destroy()
-      await container?.stop()
     },
   }
 }
