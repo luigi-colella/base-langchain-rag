@@ -10,7 +10,7 @@ Ask questions in natural language about your Markdown documents. Upload files, c
 ## Current scope
 
 - Markdown files only (`.md`, `.markdown`, UTF-8, up to 5 MB), English content and questions. Plain-text Markdown for now: files with code blocks, tables, HTML or other unsupported elements are rejected at upload ([FM-36 to FM-50](docs/failure-modes.md)).
-- One shared document library; a single user; **no authentication** — restrict network access when deploying. The app serves plain HTTP: put a TLS reverse proxy in front of it.
+- One shared document library; a single user; **no authentication** — restrict network access when deploying. Caddy, in the stack, serves HTTPS once `SITE_ADDRESS` names a domain.
 - Every answer carries an Answer Status: **Supported**, **Unsupported** or **Not found**.
 
 Planned for later versions: authentication and workspaces, more input formats.
@@ -56,7 +56,7 @@ docker compose down               # stop and remove the containers; data volumes
 docker compose down --volumes     # also delete the database and Redis data
 ```
 
-The app is served on http://localhost. `compose.override.yaml` is read automatically and publishes, on `127.0.0.1` only, the app on port 8000 (API docs at `/api/docs`), Postgres on 5432 and Redis on 6379. On a server, leave it out with `docker compose -f compose.yaml up -d --wait`.
+Caddy serves the app on http://localhost. `compose.override.yaml` is read automatically and publishes, on `127.0.0.1` only, the app on port 8000 without Caddy (API docs at `/api/docs`), Postgres on 5432 and Redis on 6379. On a server, leave it out with `docker compose -f compose.yaml up -d --wait`.
 
 ### Using the app
 

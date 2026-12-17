@@ -1,7 +1,7 @@
 # Development additions to compose.yaml, read automatically by `docker compose`.
 # Every port added here is bound to 127.0.0.1 only.
 #
-#   app                http://localhost:8000 besides HTTP_PORT (API docs: /api/docs)
+#   app                http://localhost:8000, bypassing Caddy (API docs: /api/docs)
 #   postgres           localhost:5432
 #   redis              localhost:6379
 #

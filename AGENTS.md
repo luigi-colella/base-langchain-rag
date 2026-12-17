@@ -1,6 +1,6 @@
 # AGENTS.md
 
-base-langchain-rag: a web app to ask questions about uploaded Markdown documents, answered by a two-step RAG pipeline (LangChain.js/LangGraph.js) with validated citations. One NestJS monolith with a React + Cloudscape client (`apps/app/`), docker compose stack of app, postgres and redis.
+base-langchain-rag: a web app to ask questions about uploaded Markdown documents, answered by a two-step RAG pipeline (LangChain.js/LangGraph.js) with validated citations. One NestJS monolith with a React + Cloudscape client (`apps/app/`), docker compose stack of caddy, app, postgres and redis.
 
 ## Where to look
 

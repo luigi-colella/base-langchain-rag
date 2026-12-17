@@ -4,11 +4,11 @@ How to run base-langchain-rag on a server and keep it running. The services and 
 
 ## Target
 
-Any Linux host with Docker Engine 25 or later and the Compose plugin ([Services](architecture.md#services)). The whole application is `compose.yaml`: the app, PostgreSQL with pgvector and Redis. It runs on one host, and the app must stay a single container (see [Configuration](#configuration)).
+Any Linux host with Docker Engine 25 or later and the Compose plugin ([Services](architecture.md#services)). The whole application is `compose.yaml`: Caddy, the app, PostgreSQL with pgvector and Redis. It runs on one host, and the app must stay a single container (see [Configuration](#configuration)).
 
 ## Prerequisites and sizing
 
-* **Network.** Inbound: the port of `HTTP_PORT` (default 80), reached through the operator's reverse proxy ([TLS](#tls)). Outbound: HTTPS to the Gemini API (`generativelanguage.googleapis.com`) and to LangSmith when tracing is on. Postgres and Redis are only on the stack's internal network.
+* **Network.** Inbound: Caddy's `HTTP_PORT` (default 80) and, with TLS, `HTTPS_PORT` (default 443, TCP and UDP) ([TLS](#tls)). Outbound: HTTPS to the Gemini API (`generativelanguage.googleapis.com`), to LangSmith when tracing is on, and to Let's Encrypt or ZeroSSL for certificates. The app, Postgres and Redis are only on the stack's internal network.
 * **Memory and CPU.** Two vCPUs and 2 GB of memory are a comfortable minimum for a single team; the models run at Google, so the host does no inference.
 * **Disk.** About 1 GB for the images. The database grows with the Documents: each Chunk (at most 1,500 characters) stores its text, a 768-dimension vector (3 KB) and index entries, roughly 10 KB in all, so 1 MB of Markdown takes in the order of 10 MB. Conversations add a few kilobytes per Answer. Redis holds only queued jobs and Pending Uploads.
 * **Gemini.** A Gemini API key; see [Gemini API key and data use](#gemini-api-key-and-data-use).
@@ -23,12 +23,13 @@ Any Linux host with Docker Engine 25 or later and the Compose plugin ([Services]
 - `RETRIEVAL_MIN_SIMILARITY` (default 0.60) and `RETRIEVAL_TOP_K` (default 6) set the retrieval cutoff ([Retrieval](architecture.md#retrieval)): raise the similarity to answer "Not found" more often, lower it to let weaker matches reach the model.
 - `INGEST_CONCURRENCY` (default 1) is the number of Documents indexed at the same time; raise it only if the Gemini quota allows. `INGEST_MAX_ATTEMPTS` (default 5) bounds the tries after rate limits and timeouts, and `INGEST_TIMEOUT_SECONDS` (default 300) the time of one try. `DOCUMENTS_STUCK_AFTER_SECONDS` (default 900) is the time after which a Document still in ingestion can be retried by the user ([Ingestion](architecture.md#ingestion)).
 - `RATE_LIMIT_API` and `RATE_LIMIT_UPLOADS` are the per-address rate limits, counted in the app's memory ([Rate limits](architecture.md#rate-limits)).
-- `TRUST_PROXY` (default `loopback`) names the peers whose `X-Forwarded-For` header gives the client's address, in Express's `trust proxy` notation: set it to the reverse proxy's address or subnet. Never trust every peer while the app's port is reachable by clients, or they choose the address they are counted under.
-- `HTTP_PORT` (default 80) is the host port of the app; `IMAGE_TAG` (default `local`) tags the image `docker compose` builds, so a previous build can be kept beside a new one; `READINESS_TIMEOUT_SECONDS` (default 2) bounds the checks of `/readyz`.
+- `SITE_ADDRESS`, `HTTP_PORT` and `HTTPS_PORT` configure Caddy ([TLS](#tls)).
+- `TRUST_PROXY` (default `1` in `compose.yaml`) names the peers whose `X-Forwarded-For` header gives the client's address, in Express's `trust proxy` notation: one hop, Caddy, which sets the header from the connection and ignores the one the client sent. Raise it only if another proxy that sets the header stands in front of Caddy, and list that proxy in Caddy's `trusted_proxies` too; never trust every peer, or clients choose the address they are counted under.
+- `IMAGE_TAG` (default `local`) tags the image `docker compose` builds, so a previous build can be kept beside a new one; `READINESS_TIMEOUT_SECONDS` (default 2) bounds the checks of `/readyz`.
 - A running answer lives in the app process ([Streaming](architecture.md#streaming)), so the app runs as one container. Stopping it fails the Questions being answered (users are asked to ask again).
 - `FAKE_AI_MODELS` is for end-to-end tests only ([Fake models](architecture.md#fake-models)): leave it empty in a deployment, or every Answer is a fixed text.
 
-`compose.override.yaml` is for development: it publishes the app, Postgres and Redis on `127.0.0.1`. On a server, leave it out by passing `-f compose.yaml` to every command, or put `COMPOSE_FILE=compose.yaml` in `.env`.
+`compose.override.yaml` is for development: it publishes the app (bypassing Caddy), Postgres and Redis on `127.0.0.1`. On a server, leave it out by passing `-f compose.yaml` to every command, or put `COMPOSE_FILE=compose.yaml` in `.env`.
 
 ### Managed PostgreSQL
 
@@ -76,7 +77,9 @@ Conversations are kept until a user deletes one from the chat page. Deleting rem
 
 ## TLS
 
-The app serves plain HTTP and has no certificate handling. Put a TLS-terminating reverse proxy (or a load balancer, or a VPN) in front of it, publish `HTTP_PORT` only to that proxy, and set `TRUST_PROXY` to its address so rate limits count the real clients ([Configuration](#configuration)). The proxy must not buffer `text/event-stream` responses, or Answers arrive only when complete, and it should accept request bodies of at least 5 MB, the upload limit.
+The `caddy` service is the only published one and terminates TLS ([`infra/caddy/Caddyfile`](../infra/caddy/Caddyfile)). `SITE_ADDRESS` defaults to `:80`, plain HTTP on every host name, as in development and CI. Set it to the host's domain name (for example `rag.example.com`), point the name's DNS record at the host and open ports 80 and 443: Caddy obtains a certificate from Let's Encrypt (or ZeroSSL), renews it, redirects HTTP to HTTPS and serves HTTP/2 and HTTP/3. Certificates live in the `caddy-data` volume; keep it, or every restart asks for new certificates and can hit the issuers' rate limits. With TLS terminated elsewhere (a load balancer), leave `SITE_ADDRESS` at `:80` and add that balancer to Caddy's `trusted_proxies` and `TRUST_PROXY`.
+
+Caddy refuses bodies over 6 MB (uploads are at most 5 MB) and keeps `/healthz` and `/readyz` internal (404). It streams `text/event-stream` responses without buffering.
 
 ## Gemini API key and data use
 

@@ -1,0 +1,33 @@
+# The single entrypoint of the stack (docs/architecture.md#services): proxies every request to the
+# app. SITE_ADDRESS is ":80" by default (plain HTTP on every host name, for development and CI);
+# set it to a domain name (for example rag.example.com) and Caddy obtains and renews a TLS
+# certificate for it (docs/deployment.md#tls).
+
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	# The probes are for the compose healthcheck and the operator, not for clients.
+	@probes path /healthz /readyz
+	respond @probes 404
+
+	# Uploads are at most 5 MB (docs/architecture.md#validation); larger bodies are refused
+	# before the app.
+	request_body {
+		max_size 6MB
+	}
+
+	# Caddy ignores incoming X-Forwarded-* headers and sets them from the connection, and
+	# streams text/event-stream responses without buffering.
+	reverse_proxy app:8000
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}
+
+# Liveness of Caddy itself, for the compose healthcheck; the port is not published.
+:2020 {
+	respond /healthz "ok" 200
+}

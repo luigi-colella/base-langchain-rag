@@ -1,12 +1,13 @@
-# The base-langchain-rag stack (docs/architecture.md#services): the app, PostgreSQL and Redis.
+# The base-langchain-rag stack (docs/architecture.md#services): Caddy, the app, PostgreSQL and Redis.
 # Operating it: docs/deployment.md.
 #
 #   cp .env.example .env     # set POSTGRES_PASSWORD, and GOOGLE_API_KEY
 #   docker compose up -d --wait
 #
 # compose.override.yaml adds development conveniences and is read automatically; on a server
-# run `docker compose -f compose.yaml up -d --wait` to leave it out. The app serves plain HTTP:
-# TLS is the job of a reverse proxy in front of it (docs/deployment.md).
+# run `docker compose -f compose.yaml up -d --wait` to leave it out. Caddy is the only published
+# service: plain HTTP on port 80 by default, TLS once SITE_ADDRESS names a domain
+# (docs/deployment.md#tls).
 
 name: base-langchain-rag
 
@@ -18,19 +19,38 @@ x-healthcheck-timing: &healthcheck-timing
   start_interval: 2s
 
 services:
+  caddy:
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2020/healthz"]
+      <<: *healthcheck-timing
+    depends_on:
+      app:
+        condition: service_healthy
+
   app:
     build:
       context: ./apps/app
     image: base-langchain-rag/app:${IMAGE_TAG:-local}
     restart: unless-stopped
     init: true
-    ports:
-      - "${HTTP_PORT:-80}:8000"
     environment:
       API_HOST: 0.0.0.0
       API_PORT: "8000"
-      # The peers whose X-Forwarded-For gives the client address, for the rate limits.
-      TRUST_PROXY: ${TRUST_PROXY:-}
+      # Only Caddy reaches the app, and Caddy replaces X-Forwarded-For with the client's address:
+      # trust exactly one hop (docs/architecture.md#rate-limits).
+      TRUST_PROXY: ${TRUST_PROXY:-1}
       READINESS_TIMEOUT_SECONDS: ${READINESS_TIMEOUT_SECONDS:-}
       RATE_LIMIT_API: ${RATE_LIMIT_API:-}
       RATE_LIMIT_UPLOADS: ${RATE_LIMIT_UPLOADS:-}
@@ -98,3 +118,5 @@ services:
 volumes:
   postgres-data:
   redis-data:
+  caddy-data:
+  caddy-config:

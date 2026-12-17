@@ -132,7 +132,12 @@ jobs:
           curl -fsS http://localhost/ | grep -q '<div id="root">'
           curl -fsS http://localhost/documents | grep -q '<div id="root">'
           curl -fsS http://localhost/api/openapi.json | grep -q '"title":"Base LangChain RAG"'
-          curl -fsS http://localhost/readyz
+          # Caddy keeps the probes internal; the app answers them on the stack's network.
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/readyz)" = 404
+          docker compose exec -T app node -e "fetch('http://127.0.0.1:8000/readyz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+          # Caddy refuses a body over 6 MB before the app.
+          head -c 7000000 /dev/zero > large.md
+          test "$(curl -s -o /dev/null -w '%{http_code}' -F file=@large.md http://localhost/api/documents)" = 413
           printf '# Smoke test\n\nUploaded by CI.\n' > smoke.md
           curl -fsS -F file=@smoke.md http://localhost/api/documents | grep -q '"status":"pending"'
           curl -fsS http://localhost/api/documents | grep -q '"file_name":"smoke.md"'

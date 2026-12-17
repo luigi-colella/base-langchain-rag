@@ -37,6 +37,7 @@ apps/app/
   src/client/   React + Cloudscape SPA; api/ holds the generated OpenAPI document and types
   test/         Vitest: server/, client/, failure_modes/, integration/ (testcontainers)
   visual/ e2e/  Playwright: screenshot tests, end-to-end tests
+infra/caddy/    Caddyfile of the caddy service
 docs/           Documentation
 ```
 

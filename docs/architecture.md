@@ -7,15 +7,16 @@ What base-langchain-rag does, how, and why: each rule here is in force, and its 
 * **Markdown only.** Users upload Markdown files (`.md`, `.markdown`); the uploaded file is the Document itself, with no conversion step ([Uploads](#uploads)).
 * **English.** Documents and Questions are expected in English; prompts are written for English. Documents or Questions in other languages may retrieve poorly, and this is not tested.
 * **One library, one user, no authentication.** All Documents form one shared Library; access is restricted at the network level ([`deployment.md`](deployment.md)).
-* **Plain HTTP.** The app serves HTTP only; TLS is the job of the operator's reverse proxy ([TLS](deployment.md#tls)).
+* **Caddy in front.** The app serves plain HTTP on the stack's network; Caddy, in the stack, is the only entrypoint and terminates TLS ([TLS](deployment.md#tls)).
 
-**Why:** one input format keeps ingestion small and fully testable, and what users see in the document view is exactly what is indexed and cited. One language lets prompts and evaluations be tuned for it and gives the widest choice of models and evaluators. Every host already has a way to terminate TLS, so the stack does not carry its own.
+**Why:** one input format keeps ingestion small and fully testable, and what users see in the document view is exactly what is indexed and cited. One language lets prompts and evaluations be tuned for it and gives the widest choice of models and evaluators. A proxy in the stack makes development, CI and production run the same way, TLS included, without depending on what the host provides.
 
 ## Services
 
 ```mermaid
 flowchart LR
-  user([Browser]) -->|HTTP, via the operator's proxy| app[app<br/>NestJS: API, SSE, client,<br/>ingestion, RAG graph]
+  user([Browser]) -->|HTTP or HTTPS| caddy[caddy<br/>TLS, body limit]
+  caddy --> app[app<br/>NestJS: API, SSE, client,<br/>ingestion, RAG graph]
   app --> pg[(postgres<br/>pgvector + full-text)]
   app -->|ingest queue, Pending Uploads| redis[(redis)]
   app --> gemini[[Gemini API]]
@@ -24,13 +25,14 @@ flowchart LR
 
 | Service | Role |
 |---|---|
+| `caddy` | `caddy:2.11-alpine`, the only published service ([`infra/caddy/Caddyfile`](../infra/caddy/Caddyfile)): automatic TLS for `SITE_ADDRESS` (plain HTTP on `:80` by default), HTTP/2 and HTTP/3, compression, bodies over 6 MB refused, `X-Forwarded-For` and `X-Forwarded-Proto` set from the connection, Server-Sent Events streamed unbuffered. `/healthz` and `/readyz` stay internal. |
 | `app` | One NestJS process (`apps/app/`): the API under `/api`, answers streamed as Server-Sent Events, the built client, the ingest queue's processor and the RAG graph. Migrations run when it starts. `/healthz` and `/readyz` are at the root. |
 | `postgres` | `pgvector/pgvector:pg17`. Documents, Chunks with their vectors, Conversations with their messages and Citations. |
 | `redis` | Redis 8 with append-only persistence and no eviction: the `ingest` queue and the Pending Uploads. |
 
 The stack is portable containers orchestrated with docker compose, on any Linux host with Docker ([`deployment.md`](deployment.md)); application code has no binding to a cloud provider, and PostgreSQL can be replaced by a managed one through configuration. The app runs as a single process: rate limits and running answers live in its memory ([Rate limits](#rate-limits), [Streaming](#streaming)).
 
-**Why:** the same images run on a developer machine, in CI and on any host, so the local environment equals production and integration tests run against what ships. One process with in-process background work needs no broker, worker, scheduler or migration service to operate. Scaling beyond one process would need shared rate-limit storage and a shared run registry. Backups, TLS and host security are the operator's.
+**Why:** the same images run on a developer machine, in CI and on any host, so the local environment equals production and integration tests run against what ships. One process with in-process background work needs no broker, worker, scheduler or migration service to operate. Scaling beyond one process would need shared rate-limit storage and a shared run registry. Caddy is the proxy because it obtains and renews certificates by itself, streams Server-Sent Events and ignores forged forwarding headers by default, and needs a configuration of a few lines (Apache-2.0, small image); Traefik needs a buffering middleware to limit bodies, and nginx a separate module for certificates. Backups and host security are the operator's.
 
 ### Framework modules
 
@@ -224,7 +226,7 @@ Every request counts against per-IP [rate limits](#rate-limits). Each response c
 * `@nestjs/throttler` with two named throttlers, in the notation `<requests>/<second|minute|hour|day>`: `RATE_LIMIT_API` (default `600/minute`) for every route under `/api`; `RATE_LIMIT_UPLOADS` (default `30/minute`) for the routes that lead to embedding calls (upload, replace, confirm a Pending Upload, retry, retry all failed), which also count against the first. Counters are per client address across routes, in the process's memory, and reset when it restarts.
 * Health routes and the OpenAPI document are not limited.
 * A refused request gets HTTP 429 `rate_limited` with a `Retry-After` header and a message telling the user how long to wait (FM-31).
-* The client's address is Express's `req.ip`: `X-Forwarded-For` counts only from the peers in `TRUST_PROXY` (default `loopback`), set to the operator's reverse proxy ([Configuration](deployment.md#configuration)).
+* The client's address is Express's `req.ip`: `X-Forwarded-For` counts only from the peers in `TRUST_PROXY`: one hop in `compose.yaml`, Caddy, which sets it from the connection (`loopback` outside compose) ([Configuration](deployment.md#configuration)).
 
 **Why:** without authentication, one client must not exhaust the paid, rate-limited model quota or the app for everyone else. The framework's throttler needs no extra code or service for a single process; several replicas would multiply the limit (Redis storage would then be a configuration change), and clients behind one NAT share a limit.
 
