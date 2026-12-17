@@ -11,7 +11,7 @@ export default defineConfig({
         test: {
           name: 'server',
           environment: 'node',
-          include: ['test/server/**/*.test.ts'],
+          include: ['test/server/**/*.test.ts', 'test/failure_modes/**/*.test.ts'],
           setupFiles: ['test/server/setup.ts'],
         },
       },

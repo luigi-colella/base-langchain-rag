@@ -845,67 +845,6 @@
         ]
       }
     },
-    "/api/conversations/{conversation_id}/messages": {
-      "get": {
-        "operationId": "getMessages",
-        "parameters": [
-          {
-            "name": "conversation_id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ConversationMessages"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          }
-        },
-        "summary": "The stored messages of a Conversation with their Answers' signals, and the Question being answered.",
-        "tags": [
-          "conversations"
-        ]
-      }
-    },
     "/api/conversations/{conversation_id}/questions": {
       "post": {
         "operationId": "askQuestion",
@@ -1068,6 +1007,67 @@
           }
         },
         "summary": "The Conversation's events as Server-Sent Events: the current run's events after\n`Last-Event-ID` (all of them without it), then the new ones. The stream ends when the\nConversation is deleted; a deleted Conversation is refused with `conversation_deleted`.",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/conversations/{conversation_id}/messages": {
+      "get": {
+        "operationId": "getMessages",
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationMessages"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The stored messages of a Conversation with their Answers' signals, and the Question being answered.",
         "tags": [
           "conversations"
         ]
@@ -1403,11 +1403,58 @@
           "updated_at"
         ]
       },
-      "MessageKind": {
-        "type": "string",
-        "enum": [
-          "question",
-          "answer"
+      "QuestionRequest": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "description": "At most 2,000 characters, without the surrounding whitespace (FM-53).",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "question"
+        ]
+      },
+      "AcceptedQuestion": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string"
+          },
+          "question_id": {
+            "type": "string",
+            "description": "The id the Question will be stored with."
+          },
+          "answer_id": {
+            "type": "string",
+            "description": "The id the Answer will be stored with, as in the `token` and `answer` events."
+          }
+        },
+        "required": [
+          "run_id",
+          "question_id",
+          "answer_id"
+        ]
+      },
+      "TokenEvent": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string"
+          },
+          "message_id": {
+            "type": "string",
+            "description": "The id the Answer will be stored with."
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "message_id",
+          "text"
         ]
       },
       "AnswerStatus": {
@@ -1459,6 +1506,50 @@
           "heading_path",
           "excerpt",
           "document_deleted_at"
+        ]
+      },
+      "AnswerEvent": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnswerStatus"
+              }
+            ]
+          },
+          "run_id": {
+            "type": "string"
+          },
+          "message_id": {
+            "type": "string",
+            "description": "The id of the Answer's message."
+          },
+          "model_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "The chat model that wrote the Answer; `null` when no Chunk passed the retrieval cutoff."
+          },
+          "citations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            }
+          }
+        },
+        "required": [
+          "status",
+          "run_id",
+          "message_id",
+          "model_name",
+          "citations"
+        ]
+      },
+      "MessageKind": {
+        "type": "string",
+        "enum": [
+          "question",
+          "answer"
         ]
       },
       "AnswerInfo": {
@@ -1533,152 +1624,6 @@
           "answer"
         ]
       },
-      "ActiveRun": {
-        "type": "object",
-        "properties": {
-          "run_id": {
-            "type": "string"
-          },
-          "question_id": {
-            "type": "string",
-            "description": "The id the Question will be stored with."
-          },
-          "answer_id": {
-            "type": "string",
-            "description": "The id the Answer will be stored with."
-          },
-          "question": {
-            "type": "string"
-          },
-          "started_at": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "run_id",
-          "question_id",
-          "answer_id",
-          "question",
-          "started_at"
-        ]
-      },
-      "ConversationMessages": {
-        "type": "object",
-        "properties": {
-          "messages": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/StoredMessage"
-            }
-          },
-          "active_run": {
-            "nullable": true,
-            "description": "Follow `GET /api/conversations/{conversation_id}/events` while it is not `null`.",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ActiveRun"
-              }
-            ]
-          }
-        },
-        "required": [
-          "messages",
-          "active_run"
-        ]
-      },
-      "QuestionRequest": {
-        "type": "object",
-        "properties": {
-          "question": {
-            "type": "string",
-            "description": "At most 2,000 characters, without the surrounding whitespace (FM-53).",
-            "maxLength": 2000
-          }
-        },
-        "required": [
-          "question"
-        ]
-      },
-      "AcceptedQuestion": {
-        "type": "object",
-        "properties": {
-          "run_id": {
-            "type": "string"
-          },
-          "question_id": {
-            "type": "string",
-            "description": "The id the Question will be stored with."
-          },
-          "answer_id": {
-            "type": "string",
-            "description": "The id the Answer will be stored with, as in the `token` and `answer` events."
-          }
-        },
-        "required": [
-          "run_id",
-          "question_id",
-          "answer_id"
-        ]
-      },
-      "TokenEvent": {
-        "type": "object",
-        "properties": {
-          "run_id": {
-            "type": "string"
-          },
-          "message_id": {
-            "type": "string",
-            "description": "The id the Answer will be stored with."
-          },
-          "text": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "run_id",
-          "message_id",
-          "text"
-        ]
-      },
-      "AnswerEvent": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/AnswerStatus"
-              }
-            ]
-          },
-          "message_id": {
-            "type": "string",
-            "description": "The id of the Answer's message."
-          },
-          "model_name": {
-            "type": "string",
-            "nullable": true,
-            "description": "The chat model that wrote the Answer; `null` when no Chunk passed the retrieval cutoff."
-          },
-          "citations": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Citation"
-            }
-          },
-          "run_id": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "status",
-          "message_id",
-          "model_name",
-          "citations",
-          "run_id"
-        ]
-      },
       "StoredEvent": {
         "type": "object",
         "properties": {
@@ -1744,6 +1689,61 @@
         },
         "required": [
           "run_id"
+        ]
+      },
+      "ActiveRun": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string"
+          },
+          "question_id": {
+            "type": "string",
+            "description": "The id the Question will be stored with."
+          },
+          "answer_id": {
+            "type": "string",
+            "description": "The id the Answer will be stored with."
+          },
+          "question": {
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "question_id",
+          "answer_id",
+          "question",
+          "started_at"
+        ]
+      },
+      "ConversationMessages": {
+        "type": "object",
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoredMessage"
+            }
+          },
+          "active_run": {
+            "nullable": true,
+            "description": "Follow `GET /api/conversations/{conversation_id}/events` while it is not `null`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActiveRun"
+              }
+            ]
+          }
+        },
+        "required": [
+          "messages",
+          "active_run"
         ]
       }
     }

@@ -51,7 +51,7 @@ describe('conversations API', () => {
       ],
       active_run: null,
     }
-    api.conversations.messages.mockResolvedValue(messages)
+    api.chat.messages.mockResolvedValue(messages)
     await request(api.server).get(`/api/conversations/${CONVERSATION_ID}/messages`).expect(200, messages)
   })
 
@@ -91,22 +91,6 @@ describe('chat API', () => {
         .post(`/api/conversations/${CONVERSATION_ID}/questions`)
         .send({ question: 'q'.repeat(2000) })
         .expect(202)
-    })
-
-    describe('FM-53: invalid Question', () => {
-      it.each([
-        ['empty', { question: '' }, 'Write a question first.'],
-        ['blank', { question: ' \n\t ' }, 'Write a question first.'],
-        ['missing', {}, 'Write a question first.'],
-        ['not text', { question: 42 }, 'Write a question first.'],
-        ['too long', { question: 'q'.repeat(2001) }, 'A question can be at most 2,000 characters long.'],
-      ])('refuses a Question %s, starting nothing', async (_name, body, message) => {
-        await request(api.server)
-          .post(`/api/conversations/${CONVERSATION_ID}/questions`)
-          .send(body)
-          .expect(422, { code: 'invalid_argument', message })
-        expect(api.chat.ask).not.toHaveBeenCalled()
-      })
     })
 
     it('FM-55: refuses a Question while another is answered', async () => {
