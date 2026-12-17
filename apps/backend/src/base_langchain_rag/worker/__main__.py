@@ -8,7 +8,7 @@ from base_langchain_rag.worker.service import run_worker
 
 
 def main() -> None:
-    """Consume jobs until SIGTERM, keeping the heartbeat fresh for the Docker healthcheck."""
+    """Run the workflows and activities of the task queue until SIGTERM."""
     configure_logging()
     asyncio.run(run_worker(WorkerSettings.from_env()))
 

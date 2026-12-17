@@ -1,4 +1,4 @@
-# The base-langchain-rag stack (docs/architecture.md#services). Queues: docs/architecture.md#queues.
+# The base-langchain-rag stack (docs/architecture.md#services). Jobs: docs/architecture.md#jobs.
 #
 #   cp .env.example .env     # set the passwords
 #   docker compose up -d --wait
@@ -22,20 +22,21 @@ x-database-environment: &database-environment
   POSTGRES_USER: ${POSTGRES_USER:-base_langchain_rag}
   POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
 
-x-broker-environment: &broker-environment
-  RABBITMQ_HOST: rabbitmq
-  RABBITMQ_PORT: "5672"
-  RABBITMQ_VHOST: /
-  RABBITMQ_USER: ${RABBITMQ_USER:-base_langchain_rag}
-  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
-  RABBITMQ_TIMEOUT_SECONDS: ${RABBITMQ_TIMEOUT_SECONDS:-}
+x-temporal-environment: &temporal-environment
+  TEMPORAL_ADDRESS: temporal:7233
+  TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-}
+  TEMPORAL_TIMEOUT_SECONDS: ${TEMPORAL_TIMEOUT_SECONDS:-}
 
-x-schedule-environment: &schedule-environment
-  # Intervals of the scheduled Jobs: the scheduler publishes them, the worker skips stale ones,
-  # the api's /readyz reports Jobs that have not run for two intervals
-  # (docs/architecture.md#maintenance).
-  RECONCILE_INTERVAL_SECONDS: ${RECONCILE_INTERVAL_SECONDS:-}
-  PURGE_EXPIRED_INTERVAL_SECONDS: ${PURGE_EXPIRED_INTERVAL_SECONDS:-}
+# Temporal Server's own connection to PostgreSQL, where it keeps the `temporal` and
+# `temporal_visibility` databases next to the application's.
+x-temporal-database-environment: &temporal-database-environment
+  DB: postgres12
+  DB_PORT: "5432"
+  POSTGRES_SEEDS: postgres
+  POSTGRES_USER: ${POSTGRES_USER:-base_langchain_rag}
+  POSTGRES_PWD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+  SQL_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+
 
 x-healthcheck-timing: &healthcheck-timing
   interval: 10s
@@ -71,13 +72,16 @@ services:
     <<: *backend
     command: ["python", "-m", "base_langchain_rag.api"]
     environment:
-      <<: [*database-environment, *broker-environment, *schedule-environment]
+      <<: [*database-environment, *temporal-environment]
       # Only Caddy and the other services reach the api, and Caddy sets X-Forwarded-For to the
       # client's address: trust it from any peer (docs/architecture.md#rate-limits).
       FORWARDED_ALLOW_IPS: "*"
       RATE_LIMIT_API: ${RATE_LIMIT_API:-}
       RATE_LIMIT_UPLOADS: ${RATE_LIMIT_UPLOADS:-}
       DOCUMENTS_STUCK_AFTER_SECONDS: ${DOCUMENTS_STUCK_AFTER_SECONDS:-}
+      # Limits the api gives to each ingestion it starts (docs/architecture.md#jobs).
+      INGEST_MAX_ATTEMPTS: ${INGEST_MAX_ATTEMPTS:-}
+      INGEST_TIMEOUT_SECONDS: ${INGEST_TIMEOUT_SECONDS:-}
       # The api embeds Questions and answers them with the chat model (docs/architecture.md#models,
       # docs/architecture.md#retrieval). The api refuses to start without GOOGLE_API_KEY unless
       # FAKE_AI_MODELS is on (FM-65).
@@ -103,54 +107,69 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
-      rabbitmq:
-        condition: service_healthy
 
   worker:
     <<: *backend
     command: ["python", "-m", "base_langchain_rag.worker"]
     environment:
-      <<: [*database-environment, *broker-environment, *schedule-environment]
-      DOCUMENTS_STUCK_AFTER_SECONDS: ${DOCUMENTS_STUCK_AFTER_SECONDS:-}
+      <<: [*database-environment, *temporal-environment]
       # The worker embeds Chunks with Gemini (docs/architecture.md#models); like the api, it needs
       # GOOGLE_API_KEY unless FAKE_AI_MODELS is on (FM-65).
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
       FAKE_AI_MODELS: ${FAKE_AI_MODELS:-}
       INGEST_CONCURRENCY: ${INGEST_CONCURRENCY:-}
-      INGEST_MAX_ATTEMPTS: ${INGEST_MAX_ATTEMPTS:-}
-      INGEST_TIMEOUT_SECONDS: ${INGEST_TIMEOUT_SECONDS:-}
-    healthcheck:
-      test: ["CMD", "python", "-m", "base_langchain_rag.worker.healthcheck"]
-      <<: *healthcheck-timing
+    # No healthcheck: a worker that cannot poll Temporal shows in the api's /readyz, and a fatal
+    # worker error ends the process, which Docker restarts.
     depends_on:
       migrate:
         condition: service_completed_successfully
-      rabbitmq:
-        condition: service_healthy
-
-  scheduler:
-    <<: *backend
-    command: ["python", "-m", "base_langchain_rag.scheduler"]
-    environment:
-      <<: [*broker-environment, *schedule-environment]
-    healthcheck:
-      test: ["CMD", "python", "-m", "base_langchain_rag.scheduler.healthcheck"]
-      <<: *healthcheck-timing
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
 
   migrate:
     <<: *backend
-    # One-shot: applies the Alembic migrations, then exits. The services that use the
-    # database start only after it has completed successfully.
+    # One-shot: applies the Alembic migrations, registers the Temporal namespace and writes its
+    # schedule, then exits. The api and the worker start only after it has completed.
     command: ["python", "-m", "base_langchain_rag.db.migrate"]
     restart: "no"
     environment:
-      <<: *database-environment
+      <<: [*database-environment, *temporal-environment]
+      # Interval of the purge of expired Pending Uploads (docs/architecture.md#jobs).
+      PURGE_EXPIRED_INTERVAL_SECONDS: ${PURGE_EXPIRED_INTERVAL_SECONDS:-}
     depends_on:
       postgres:
         condition: service_healthy
+      temporal:
+        condition: service_healthy
+
+  temporal-schema:
+    # One-shot: creates or upgrades Temporal's databases, then exits.
+    image: temporalio/admin-tools:1.32.3
+    restart: "no"
+    entrypoint: ["sh", "/etc/temporal/base-langchain-rag-setup-schema.sh"]
+    environment:
+      <<: *temporal-database-environment
+    volumes:
+      - ./infra/temporal/setup-schema.sh:/etc/temporal/base-langchain-rag-setup-schema.sh:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  temporal:
+    # Temporal Server: Frontend, History, Matching and Worker services in one process
+    # (https://docs.temporal.io/self-hosted-guide/small-deployment). State lives in PostgreSQL.
+    image: temporalio/server:1.32.3
+    restart: unless-stopped
+    environment:
+      <<: *temporal-database-environment
+      BIND_ON_IP: 0.0.0.0
+      DYNAMIC_CONFIG_FILE_PATH: /etc/temporal/dynamicconfig.yaml
+    volumes:
+      - ./infra/temporal/dynamicconfig.yaml:/etc/temporal/dynamicconfig.yaml:ro
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "7233"]
+      <<: *healthcheck-timing
+    depends_on:
+      temporal-schema:
+        condition: service_completed_successfully
 
   postgres:
     image: pgvector/pgvector:pg17
@@ -165,29 +184,7 @@ services:
       test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       <<: *healthcheck-timing
 
-  rabbitmq:
-    image: rabbitmq:4.4-management
-    hostname: rabbitmq # the node name, and so its data directory, must stay the same
-    restart: unless-stopped
-    # entrypoint.sh writes the application user next to the topology, then starts RabbitMQ.
-    entrypoint: ["bash", "/etc/rabbitmq/base-langchain-rag-entrypoint.sh"]
-    command: ["rabbitmq-server"]
-    environment:
-      RABBITMQ_USER: ${RABBITMQ_USER:-base_langchain_rag}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
-    volumes:
-      - ./infra/rabbitmq/entrypoint.sh:/etc/rabbitmq/base-langchain-rag-entrypoint.sh:ro
-      - ./infra/rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
-      - ./infra/rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/20-base-langchain-rag.conf:ro
-      - rabbitmq-data:/var/lib/rabbitmq
-    healthcheck:
-      test:
-        - CMD-SHELL
-        - rabbitmq-diagnostics -q check_running && rabbitmq-diagnostics -q check_port_connectivity
-      <<: *healthcheck-timing
-
 volumes:
   postgres-data:
-  rabbitmq-data:
   caddy-data:
   caddy-config:

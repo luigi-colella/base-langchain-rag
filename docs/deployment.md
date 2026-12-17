@@ -4,27 +4,28 @@ How to run base-langchain-rag on a server and keep it running. The services and 
 
 ## Target
 
-Any Linux host with Docker Engine 25 or later and the Compose plugin ([Services](architecture.md#services)). The whole application is `compose.yaml`: Caddy, the api, the worker, the scheduler, PostgreSQL with pgvector, RabbitMQ and the one-shot `migrate`. It runs on one host; the api must stay a single container (see [Configuration](#configuration)).
+Any Linux host with Docker Engine 25 or later and the Compose plugin ([Services](architecture.md#services)). The whole application is `compose.yaml`: Caddy, the api, the worker, Temporal Server, PostgreSQL with pgvector, and the one-shots `temporal-schema` and `migrate`. It runs on one host; the api must stay a single container (see [Configuration](#configuration)).
 
 ## Prerequisites and sizing
 
-* **Network.** Inbound: ports 80 and 443 (TCP, and UDP 443 for HTTP/3) when Caddy serves a public domain; only the port of `HTTP_PORT` otherwise. Outbound: HTTPS to the Gemini API (`generativelanguage.googleapis.com`), to LangSmith when tracing is on, and to Let's Encrypt when Caddy manages a certificate. Nothing else needs to be reachable: Postgres, RabbitMQ and the api are only on the stack's internal network.
-* **Memory and CPU.** Idle, the six long-running containers use about 600 MB together (RabbitMQ about 200 MB, api and worker about 130 MB each). Two vCPUs and 2 GB of memory are a comfortable minimum for a single team; the models run at Google, so the host does no inference.
+* **Network.** Inbound: ports 80 and 443 (TCP, and UDP 443 for HTTP/3) when Caddy serves a public domain; only the port of `HTTP_PORT` otherwise. Outbound: HTTPS to the Gemini API (`generativelanguage.googleapis.com`), to LangSmith when tracing is on, and to Let's Encrypt when Caddy manages a certificate. Nothing else needs to be reachable: Postgres, Temporal and the api are only on the stack's internal network.
+* **Memory and CPU.** Idle, the five long-running containers use about 450 MB together (Temporal Server about 60 MB, api and worker about 130 MB each). Two vCPUs and 2 GB of memory are a comfortable minimum for a single team; the models run at Google, so the host does no inference.
 * **Disk.** About 2 GB for the images. The database grows with the Documents: each Chunk (at most 1,500 characters) stores its text, a 768-dimension vector (3 KB) and index entries, roughly 10 KB in all, so 1 MB of Markdown takes in the order of 10 MB. Conversations add a few kilobytes per Answer.
 * **Gemini.** A Gemini API key; see [Gemini API key and data use](#gemini-api-key-and-data-use).
 
 ## Configuration
 
-`docker compose` reads `.env` next to `compose.yaml`; `.env.example` lists every variable with its default. Each service receives only the variables it needs: the scheduler, for example, gets no database credentials. Restrict the file to its owner (`chmod 600 .env`).
+`docker compose` reads `.env` next to `compose.yaml`; `.env.example` lists every variable with its default. Each service receives only the variables it needs: `migrate`, for example, gets no Gemini key. Restrict the file to its owner (`chmod 600 .env`).
 
-- `POSTGRES_PASSWORD` and `RABBITMQ_PASSWORD` are required. Use long random values (for example `openssl rand -hex 32`).
+- `POSTGRES_PASSWORD` is required; Temporal Server uses the same PostgreSQL credentials. Use long random values (for example `openssl rand -hex 32`).
 - `GOOGLE_API_KEY` is required: the worker embeds every Document, and the api embeds every Question and runs the Gemini chat model, through the Gemini API ([Models](architecture.md#models)).
 - `CHAT_MODEL` (default `google_genai:gemini-3.5-flash-lite`) is the model that rewrites follow-up Questions and writes the Answers, in LangChain's `<provider>:<model>` notation. The default is a light model, chosen for latency, cost and request quotas; a larger model (for example `google_genai:gemini-3.8-flash`) may cite and abstain more reliably, which LangSmith evaluations on the deployment's own Questions show ([`docs/evals.md`](evals.md)). Another provider needs its LangChain integration package in the backend image and its own credentials in the api's environment; the api refuses to start with an unknown provider or a missing package. Each Answer records the model that wrote it. The embedding model is not configurable: changing it means re-indexing every Document.
 - `RETRIEVAL_MIN_SIMILARITY` (default 0.60) and `RETRIEVAL_TOP_K` (default 6) set the retrieval cutoff ([Retrieval](architecture.md#retrieval)): raise the similarity to answer "Not found" more often, lower it to let weaker matches reach the model.
-- `RECONCILE_INTERVAL_SECONDS` and `PURGE_EXPIRED_INTERVAL_SECONDS` (default 900) are the intervals of the scheduled maintenance Jobs ([Maintenance](architecture.md#maintenance)); the api, the worker and the scheduler must agree on them, which `compose.yaml` ensures. `DOCUMENTS_STUCK_AFTER_SECONDS` (default 900) is the time after which a Document in ingestion can be retried by the user and is queued again by reconciliation; keep it above `INGEST_TIMEOUT_SECONDS` plus the longest retry backoff (80 seconds with the default `INGEST_MAX_ATTEMPTS`, never more than 10 minutes), or reconciliation may queue again a Document that is only waiting for its retry (harmless, but it counts an extra attempt).
-- `INGEST_CONCURRENCY` (default 1) is the number of Documents the worker indexes at the same time; raise it only if the Gemini quota allows. `INGEST_MAX_ATTEMPTS` (default 5) bounds the retries after rate limits and timeouts, and `INGEST_TIMEOUT_SECONDS` (default 300) the time of one try.
+- `PURGE_EXPIRED_INTERVAL_SECONDS` (default 900, at least 10) is the interval of the schedule that deletes expired Pending Uploads ([Jobs](architecture.md#jobs)); `migrate` writes it into Temporal at every start. `DOCUMENTS_STUCK_AFTER_SECONDS` (default 900) is the time after which a Document in ingestion can be retried by the user; keep it above `INGEST_TIMEOUT_SECONDS` plus the longest retry backoff (80 seconds with the default `INGEST_MAX_ATTEMPTS`, never more than 10 minutes), or a Retry may replace an ingestion that is only waiting for its next try (harmless).
+- `TEMPORAL_NAMESPACE` (default `base-langchain-rag`) holds the application's workflows; `migrate` registers it with a retention of 7 days for closed workflows. `TEMPORAL_TIMEOUT_SECONDS` (default 10) bounds each call to Temporal, such as starting an ingestion.
+- `INGEST_CONCURRENCY` (default 1) is the number of activities, and so of Documents, the worker runs at the same time; raise it only if the Gemini quota allows. `INGEST_MAX_ATTEMPTS` (default 5) bounds the retries after rate limits and timeouts, and `INGEST_TIMEOUT_SECONDS` (default 300) the time of one try.
 - `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD` take effect when the `postgres-data` volume is first created; changing them later requires changing the role in Postgres too.
-- The RabbitMQ user is written at every broker start from `RABBITMQ_USER` and `RABBITMQ_PASSWORD` (stored hashed). A node that imports definitions at boot creates no default user, and the committed `infra/rabbitmq/definitions.json` holds only the topology, never credentials; `infra/rabbitmq/entrypoint.sh` adds the user next to it.
+- Temporal Server keeps its state in the `temporal` and `temporal_visibility` databases of the same PostgreSQL, created and upgraded by the one-shot `temporal-schema` at every start (`infra/temporal/setup-schema.sh`). Its version is pinned in `compose.yaml`, with the `temporalio/admin-tools` image of the same version.
 - `SITE_ADDRESS`, `HTTP_PORT` and `HTTPS_PORT` configure Caddy: see [TLS](#tls).
 - `IMAGE_TAG` (default `local`) tags the images `docker compose` builds, so a previous build can be kept beside a new one.
 - Rate limits are counted per client address in the api's memory ([Rate limits](architecture.md#rate-limits)): `RATE_LIMIT_API` for every `/api` route, `RATE_LIMIT_UPLOADS` for the routes that lead to embedding calls. They reset when the api restarts and assume a single api container.
@@ -33,7 +34,7 @@ Any Linux host with Docker Engine 25 or later and the Compose plugin ([Services]
 - Answers stream over server-sent events through Caddy, which flushes `/api` responses at once. A run that answers a Question lives in the api process, so the api runs as one process (one container, uvicorn without workers). Stopping the api fails the Questions being answered (users are asked to ask again) and closes open event streams after 5 seconds; clients reconnect and replay what they missed.
 - `FAKE_AI_MODELS` is for end-to-end tests only ([Fake models](architecture.md#fake-models)): leave it empty in a deployment, or every Answer is a fixed text.
 
-`compose.override.yaml` is for development: it publishes the api, Postgres and RabbitMQ on `127.0.0.1`. On a server, leave it out by passing `-f compose.yaml` to every command, or put `COMPOSE_FILE=compose.yaml` in `.env` so that plain `docker compose` reads only `compose.yaml`.
+`compose.override.yaml` is for development: it publishes the api, Postgres and Temporal on `127.0.0.1` and adds the Temporal UI on `http://localhost:8080`. On a server, leave it out by passing `-f compose.yaml` to every command, or put `COMPOSE_FILE=compose.yaml` in `.env` so that plain `docker compose` reads only `compose.yaml`.
 
 ### Managed PostgreSQL
 
@@ -71,15 +72,15 @@ docker compose -f compose.yaml ps --all       # every service healthy; migrate e
 ## Operating
 
 ```bash
-docker compose -f compose.yaml logs -f api worker scheduler   # JSON logs; api lines carry the request id
+docker compose -f compose.yaml logs -f api worker temporal    # JSON logs; api lines carry the request id
 docker compose -f compose.yaml exec api python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
 docker compose -f compose.yaml restart worker                 # one service
 docker compose -f compose.yaml down                           # stop; the volumes and their data are kept
 ```
 
-Health endpoints are served by the api and not exposed through Caddy. `/healthz` answers while the api process runs. `/readyz` answers 503 `degraded`, naming the failed checks, when the database or the broker is unreachable, while the worker is down (`consumers`) or when a scheduled Job has not run for two intervals (`scheduled_jobs`, for example while the scheduler is down). Every long-running container restarts by itself unless it was stopped (`restart: unless-stopped`).
+Health endpoints are served by the api and not exposed through Caddy. `/healthz` answers while the api process runs. `/readyz` answers 503 `degraded`, naming the failed checks, when the database or Temporal is unreachable, or while no worker polls the task queue (`worker`). Every long-running container restarts by itself unless it was stopped (`restart: unless-stopped`).
 
-While the worker is down, uploads are accepted and wait as `pending`; the worker indexes them when it starts again. A Document stuck in ingestion for longer than `DOCUMENTS_STUCK_AFTER_SECONDS` is queued again by reconciliation and can be retried from the Documents page. A Document whose ingestion failed shows its reason and a Retry action.
+While the worker is down, uploads are accepted and wait as `pending`; the worker indexes them when it starts again. A Document stuck in ingestion for longer than `DOCUMENTS_STUCK_AFTER_SECONDS` can be retried from the Documents page. With the development override, the Temporal UI shows every ingestion, its tries and their errors. A Document whose ingestion failed shows its reason and a Retry action.
 
 Conversations are kept until a user deletes one from the chat page. Deleting removes its Questions, Answers, Citations and stored stream events in one transaction and keeps only a row with its id and dates, so that old links say it was deleted ([Conversation deletion](architecture.md#conversation-deletion)). Nothing removes Conversations automatically.
 
@@ -110,7 +111,7 @@ LangSmith keeps each trace for the period of its [retention tier](https://docs.l
 
 ## Backups
 
-All application data is in PostgreSQL: Documents, Chunks with their vectors, Pending Uploads, Conversations with their Citations, answer runs and the scheduler's `job_runs`. Back it up with `pg_dump`:
+All application data is in PostgreSQL: Documents, Chunks with their vectors, Pending Uploads, Conversations with their Citations and answer runs. Back it up with `pg_dump`:
 
 ```bash
 docker compose -f compose.yaml exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' > backup.dump
@@ -119,12 +120,12 @@ docker compose -f compose.yaml exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USE
 Restore into a running stack with the application stopped, so that nothing writes meanwhile:
 
 ```bash
-docker compose -f compose.yaml stop caddy api worker scheduler
+docker compose -f compose.yaml stop caddy api worker
 docker compose -f compose.yaml exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner' < backup.dump
 docker compose -f compose.yaml up -d --wait
 ```
 
-RabbitMQ needs no backup. Its topology is `infra/rabbitmq/definitions.json`, imported at every start, and its user is written from `.env`. The messages it holds are recoverable: a lost ingest job leaves its Document `pending` or `processing`, and reconciliation queues it again once it is stuck (FM-21); scheduled Jobs are published again at the next slot. The `caddy-data` volume holds the TLS certificates, which Caddy obtains again if it is lost.
+Temporal's databases (`temporal`, `temporal_visibility`) hold the ingestions in progress and the schedule; back them up the same way with `-d temporal` and `-d temporal_visibility` if in-progress work must survive a restore. If they are lost, `temporal-schema` and `migrate` recreate them empty at the next start, and Documents left in ingestion become retryable by the user once stuck ([Jobs](architecture.md#jobs)). The `caddy-data` volume holds the TLS certificates, which Caddy obtains again if it is lost.
 
 ## Upgrades and rollbacks
 
@@ -134,14 +135,14 @@ git pull                                                   # or check out the re
 docker compose -f compose.yaml up -d --build --wait
 ```
 
-`up --build` rebuilds the images, runs `migrate` and restarts the services whose image or configuration changed. Questions being answered while the api restarts fail and are asked again by the user (FM-56); Documents in ingestion are redelivered to the new worker (FM-19). Compare `.env.example` with `.env` after an upgrade: new variables have defaults, but may deserve a value.
+`up --build` rebuilds the images, runs `migrate` and restarts the services whose image or configuration changed. Questions being answered while the api restarts fail and are asked again by the user (FM-56); Documents in ingestion are tried again by the new worker (FM-19). Upgrade Temporal Server one minor version at a time, changing the `temporalio/server` and `temporalio/admin-tools` tags together ([upgrade guide](https://docs.temporal.io/self-hosted-guide/upgrade-server)). Compare `.env.example` with `.env` after an upgrade: new variables have defaults, but may deserve a value.
 
 Migrations only move the database forward. To roll back, check out the previous version, set `IMAGE_TAG` to the tag of its images if they were kept (or let `--build` build them again), restore the dump taken before the upgrade as shown in [Backups](#backups), and start the stack. Data written after the upgrade is lost.
 
 ## Security
 
 * **No authentication.** Anyone who reaches the application can read, upload and delete every Document and read and delete every Conversation. Restrict who reaches ports 80 and 443: a firewall that admits known addresses, a VPN, or an authenticating reverse proxy in front of Caddy.
-* **Secrets.** `.env` holds the passwords and API keys; it is git-ignored and readable by its owner only. Postgres, RabbitMQ and the api are not published on a server (keep `compose.override.yaml` out); the RabbitMQ management UI is reachable only from the host through the development override.
+* **Secrets.** `.env` holds the passwords and API keys; it is git-ignored and readable by its owner only. Postgres, Temporal and the api are not published on a server (keep `compose.override.yaml` out); the Temporal UI, which can cancel and terminate workflows, is reachable only from the host through the development override. Temporal's port 7233 has no authentication in this setup: keep it on the stack's internal network.
 * **Containers.** The backend image runs as an unprivileged user. Caddy sets `X-Content-Type-Options` and `Referrer-Policy` and drops its `Server` header.
 * **Content.** `<script>` elements are removed from uploads after the user confirms ([Scripts](architecture.md#scripts)), and the document view shows Markdown and HTML as text, never rendered. Instructions written inside a Document are passed to the model as data (FM-27); whether a model follows them anyway can be checked with LangSmith evaluations.
 * **Abuse.** Per-address rate limits protect the Gemini quota ([Rate limits](architecture.md#rate-limits)); Caddy refuses bodies over 6 MB.

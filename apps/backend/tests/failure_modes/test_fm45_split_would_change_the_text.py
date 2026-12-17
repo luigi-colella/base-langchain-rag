@@ -6,12 +6,14 @@ that line and reads it as a heading.
 """
 
 from fakes import (
-    FakeJobPublisher,
+    activities,
+    activity_list,
     document_state,
     execute,
-    ingest_body,
-    ingest_handler,
+    ingest_request,
     insert_document,
+    run_ingestion,
+    time_skipping_worker,
     unsupported_markdown_message,
 )
 from langchain_core.embeddings import DeterministicFakeEmbedding
@@ -36,21 +38,23 @@ async def test_a_stored_document_fails_at_ingestion_without_retry(
     # Stored before the rule existed, or by a version of the splitter that read it otherwise.
     document_id = await insert_document(database, CONTENT)
     engine = create_async_engine(database.database_url)
-    publisher = FakeJobPublisher()
     try:
         indexer = await Indexer.create(
             engine, DeterministicFakeEmbedding(size=EMBEDDING_DIMENSIONS)
         )
-        async with ingest_handler(database, indexer=indexer, publisher=publisher) as handle:
-            await handle(ingest_body(document_id))
+        async with (
+            activities(database, indexer) as work,
+            time_skipping_worker(activity_list(work)) as client,
+        ):
+            outcome = await run_ingestion(client, ingest_request(document_id))
     finally:
         await engine.dispose()
 
-    assert publisher.published == []
+    assert outcome == "failed"
     reason = (
         "This document contains Markdown that is not supported yet: text that the splitter "
         "cannot read correctly (line 4). Delete it, change these parts of the file and upload "
         "it again."
     )
-    assert await document_state(database, document_id) == ("failed", reason, 1)
+    assert await document_state(database, document_id) == ("failed", reason)
     assert await execute(database, "SELECT count(*) FROM chunks") == [(0,)]

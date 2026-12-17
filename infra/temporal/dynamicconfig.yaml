@@ -1,0 +1,3 @@
+# Temporal Server's dynamic configuration (https://docs.temporal.io/references/dynamic-configuration).
+# The server needs the file even when every value keeps its default, as here.
+{}

@@ -5,7 +5,7 @@ import importlib
 import pytest
 
 
-@pytest.mark.parametrize("service", ["api", "worker", "scheduler"])
+@pytest.mark.parametrize("service", ["api", "worker"])
 def test_service_package_is_importable(service: str) -> None:
     module = importlib.import_module(f"base_langchain_rag.{service}")
 

@@ -2,9 +2,9 @@
 
 See docs/architecture.md#document-lifecycle.
 
-Every operation that creates or resets a Document publishes its ingest job inside the database
-transaction, after writing the row and before the commit (docs/architecture.md#queues): if the
-broker does not confirm the job, nothing is saved.
+Every operation that creates or resets a Document starts its ingestion inside the database
+transaction, after writing the row and before the commit (docs/architecture.md#jobs): if
+Temporal does not record it, nothing is saved.
 """
 
 import uuid
@@ -26,6 +26,7 @@ from base_langchain_rag.db.models import (
     PendingUpload,
     UpsertionRecord,
 )
+from base_langchain_rag.jobs.publisher import IngestPublisher, PublishError
 from base_langchain_rag.library.errors import (
     DocumentNotFoundError,
     DuplicateDocumentError,
@@ -41,7 +42,6 @@ from base_langchain_rag.library.passages import PassageSpan, locate_passage
 from base_langchain_rag.library.scripts import ScriptElement
 from base_langchain_rag.library.uploads import PreparedUpload, confirmation_message, prepare_upload
 from base_langchain_rag.library.validation import validate_upload
-from base_langchain_rag.messaging.publisher import IngestPublisher, PublishError
 
 PENDING_UPLOAD_LIFETIME = timedelta(hours=1)
 """How long a Pending Upload waits for confirmation (docs/architecture.md#scripts)."""
@@ -346,7 +346,6 @@ class Library:
 _RESET = {
     "status": DocumentStatus.PENDING,
     "failure_reason": None,
-    "ingest_attempts": 0,
     "status_changed_at": func.now(),
 }
 """What Retry sets: the Document starts its ingestion again."""

@@ -3,7 +3,8 @@
 #
 #   api                http://localhost:8000/api/docs (also via Caddy: http://localhost/api/docs)
 #   postgres           localhost:5432 (for `uv run --env-file ../../.env alembic ...`)
-#   rabbitmq           localhost:5672, management UI http://localhost:15672
+#   temporal           localhost:7233 (for the temporal CLI)
+#   temporal-ui        http://localhost:8080: workflows, their history and the schedule
 #
 # `npm --prefix apps/frontend run dev` serves the SPA with hot reload and proxies /api to port 8000.
 
@@ -16,7 +17,17 @@ services:
     ports:
       - "127.0.0.1:5432:5432"
 
-  rabbitmq:
+  temporal:
     ports:
-      - "127.0.0.1:5672:5672"
-      - "127.0.0.1:15672:15672"
+      - "127.0.0.1:7233:7233"
+
+  temporal-ui:
+    image: temporalio/ui:2.56.4
+    restart: unless-stopped
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      temporal:
+        condition: service_healthy

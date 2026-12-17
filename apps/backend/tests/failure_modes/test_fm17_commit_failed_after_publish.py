@@ -1,25 +1,32 @@
-"""FM-17: the api's commit failed after its ingest job was published.
+"""FM-17: the api's commit failed after it started the ingestion.
 
-The worker never finds the Document: after the lookups of FM-18 it discards the job.
+The worker never finds the Document: after the lookups of FM-18 the ingestion is discarded.
 """
 
 import uuid
 
-import pytest
-from fakes import FakeIndexer, FakeJobPublisher, ingest_body, ingest_handler
+from fakes import (
+    FakeIndexer,
+    activities,
+    activity_list,
+    ingest_request,
+    run_ingestion,
+    time_skipping_worker,
+)
 
 from base_langchain_rag.settings import DatabaseSettings
-from base_langchain_rag.worker.ingest import LOOKUP_DELAYS
 
 
-async def test_the_job_is_discarded_after_the_last_lookup(
-    database: DatabaseSettings, caplog: pytest.LogCaptureFixture
+async def test_the_ingestion_is_discarded_after_the_last_lookup(
+    database: DatabaseSettings,
 ) -> None:
-    indexer, publisher = FakeIndexer(), FakeJobPublisher()
+    indexer = FakeIndexer()
 
-    async with ingest_handler(database, indexer=indexer, publisher=publisher) as handle:
-        await handle(ingest_body(uuid.uuid4(), lookups=len(LOOKUP_DELAYS)))
+    async with (
+        activities(database, indexer) as work,
+        time_skipping_worker(activity_list(work)) as client,
+    ):
+        outcome = await run_ingestion(client, ingest_request(uuid.uuid4()))
 
-    assert publisher.published == []
-    assert indexer.indexed == []
-    assert "job discarded: the document does not exist" in caplog.text
+    assert outcome == "discarded"
+    assert indexer.calls == 0

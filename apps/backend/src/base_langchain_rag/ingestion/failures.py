@@ -3,8 +3,8 @@
 A failure is permanent when retrying cannot change it: the text holds Markdown that the splitter
 does not handle (docs/architecture.md#supported-markdown), or the embedding service refused the
 request with a client error other than a timeout (408) or a rate limit (429). Every other failure
-(rate limits, server errors, timeouts, an unreachable database or broker, an unexpected error) is
-transient and retried with backoff a bounded number of times (docs/architecture.md#queues).
+(rate limits, server errors, timeouts, an unreachable database, an unexpected error) is transient
+and retried with backoff a bounded number of times (docs/architecture.md#jobs).
 """
 
 from http import HTTPStatus
@@ -31,11 +31,6 @@ EXHAUSTED_REASON = (
     "The document could not be indexed after several attempts. Use Retry to try again later."
 )
 """The Document's failure reason once the transient failures used up every attempt."""
-
-DEAD_LETTERED_REASON = (
-    "The document could not be indexed: its ingestion failed repeatedly. Use Retry to try again."
-)
-"""The Document's failure reason when the broker dead-lettered its ingest job (FM-20)."""
 
 MAX_MESSAGE_LENGTH = 300
 

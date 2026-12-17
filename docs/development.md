@@ -35,9 +35,9 @@ One monorepo:
 
 ```
 apps/
-  backend/    Python package base_langchain_rag (api, worker, scheduler, rag, ingestion, messaging, streaming, db) and its tests
+  backend/    Python package base_langchain_rag (api, worker, jobs, rag, ingestion, streaming, db) and its tests
   frontend/   React + TypeScript SPA and its tests
-infra/        Caddy and RabbitMQ configuration
+infra/        Caddy and Temporal configuration
 docs/         Documentation
 ```
 
@@ -54,7 +54,7 @@ Why: one pull request can change the api and its client together, so they cannot
 * **Coverage.** 100% of lines and branches, backend and frontend: pytest with `--cov-branch --cov-fail-under=100`; Vitest with 100% thresholds for lines, branches, functions and statements.
 * **Failure modes.** [`failure-modes.md`](failure-modes.md) lists every failure mode with the test that covers it, under `apps/backend/tests/failure_modes/` (frontend equivalents under `apps/frontend/tests/`). A new failure mode gets a row and a test in the same change.
 * **Unit tests** are deterministic: `GenericFakeChatModel`, `DeterministicFakeEmbedding` and an in-memory message publisher in the backend; in the frontend, in-memory fakes of the api's routes (`FakeApi`, `FakeThreads`) at the `fetch` boundary, so the whole application code runs. No test calls a real model.
-* **Integration tests** use testcontainers (PostgreSQL with pgvector, RabbitMQ).
+* **Integration tests** use testcontainers (PostgreSQL with pgvector, Temporal's development server). Workflows run on Temporal's time-skipping test server, which the SDK downloads on first use, so retries and backoffs pass at once.
 * **End-to-end tests** run Playwright in Chromium against the docker compose stack built from the release images, with [fake models](architecture.md#fake-models), locally and in CI.
 
 Why: "fully tested" must be checkable, not a matter of judgement, and a test that depends on a model, a network or a clock fails for reasons that are not in the change.

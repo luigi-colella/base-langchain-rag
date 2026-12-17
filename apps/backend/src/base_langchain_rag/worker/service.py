@@ -1,36 +1,43 @@
-"""The worker: consumes the job queues until SIGTERM.
+"""The worker: runs the workflows and activities of the Temporal task queue until SIGTERM.
 
-See docs/architecture.md#queues and docs/architecture.md#maintenance.
+See docs/architecture.md#jobs.
 
-Ingest jobs run `INGEST_CONCURRENCY` at a time; scheduled Jobs one at a time (prefetch 1, and
-their queues have a single active consumer, so one worker runs them across the deployment).
-The heartbeat file is touched only while the connection to the broker is up, so the Docker
-healthcheck reports a worker that cannot receive jobs as unhealthy.
+At most `INGEST_CONCURRENCY` activities run at a time. A worker that cannot reach Temporal keeps
+retrying; the api's `/readyz` reports it through the task queue's pollers. A fatal worker error
+ends the process, and Docker restarts it.
 """
 
 import asyncio
 import logging
+import signal
+from types import FrameType
 
 from langchain_core.embeddings import Embeddings
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from temporalio.client import Client
+from temporalio.worker import Worker
 
-from base_langchain_rag.clock import Clock, utc_now
 from base_langchain_rag.fake_models import fake_embeddings
-from base_langchain_rag.heartbeat import beat_until_stopped, install_stop_handlers
 from base_langchain_rag.ingestion.embeddings import gemini_embeddings
 from base_langchain_rag.ingestion.indexer import Indexer
-from base_langchain_rag.messaging.consumer import consume
-from base_langchain_rag.messaging.queues import Queue
-from base_langchain_rag.messaging.rabbitmq import RabbitMQ
+from base_langchain_rag.jobs.activities import Activities
+from base_langchain_rag.jobs.workflows import TASK_QUEUE, IngestDocument, PurgeExpiredUploads
 from base_langchain_rag.settings import WorkerSettings
-from base_langchain_rag.worker.ingest import IngestHandler
-from base_langchain_rag.worker.maintenance import Reconciler, purge_expired_uploads
-from base_langchain_rag.worker.scheduled import JobWork, ScheduledJobHandler
 
-SCHEDULED_JOB_PREFETCH = 1
-"""Scheduled Jobs run one at a time (docs/architecture.md#maintenance)."""
+STOP_SIGNALS = (signal.SIGTERM, signal.SIGINT)
 
 logger = logging.getLogger(__name__)
+
+
+def install_stop_handlers(stop: asyncio.Event) -> None:
+    """Set `stop` when the process receives SIGTERM (`docker stop`) or SIGINT (Ctrl+C)."""
+    loop = asyncio.get_running_loop()
+
+    def request_stop(_signum: int, _frame: FrameType | None) -> None:
+        loop.call_soon_threadsafe(stop.set)
+
+    for stop_signal in STOP_SIGNALS:
+        signal.signal(stop_signal, request_stop)
 
 
 async def run_worker(
@@ -38,12 +45,11 @@ async def run_worker(
     *,
     embeddings: Embeddings | None = None,
     stop: asyncio.Event | None = None,
-    clock: Clock = utc_now,
 ) -> None:
-    """Consume ingest and scheduled jobs until `stop` is set, by default on SIGTERM or SIGINT.
+    """Run the task queue's workflows and activities until `stop` is set, by default on SIGTERM.
 
-    `embeddings` replaces the Gemini model and `clock` the current time, for tests. With
-    `FAKE_AI_MODELS` the embeddings are deterministic fakes (docs/architecture.md#fake-models).
+    `embeddings` replaces the Gemini model, for tests. With `FAKE_AI_MODELS` the embeddings are
+    deterministic fakes (docs/architecture.md#fake-models).
     """
     if settings.fake_ai_models:
         logger.warning("FAKE_AI_MODELS is on: Documents get fake embeddings, for end-to-end tests")
@@ -52,44 +58,35 @@ async def run_worker(
         stop = asyncio.Event()
         install_stop_handlers(stop)
     engine = create_async_engine(settings.database_url, pool_pre_ping=True)
-    broker = RabbitMQ(settings.rabbitmq_url, timeout_seconds=settings.rabbitmq_timeout_seconds)
     try:
         indexer = await Indexer.create(
             engine,
             embeddings if embeddings is not None else gemini_embeddings(settings.gemini_api_key),
         )
-        sessions = async_sessionmaker(engine, expire_on_commit=False)
-        handler = IngestHandler(
-            sessions,
-            indexer,
-            broker,
-            max_attempts=settings.ingest_max_attempts,
-            timeout_seconds=settings.ingest_timeout_seconds,
+        activities = Activities(async_sessionmaker(engine, expire_on_commit=False), indexer)
+        client = await Client.connect(
+            settings.temporal_address, namespace=settings.temporal_namespace
         )
-        work: dict[Queue, JobWork] = {
-            Queue.DOCUMENTS_RECONCILE: Reconciler(
-                broker,
-                broker,
-                stuck_after=settings.documents_stuck_after,
-                max_attempts=settings.ingest_max_attempts,
-            ),
-            Queue.UPLOADS_PURGE_EXPIRED: purge_expired_uploads,
-        }
-        connection = await broker.connection()
-        await consume(
-            connection, Queue.DOCUMENTS_INGEST, handler, prefetch=settings.ingest_concurrency
+        worker = Worker(
+            client,
+            task_queue=TASK_QUEUE,
+            workflows=[IngestDocument, PurgeExpiredUploads],
+            activities=[
+                activities.find_document,
+                activities.ingest_document,
+                activities.fail_document,
+                activities.purge_expired_uploads,
+            ],
+            max_concurrent_activities=settings.ingest_concurrency,
         )
-        for queue, interval in settings.intervals.items():
-            scheduled = ScheduledJobHandler(sessions, queue, interval, work[queue], clock=clock)
-            await consume(connection, queue, scheduled, prefetch=SCHEDULED_JOB_PREFETCH)
         logger.info("worker started")
-        await beat_until_stopped(
-            settings.heartbeat_file,
-            settings.heartbeat_interval_seconds,
-            stop,
-            alive=connection.connected.is_set,
-        )
+        running = asyncio.create_task(worker.run())
+        stopping = asyncio.create_task(stop.wait())
+        await asyncio.wait((running, stopping), return_when=asyncio.FIRST_COMPLETED)
+        stopping.cancel()
+        if not running.done():
+            await worker.shutdown()
+        await running
     finally:
-        await broker.close()
         await engine.dispose()
     logger.info("worker stopped")

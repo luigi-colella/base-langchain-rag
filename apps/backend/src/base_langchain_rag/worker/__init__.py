@@ -1,1 +1,1 @@
-"""Worker service: consumes ingestion and maintenance jobs from the message queues."""
+"""Worker service: runs the Temporal workflows and activities of ingestion and maintenance."""

@@ -6,25 +6,25 @@ imported normally to prove that importing them starts nothing.
 
 import runpy
 import warnings
-from pathlib import Path
+from datetime import timedelta
 from typing import Any
 
 import pytest
 import uvicorn
 from alembic import command
 from fastapi import FastAPI
+from temporalio.client import Client
 
 from base_langchain_rag import logs
 from base_langchain_rag.db.migrate import DATABASE_URL_ATTRIBUTE
-from base_langchain_rag.scheduler import service as scheduler_service
-from base_langchain_rag.settings import SchedulerSettings, WorkerSettings
+from base_langchain_rag.jobs import temporal
+from base_langchain_rag.settings import WorkerSettings
 from base_langchain_rag.worker import service
 
 
 @pytest.fixture(autouse=True)
 def service_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("POSTGRES_PASSWORD", "db-secret")
-    monkeypatch.setenv("RABBITMQ_PASSWORD", "mq-secret")
     monkeypatch.setenv("GOOGLE_API_KEY", "gemini-secret")
 
 
@@ -47,9 +47,6 @@ def _run_as_main(module: str) -> None:
     [
         "base_langchain_rag.api.__main__",
         "base_langchain_rag.worker.__main__",
-        "base_langchain_rag.scheduler.__main__",
-        "base_langchain_rag.worker.healthcheck",
-        "base_langchain_rag.scheduler.healthcheck",
         "base_langchain_rag.db.migrate",
     ],
 )
@@ -111,51 +108,30 @@ def test_the_worker_consumes_jobs_with_settings_from_the_environment(
     assert logging_configured == [None]
 
 
-def test_the_scheduler_publishes_jobs_with_settings_from_the_environment(
-    monkeypatch: pytest.MonkeyPatch, logging_configured: list[None]
-) -> None:
-    calls: list[SchedulerSettings] = []
-
-    async def fake_run_scheduler(settings: SchedulerSettings) -> None:
-        calls.append(settings)
-
-    monkeypatch.setattr(scheduler_service, "run_scheduler", fake_run_scheduler)
-
-    _run_as_main("base_langchain_rag.scheduler")
-
-    (settings,) = calls
-    assert type(settings) is SchedulerSettings
-    assert logging_configured == [None]
-
-
-@pytest.mark.parametrize("package", ["worker", "scheduler"])
-def test_healthcheck_exits_with_the_heartbeat_status(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, package: str
-) -> None:
-    monkeypatch.setenv("HEARTBEAT_FILE", str(tmp_path / "beat"))
-
-    with pytest.raises(SystemExit) as missing:
-        _run_as_main(f"base_langchain_rag.{package}.healthcheck")
-    (tmp_path / "beat").touch()
-    with pytest.raises(SystemExit) as fresh:
-        _run_as_main(f"base_langchain_rag.{package}.healthcheck")
-
-    assert missing.value.code == 1
-    assert fresh.value.code == 0
-
-
-def test_migrate_upgrades_the_configured_database_to_head(
+def test_migrate_upgrades_the_database_then_sets_up_temporal(
     monkeypatch: pytest.MonkeyPatch, logging_configured: list[None]
 ) -> None:
     calls: list[tuple[Any, str]] = []
+    set_ups: list[tuple[str, str, timedelta]] = []
 
     def fake_upgrade(config: Any, revision: str) -> None:  # noqa: ANN401 - Alembic's Config
         calls.append((config, revision))
 
+    async def fake_connect(address: str) -> str:
+        return address
+
+    async def fake_set_up(client: str, namespace: str, interval: timedelta) -> None:
+        set_ups.append((client, namespace, interval))
+
     monkeypatch.setattr(command, "upgrade", fake_upgrade)
+    monkeypatch.setattr(Client, "connect", fake_connect)
+    monkeypatch.setattr(temporal, "set_up", fake_set_up)
     monkeypatch.setenv("POSTGRES_HOST", "postgres")
+    monkeypatch.setenv("TEMPORAL_ADDRESS", "temporal:7233")
 
     _run_as_main("base_langchain_rag.db.migrate")
+
+    assert set_ups == [("temporal:7233", "base-langchain-rag", timedelta(minutes=15))]
 
     ((config, revision),) = calls
     assert revision == "head"

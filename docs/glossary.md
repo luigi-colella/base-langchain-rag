@@ -52,10 +52,4 @@ The test a retrieved Chunk must pass to reach the model: cosine similarity to th
 The system declining to answer because no retrieved Chunk passes the retrieval cutoff, or the documents do not contain the answer. Shown as "Not found in your documents".
 
 **Job**
-A unit of background work sent through RabbitMQ to the worker, either by the api (ingest) or by the scheduler (maintenance). Executed at most once in effect, thanks to its idempotency key.
-
-**Scheduled Job**
-A maintenance Job that the scheduler publishes once per slot of its interval. Its idempotency key is `<queue>:<slot>`, recorded in `job_runs` when it runs.
-
-**Reconciliation**
-The scheduled Job that repairs Documents left in ingestion: it fails those whose ingest job was dead-lettered or that used every attempt, and queues the other stuck ones again.
+A unit of background work run by the worker as a Temporal workflow: a Document's ingestion, started by the api, or the purge of expired Pending Uploads, started by a Temporal schedule ([Jobs](architecture.md#jobs)).

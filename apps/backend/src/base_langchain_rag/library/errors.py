@@ -117,9 +117,9 @@ class NotRetryableError(LibraryError):
 
 
 class IngestNotQueuedError(LibraryError):
-    """The ingest job was not confirmed by the broker, so nothing was saved.
+    """Temporal did not record the ingestion, so nothing was saved.
 
-    See docs/architecture.md#queues.
+    See docs/architecture.md#jobs.
     """
 
     code = "ingest_not_queued"

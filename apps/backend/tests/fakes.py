@@ -4,7 +4,6 @@ import asyncio
 import uuid
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -16,16 +15,21 @@ from langchain_core.language_models import BaseChatModel, GenericFakeChatModel
 from pydantic import SecretStr
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from temporalio.client import Client
+from temporalio.testing import WorkflowEnvironment
+from temporalio.worker import Worker
 
 from base_langchain_rag.api.app import create_app
 from base_langchain_rag.db.models import EMBEDDING_DIMENSIONS
-from base_langchain_rag.messaging.dead_letters import DeadLetter
-from base_langchain_rag.messaging.jobs import IngestJob, ScheduledJob
-from base_langchain_rag.messaging.publisher import PublishError
-from base_langchain_rag.messaging.queues import Queue
+from base_langchain_rag.jobs.activities import Activities, DocumentIndexer, IngestRequest
+from base_langchain_rag.jobs.publisher import PublishError
+from base_langchain_rag.jobs.workflows import (
+    TASK_QUEUE,
+    IngestDocument,
+    PurgeExpiredUploads,
+    ingest_workflow_id,
+)
 from base_langchain_rag.settings import ApiSettings, DatabaseSettings
-from base_langchain_rag.worker.ingest import DocumentIndexer, IngestHandler
-from base_langchain_rag.worker.scheduled import JobWork, ScheduledJobHandler
 
 
 class FakePublisher:
@@ -42,7 +46,7 @@ class FakePublisher:
         if self.before_confirm is not None:
             await self.before_confirm()
         if self.refuse:
-            message = "the broker did not confirm the message"
+            message = "temporal did not record the ingestion"
             raise PublishError(message)
         self.published.append(document_id)
 
@@ -65,7 +69,6 @@ class FakeClock:
 
 def api_settings(database: DatabaseSettings, **overrides: Any) -> ApiSettings:  # noqa: ANN401 - any setting
     settings: dict[str, Any] = {
-        "rabbitmq_password": SecretStr("unused"),
         "google_api_key": SecretStr("unused"),
         **overrides,
     }
@@ -80,7 +83,7 @@ def api_app(
     chat_model: BaseChatModel | None = None,
     **settings: Any,  # noqa: ANN401 - any setting
 ) -> FastAPI:
-    """Build the api on the database, with fakes for the broker, the clock and the AI models."""
+    """Build the api on the database, with fakes for Temporal, the clock and the AI models."""
     return create_app(
         api_settings(database, **settings),
         publisher=publisher if publisher is not None else FakePublisher(),
@@ -187,79 +190,20 @@ async def add_derived_rows(database: DatabaseSettings, document_id: str) -> uuid
     return citation_id
 
 
-@dataclass(frozen=True)
-class PublishedJob:
-    """An ingest job published by the worker, with its delay."""
-
-    queue: Queue
-    job: IngestJob
-    delay: timedelta | None
-
-
-@dataclass(frozen=True)
-class PublishedMessage:
-    """A message published by the scheduler, with its expiration."""
-
-    queue: Queue
-    body: bytes
-    expiration: timedelta | None
-
-
-class FakeJobPublisher:
-    """Records the jobs published by the worker or the scheduler; can refuse them."""
-
-    def __init__(self) -> None:
-        """Start accepting jobs."""
-        self.published: list[PublishedJob] = []
-        self.messages: list[PublishedMessage] = []
-        self.refuse = False
-
-    async def publish(
-        self,
-        queue: Queue,
-        body: bytes,
-        *,
-        delay: timedelta | None = None,
-        expiration: timedelta | None = None,
-    ) -> None:
-        """Refuse the job or record it; ingest jobs are also recorded decoded."""
-        if self.refuse:
-            message = "the broker did not confirm the message"
-            raise PublishError(message)
-        self.messages.append(PublishedMessage(queue, body, expiration))
-        if queue is Queue.DOCUMENTS_INGEST:
-            self.published.append(PublishedJob(queue, IngestJob.decode(body), delay))
-
-
-class FakeDeadLetters:
-    """Dead letters of the ingest queue held in memory, acked only by a normal exit."""
-
-    def __init__(self, *letters: DeadLetter) -> None:
-        """Hold `letters`, in order."""
-        self.letters = list(letters)
-        self.taken: list[tuple[Queue, int]] = []
-
-    @asynccontextmanager
-    async def take(self, queue: Queue, limit: int) -> AsyncGenerator[list[DeadLetter]]:
-        """Yield up to `limit` letters; remove them only if the context exits normally."""
-        self.taken.append((queue, limit))
-        letters = self.letters[:limit]
-        yield letters
-        del self.letters[: len(letters)]
-
-
 class FakeIndexer:
     """Records the Documents it indexes; can fail, take its time, or run a hook meanwhile."""
 
     def __init__(self) -> None:
         """Start indexing instantly and successfully."""
         self.indexed: list[tuple[uuid.UUID, str]] = []
+        self.calls = 0
         self.error: Exception | None = None
         self.duration_seconds = 0.0
         self.during: Callable[[], Awaitable[None]] | None = None
 
     async def index(self, document_id: uuid.UUID, content: str) -> dict[str, int]:
         """Record the Document, after the configured duration, or raise the configured error."""
+        self.calls += 1
         await asyncio.sleep(self.duration_seconds)
         if self.during is not None:
             await self.during()
@@ -293,43 +237,35 @@ async def insert_document(
 
 
 async def document_state(database: DatabaseSettings, document_id: uuid.UUID) -> tuple[Any, ...]:
-    """Return the Document's status, failure reason and ingest attempts."""
+    """Return the Document's status and failure reason."""
     (row,) = await execute(
-        database,
-        "SELECT status, failure_reason, ingest_attempts FROM documents WHERE id = :id",
-        id=document_id,
+        database, "SELECT status, failure_reason FROM documents WHERE id = :id", id=document_id
     )
     return tuple(row)
 
 
 @asynccontextmanager
-async def ingest_handler(  # noqa: PLR0913 - every collaborator of the handler can be replaced
-    database: DatabaseSettings,
-    *,
-    indexer: DocumentIndexer | None = None,
-    publisher: FakeJobPublisher | None = None,
-    max_attempts: int = 3,
-    timeout_seconds: float = 5,
-    jitter: float = 0.5,
-) -> AsyncGenerator[IngestHandler]:
-    """Yield an ingest handler on the database, with fakes for the indexer and the broker."""
+async def activities(
+    database: DatabaseSettings, indexer: DocumentIndexer | None = None
+) -> AsyncGenerator[Activities]:
+    """Yield the activities on the database, with a fake indexer by default."""
     engine = create_async_engine(database.database_url)
     try:
-        yield IngestHandler(
+        yield Activities(
             async_sessionmaker(engine, expire_on_commit=False),
             indexer if indexer is not None else FakeIndexer(),
-            publisher if publisher is not None else FakeJobPublisher(),
-            max_attempts=max_attempts,
-            timeout_seconds=timeout_seconds,
-            jitter=lambda: jitter,
         )
     finally:
         await engine.dispose()
 
 
-def ingest_body(document_id: uuid.UUID, *, attempt: int = 1, lookups: int = 0) -> bytes:
-    """Write the body of an ingest message."""
-    return IngestJob(document_id=document_id, attempt=attempt, lookups=lookups).encode()
+def ingest_request(
+    document_id: uuid.UUID, *, max_attempts: int = 3, timeout_seconds: float = 5
+) -> IngestRequest:
+    """Ask to index the Document."""
+    return IngestRequest(
+        document_id=str(document_id), max_attempts=max_attempts, timeout_seconds=timeout_seconds
+    )
 
 
 async def unsupported_markdown_message(database: DatabaseSettings, content: str) -> str:
@@ -348,37 +284,6 @@ async def unsupported_markdown_message(database: DatabaseSettings, content: str)
     return response.json()["message"]
 
 
-@asynccontextmanager
-async def scheduled_handler(
-    database: DatabaseSettings,
-    work: JobWork,
-    *,
-    queue: Queue = Queue.UPLOADS_PURGE_EXPIRED,
-    interval: timedelta = timedelta(minutes=15),
-    clock: FakeClock | None = None,
-) -> AsyncGenerator[ScheduledJobHandler]:
-    """Yield a handler of `queue`'s scheduled Jobs on the database, doing `work`."""
-    engine = create_async_engine(database.database_url)
-    try:
-        yield ScheduledJobHandler(
-            async_sessionmaker(engine, expire_on_commit=False),
-            queue,
-            interval,
-            work,
-            clock=clock if clock is not None else FakeClock(),
-        )
-    finally:
-        await engine.dispose()
-
-
-def scheduled_body(
-    queue: Queue = Queue.UPLOADS_PURGE_EXPIRED, scheduled_at: datetime | None = None
-) -> bytes:
-    """Write the body of a scheduled Job for the slot `scheduled_at` (by default now)."""
-    slot = scheduled_at if scheduled_at is not None else datetime.now(UTC)
-    return ScheduledJob.for_slot(queue, slot).encode()
-
-
 async def insert_pending_upload(database: DatabaseSettings, *, expires_in: timedelta) -> uuid.UUID:
     """Insert a Pending Upload that expires `expires_in` from now (negative: expired)."""
     upload_id = uuid.uuid4()
@@ -392,14 +297,50 @@ async def insert_pending_upload(database: DatabaseSettings, *, expires_in: timed
     return upload_id
 
 
-async def make_stuck(
-    database: DatabaseSettings, document_id: uuid.UUID, *, attempts: int = 0
-) -> None:
-    """Make the Document look in ingestion for an hour, after `attempts` attempts."""
+async def make_stuck(database: DatabaseSettings, document_id: uuid.UUID) -> None:
+    """Make the Document look in ingestion for an hour."""
     await execute(
         database,
-        "UPDATE documents SET status_changed_at = now() - interval '1 hour', "
-        "ingest_attempts = :attempts WHERE id = :id",
+        "UPDATE documents SET status_changed_at = now() - interval '1 hour' WHERE id = :id",
         id=document_id,
-        attempts=attempts,
+    )
+
+
+def activity_list(work: Activities) -> list[Callable[..., Awaitable[Any]]]:
+    """Every activity of `work`, as the worker registers them."""
+    return [
+        work.find_document,
+        work.ingest_document,
+        work.fail_document,
+        work.purge_expired_uploads,
+    ]
+
+
+@asynccontextmanager
+async def time_skipping_worker(
+    registered: list[Callable[..., Awaitable[Any]]],
+) -> AsyncGenerator[Client]:
+    """Run the workflows and `registered` activities on Temporal's time-skipping test server.
+
+    Timers and retry backoffs pass at once, so a test of minutes of retries takes a second.
+    """
+    async with (
+        await WorkflowEnvironment.start_time_skipping() as environment,
+        Worker(
+            environment.client,
+            task_queue=TASK_QUEUE,
+            workflows=[IngestDocument, PurgeExpiredUploads],
+            activities=registered,
+        ),
+    ):
+        yield environment.client
+
+
+async def run_ingestion(client: Client, request: IngestRequest) -> str:
+    """Run one Document's ingestion to its end; return its outcome."""
+    return await client.execute_workflow(
+        IngestDocument.run,
+        request,
+        id=ingest_workflow_id(request.document_id),
+        task_queue=TASK_QUEUE,
     )

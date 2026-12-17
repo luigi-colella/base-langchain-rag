@@ -17,31 +17,32 @@ flowchart LR
   user([Browser]) -->|HTTPS| caddy[caddy<br/>TLS + static SPA]
   caddy -->|/api| api[api<br/>FastAPI + LangGraph]
   api -->|SSE| caddy
-  api --> pg[(postgres<br/>pgvector + full-text)]
-  api -->|api.documents.ingest| mq{{rabbitmq}}
-  scheduler[scheduler<br/>APScheduler] -->|scheduler.documents.reconcile<br/>scheduler.uploads.purge-expired| mq
-  mq --> worker[worker<br/>ingestion + maintenance]
+  api --> pg[(postgres<br/>pgvector + full-text<br/>+ Temporal's databases)]
+  api -->|start IngestDocument| temporal{{temporal<br/>Temporal Server}}
+  temporal -->|tasks, schedule| worker[worker<br/>workflows + activities]
+  temporal --> pg
   worker --> pg
-  worker -->|retry| mq
   api --> gemini[[Gemini API]]
   worker --> gemini
   api -.->|optional traces| langsmith[[LangSmith]]
-  migrate[migrate<br/>Alembic, one-shot] --> pg
+  migrate[migrate<br/>Alembic + Temporal set-up, one-shot] --> pg
+  migrate --> temporal
+  schema[temporal-schema<br/>one-shot] --> pg
 ```
 
 | Service | Role |
 |---|---|
 | `caddy` | Single entrypoint: TLS, serves the built SPA, proxies `/api/*` to the api. Image built from `apps/frontend/Dockerfile`; configuration in `infra/caddy/Caddyfile`. |
 | `api` | FastAPI: uploads and validation, documents, conversations, the RAG graph, streaming (Agent Protocol subset), rate limits. Application routes live under `/api`; `/healthz` and `/readyz` are at the root and are not proxied by Caddy. |
-| `worker` | No HTTP server. Consumes the job queues: ingestion and the scheduled maintenance Jobs. Liveness through a heartbeat file. |
-| `scheduler` | Publishes the maintenance Jobs on a timetable (APScheduler). No database access. Liveness through a heartbeat file. |
-| `postgres` | `pgvector/pgvector:pg17`. Documents, chunks and vectors, record manager, pending uploads, conversations, streamed answer runs and their replay buffers, `job_runs`. |
-| `rabbitmq` | RabbitMQ 4.4 with management UI; topology declared in `infra/rabbitmq/definitions.json` and imported at boot. |
-| `migrate` | Runs Alembic migrations (`python -m base_langchain_rag.db.migrate`), then exits. `api` and `worker` start after it succeeds. |
+| `worker` | No HTTP server. A Temporal worker: runs the workflows and activities of the `base-langchain-rag` task queue ([Jobs](#jobs)). |
+| `temporal` | Temporal Server 1.32 (`temporalio/server`), every Temporal service in one process. Keeps its state in the `temporal` and `temporal_visibility` databases of `postgres`; configuration in `infra/temporal/`. |
+| `temporal-schema` | One-shot `temporalio/admin-tools`: creates or upgrades Temporal's databases (`infra/temporal/setup-schema.sh`), then exits. `temporal` starts after it succeeds. |
+| `postgres` | `pgvector/pgvector:pg17`. Documents, chunks and vectors, record manager, pending uploads, conversations, streamed answer runs and their replay buffers; Temporal's two databases. |
+| `migrate` | Runs Alembic migrations, registers the Temporal namespace and writes its schedule (`python -m base_langchain_rag.db.migrate`), then exits. `api` and `worker` start after it succeeds. |
 
-`api`, `worker`, `scheduler` and `migrate` run one image built from `apps/backend/Dockerfile`, with different commands. Each reads only the settings it needs (`base_langchain_rag.settings`).
+`api`, `worker` and `migrate` run one image built from `apps/backend/Dockerfile`, with different commands. Each reads only the settings it needs (`base_langchain_rag.settings`).
 
-The stack is portable containers orchestrated with docker compose, on any Linux host with Docker ([`deployment.md`](deployment.md)); application code has no binding to a cloud provider, and PostgreSQL can be replaced by a managed one through configuration. The api runs as a single process: rate limits and running answers live in its memory ([Rate limits](#rate-limits), [Streaming](#streaming)).
+The stack is portable containers orchestrated with docker compose, on any Linux host with Docker ([`deployment.md`](deployment.md)); application code has no binding to a cloud provider, and PostgreSQL (the application's and Temporal's) can be replaced by a managed one through configuration. The api runs as a single process: rate limits and running answers live in its memory ([Rate limits](#rate-limits), [Streaming](#streaming)).
 
 **Why:** the same images run on a developer machine, in CI and on any host, so the local environment equals production and integration tests run against what ships. Scaling beyond one host would need another orchestrator, with the same images. Backups, TLS and host security are the operator's.
 
@@ -50,10 +51,10 @@ The stack is portable containers orchestrated with docker compose, on any Linux 
 | Service | Docker healthcheck |
 |---|---|
 | `caddy` | `GET :2020/healthz`, an internal listener |
-| `api` | `GET /healthz`: the process answers. `/readyz` checks the database, the broker, that every queue has a consumer (the worker is up) and that every scheduled Job ran in the last two intervals (the scheduler is up), and answers 503 `degraded` naming the failed checks. |
-| `worker`, `scheduler` | `python -m base_langchain_rag.<service>.healthcheck`: the heartbeat file is at most 60 s old (both beat only while connected to the broker) |
+| `api` | `GET /healthz`: the process answers. `/readyz` checks the database, Temporal's health check (`temporal`) and that a worker polls the task queue for workflows and for activities (`worker`), and answers 503 `degraded` naming the failed checks. |
+| `worker` | None. A worker that cannot poll shows in the api's `/readyz`; a fatal worker error (such as a missing namespace) ends the process, and Docker restarts it. |
+| `temporal` | `nc -z localhost 7233`: the frontend port accepts connections |
 | `postgres` | `pg_isready` |
-| `rabbitmq` | `rabbitmq-diagnostics check_running` and `check_port_connectivity` |
 
 ## Models
 
@@ -74,25 +75,22 @@ The stack is portable containers orchestrated with docker compose, on any Linux 
 
 **Why:** every chat scenario runs end to end on every push, with the real services and no AI credential or quota in CI. A deployment that sets the variable answers with fakes; the default, the warning and the visible model name guard against it.
 
-## Queues
+## Jobs
 
-All queues are quorum queues with a delivery limit and a dead-letter queue `<queue>.dlq`. Names state the origin of the job, and queue names come from one Python enum, so a typo is a type error. Jobs are published to the default exchange with the queue name as routing key; the `job-queues` policy dead-letters (at least once, delivery limit 5) to the `dead-letter` exchange, which routes each message to the DLQ of its queue. The scheduler queues have a single active consumer. The `scheduler-dead-letter-queues` policy expires dead letters of the scheduler queues after 7 days: a scheduled Job that expires unread is dead-lettered too, and nothing reads those queues.
+Work that runs outside a request is a Temporal workflow ([durable execution](https://docs.temporal.io/workflows)): its code only orders steps, and every effect is an activity that Temporal retries with the workflow's retry policy. Workflows and activities are in `base_langchain_rag.jobs`; the worker runs them all from one task queue, `base-langchain-rag`, in the namespace `TEMPORAL_NAMESPACE`.
 
-| Queue | Published by | Worker behaviour |
+| Workflow | Started by | Steps |
 |---|---|---|
-| `api.documents.ingest` | api (upload confirmed, Retry, Retry all failed, Replace); worker retries and reconciliation also republish here | Split, embed, index; `indexed` on success. Transient errors: republish with exponential backoff, then `failed`. Permanent errors: `failed`. Row not yet visible: retry after 2, 4, 8 s, then discard. Poison message: dead-lettered. |
-| `scheduler.documents.reconcile` | scheduler, every 15 minutes | Take the dead letters of `api.documents.ingest` and fail their Documents; fail stuck Documents out of attempts; republish the other stuck Documents. |
-| `scheduler.uploads.purge-expired` | scheduler, every 15 minutes | Delete expired Pending Uploads. |
+| `IngestDocument` (id `ingest-<document id>`) | api: upload confirmed, Retry, Retry all failed, Replace | `find_document` until the Document is visible, then `ingest_document` ([Ingestion](#ingestion)); after the last try, `fail_document` with the reason. |
+| `PurgeExpiredUploads` | the `purge-expired-uploads` schedule, every `PURGE_EXPIRED_INTERVAL_SECONDS` | `purge_expired_uploads`: delete expired Pending Uploads. |
 
-Queues, dead-letter queues and policies are declared in `infra/rabbitmq/definitions.json`, imported at broker start. Idempotency, liveness and job freshness: [Maintenance](#maintenance).
+* **Retries.** `find_document` is tried after 2, 4 and 8 seconds (FM-18), then the ingestion is discarded (FM-17). `ingest_document` is tried at most `INGEST_MAX_ATTEMPTS` times, each for `INGEST_TIMEOUT_SECONDS`, with exponential backoff from 10 seconds to at most 10 minutes (FM-13); a permanent failure is not retried (FM-14). `fail_document` is retried until the database answers (FM-15). A try whose worker died is given to the next worker when its timeout passes (FM-19).
+* **Starting an ingestion.** The api inserts or resets a Document in an open transaction, starts its `IngestDocument`, waits for Temporal to record it, then commits. If starting fails, the transaction rolls back and the user gets an error (FM-16). If the commit fails after starting, `find_document` never finds the Document and the workflow is discarded (FM-17). Starting replaces a running ingestion of the same Document (`TERMINATE_EXISTING`): Retry of a stuck Document never runs two at once.
+* **Schedule.** `migrate` writes the schedule at every start (created, or updated to the configured interval). Its overlap policy skips a run while the previous one runs, and its catch-up window is one interval, so runs never pile up while the worker is down.
+* **Recovery.** Temporal keeps every started workflow in PostgreSQL until it ends, so no ingestion is lost while the worker or the server restarts. If Temporal's databases are lost, Documents left `pending` or `processing` become retryable by the user after `DOCUMENTS_STUCK_AFTER_SECONDS` ([Document lifecycle](#document-lifecycle)); nothing repairs them on its own.
+* **Bookkeeping.** Temporal records each try and each scheduled run, and keeps closed workflows for 7 days (the namespace's retention). The Temporal UI (development override, `http://localhost:8080`) shows them.
 
-### Messages
-
-Publishers use publisher confirms and `mandatory=True`: a message that the broker refuses or cannot route raises an error instead of being lost. An `api.documents.ingest` body is JSON: `{"document_id": "<uuid>", "attempt": 1, "lookups": 0}`. `attempt` counts tries after transient failures and `lookups` counts searches for a Document that was not visible yet; both start at the values shown. A delayed job carries the header `x-opt-delivery-time` (epoch milliseconds, a 64-bit integer), which RabbitMQ 4.4 quorum queues honour natively. A scheduled Job's body is JSON: `{"idempotency_key": "<queue>:<slot start, ISO 8601>", "scheduled_at": "<slot start>"}`, and its message expires (`expiration`) after one interval. Consumers declare their queue passively, so a missing queue stops the service at start; a message is acked only after its handler's database work has committed. Each service holds one reconnecting connection (aio-pika's `RobustConnection`).
-
-**Publish before commit.** The api inserts a Document in an open transaction, publishes its ingest job, waits for the broker's confirm, then commits. If publishing fails, the transaction rolls back and the user gets an error. If the commit fails after publishing, the worker does not find the Document and discards the job after its lookups; if the job arrives before the commit is visible, those lookups find it.
-
-**Why:** ingestion calls a rate-limited model API and must run outside the request, with delayed retries and dead-lettering of poison messages; RabbitMQ 4.4 delays messages natively on quorum queues, and aio-pika keeps the services asyncio end to end. Confirms, `mandatory` and passive declarations make a lost or misrouted message an error, and publishing before the commit means no Document is left without a job and no job refers to a Document that was never committed. Delivery is at least once, so every consumer is idempotent.
+**Why:** ingestion calls a rate-limited model API and must run outside the request, with delayed retries; maintenance must run on a timetable without piling up. Temporal provides retries with backoff, timeouts, idempotent starts by workflow id, durable timers and schedules, which the project would otherwise build and test itself on a message broker (publisher confirms, dead-lettering, reconciliation of lost messages, idempotency keys of scheduled Jobs). The price is one more stateful service to operate and upgrade: a self-hosted Temporal Server with its own databases and schema tool. It runs in one process on the same PostgreSQL, so there is still one datastore to back up. The Python SDK is MIT-licensed and typed, and its time-skipping test server runs minutes of retries in a second.
 
 ## Uploads
 
@@ -116,7 +114,7 @@ Caddy refuses bodies over 6 MB before they reach the api.
 
 * The api parses the file with `markdown-it-py` (CommonMark) and finds `<script>` elements in raw HTML only, not in code blocks or inline code. Matching is case-insensitive and covers attributes and self-closing forms.
 * A file with scripts becomes a **Pending Upload**, and nothing is indexed. The response asks: "This file contains N `<script>` elements (lines …). They will be removed before upload. Continue?". An unclosed `<script>` extends to the end of the file under CommonMark rules, so the dialog states how many lines will be removed.
-* **Continue** stores only the sanitized text, on which the Fingerprint is computed. **Cancel**, or no answer within one hour, discards the Pending Upload; confirming an expired one is refused, and the scheduler purges them ([Maintenance](#maintenance)).
+* **Continue** stores only the sanitized text, on which the Fingerprint is computed. **Cancel**, or no answer within one hour, discards the Pending Upload; confirming an expired one is refused, and a scheduled workflow purges them ([Jobs](#jobs)).
 * The document view shows raw HTML as text, never rendered, which also neutralises `onerror` attributes, `<iframe>` and `javascript:` links.
 
 **Why:** executable content has no use in the product and never reaches storage, documentation examples in code stay untouched, and the user knows what is removed before it happens. The text-only viewer is defence in depth.
@@ -165,7 +163,7 @@ sequenceDiagram
   participant U as User
   participant A as api
   participant DB as postgres
-  participant Q as rabbitmq
+  participant T as temporal
   participant W as worker
   U->>A: upload file.md
   A->>A: validate, parse, find script elements
@@ -180,12 +178,12 @@ sequenceDiagram
   end
   A->>A: sanitize, fingerprint
   A->>DB: BEGIN, insert Document (pending)
-  A->>Q: publish api.documents.ingest (confirm)
+  A->>T: start IngestDocument (recorded)
   A->>DB: COMMIT
   A-->>U: Document pending
-  Q->>W: ingest job
+  T->>W: activity tasks
   W->>DB: split, embed, index, status indexed
-  W->>Q: ack
+  W->>T: activity completed
 ```
 
 The api checks an upload in this order, so a file gets the first refusal that applies: validation, script detection and removal, supported Markdown, the Fingerprint of the sanitized text (front matter included), Duplicate (refused before asking about scripts), same-name conflict, then the Pending Upload or the insert. The insert is `INSERT … ON CONFLICT (fingerprint) DO NOTHING`: a concurrent identical upload waits on the unique index, inserts nothing and is refused as a Duplicate (FM-07).
@@ -206,34 +204,17 @@ Upload, list, delete and a guided replace; Documents have no versions.
 
 ## Ingestion
 
-The worker (`base_langchain_rag.worker`) handles an ingest job in three steps:
+Each try of the `ingest_document` activity ([Jobs](#jobs)) has three steps:
 
-1. **Start.** One transaction moves the Document from `pending` (or `processing`, after a crash) to `processing` and counts the attempt in `ingest_attempts`. A Document that is `indexed` or `failed` is skipped; a Document that does not exist yet is looked for again after 2, 4 and 8 seconds, then the job is discarded.
+1. **Start.** One transaction moves the Document from `pending` (or `processing`, after a crash) to `processing`. A Document that is `indexed` or `failed`, or was deleted, is skipped.
 2. **Index.** The text is split into Chunks by LangChain's `MarkdownHeaderTextSplitter` and `RecursiveCharacterTextSplitter` (1,500 characters, no overlap; [Supported Markdown](#supported-markdown)), embedded with `gemini-embedding-001` in 768 dimensions ([Models](#models)) and written to `chunks` by `PGVectorStore` (with `content_tsv` for full-text search) through LangChain's indexing API (`index(..., cleanup="incremental")`) and `SQLRecordManager`, on the same PostgreSQL. A Chunk's id is derived from the SHA-256 of its text and metadata, and the record manager's group is the Document id, so indexing again writes nothing new. Chunk metadata: `document_id` (a column) and `heading_path`. Text with Markdown the splitter does not handle, or whose split would lose or change text, is refused before anything is embedded (FM-45).
 3. **Finish.** The Document becomes `indexed`, unless it was deleted or reset by Retry meanwhile.
 
-Text that cannot be split or a rejection of the content by Gemini (an HTTP client error other than 408 or 429) fails the Document at once. Any other error is transient: the job is published again with the next attempt number after an exponential backoff with jitter (10 s base, 10 min cap), and the Document fails after `INGEST_MAX_ATTEMPTS` attempts. The worker touches its heartbeat file only while its connection to the broker is up.
+Text that cannot be split or a rejection of the content by Gemini (an HTTP client error other than 408 or 429) fails the Document at once: the activity raises a non-retryable error whose message is the failure reason. Any other error is transient, and Temporal tries again as [Jobs](#jobs) describes.
 
 The splitter writes a Chunk's heading path (`Installation › Requirements`) from the headings it records; the headings are in the heading path, not in the embedded text, and a long one-line paragraph is cut in the middle of a sentence.
 
-**Why:** `PGVectorStore` keeps text, vectors and full-text search in the PostgreSQL that already holds the Documents, so there is one datastore to back up and migrate and deletions are transactional. LangChain's indexing API makes indexing again (a retry, a redelivery) idempotent and never leaves duplicate or orphan Chunks. `langchain-postgres` is still versioned 0.0.x, so its version is pinned and the integration is tested against a real PostgreSQL.
-
-## Maintenance
-
-The scheduler (`base_langchain_rag.scheduler`) runs one APScheduler timetable per scheduler queue, every `RECONCILE_INTERVAL_SECONDS` and `PURGE_EXPIRED_INTERVAL_SECONDS` (15 minutes by default). Slots are aligned on whole multiples of the interval since the Unix epoch, so any scheduler instance gives a slot the same idempotency key; each Job is also published at start for the current slot. A Job the broker does not confirm is logged and published again at the next slot (FM-51).
-
-The worker consumes the scheduler queues with prefetch 1 and handles a Job in one transaction:
-
-1. **Stale check.** A Job whose `scheduled_at` is more than one interval old is skipped (FM-23).
-2. **Claim.** The idempotency key is inserted into `job_runs`; if it is already there the Job has run and is skipped (FM-22).
-3. **Work.**
-   - *Reconcile.* Up to 100 dead letters of `api.documents.ingest` are taken from its DLQ: each one fails its Document if the Document is still `pending` or `processing` and has not changed status since the job died (RabbitMQ records the time in the `x-death` header, to the second). Then the Documents stuck in `pending` or `processing` for longer than `DOCUMENTS_STUCK_AFTER_SECONDS` fail if they used `INGEST_MAX_ATTEMPTS` attempts, and are otherwise republished to `api.documents.ingest` with their next attempt number and their stuck timer restarted (FM-21).
-   - *Purge expired.* Pending Uploads whose `expires_at` has passed are deleted.
-4. **Commit, then settle.** The dead letters are acked after the commit and the message after that. Any failure rolls the whole Job back, puts the dead letters back in the DLQ and requeues the message (FM-52).
-
-The scheduler has no database access: it only publishes. Its timetables use `coalesce=True` and a `misfire_grace_time` of one interval, and each message expires after one interval, so Jobs never pile up while the worker is down. The worker and the scheduler run no web server; their liveness is a heartbeat file, and the api's `/readyz` reports them through the queue consumers and `job_runs` ([Health](#health)). A new periodic need (data retention, re-indexing, a sync) becomes a new scheduler queue and worker handler.
-
-**Why:** some failures send no event (a lost ingest message, a failure the worker could not record, broker state lost in maintenance, Pending Uploads never confirmed), so something must compare expected and actual state on a schedule and repair it without a person. Deciding *when* is kept apart from doing the work, and every Job is safe under duplicates, concurrent workers, crashes and long outages.
+**Why:** `PGVectorStore` keeps text, vectors and full-text search in the PostgreSQL that already holds the Documents, so there is one datastore to back up and migrate and deletions are transactional. LangChain's indexing API makes indexing again (a retry, a try repeated after a crash) idempotent and never leaves duplicate or orphan Chunks. `langchain-postgres` is still versioned 0.0.x, so its version is pinned and the integration is tested against a real PostgreSQL.
 
 ## Documents api
 
@@ -246,7 +227,7 @@ Routes under `/api`, described in the OpenAPI document at `/api/openapi.json`. R
 | `GET /documents/{id}` | A Document with its text, front matter and the number of Answers citing it. |
 | `DELETE /documents/{id}` | Delete the Document, its Chunks and record-manager entries, and clear the excerpts of the Citations to it, in one transaction. |
 | `POST /documents/{id}/replace` | Delete the Document and upload a file in its place, in one transaction. |
-| `POST /documents/{id}/retry`, `POST /documents/retry-failed` | Queue failed (or stuck) Documents again. |
+| `POST /documents/{id}/retry`, `POST /documents/retry-failed` | Start the ingestion of failed (or stuck) Documents again. |
 | `POST /pending-uploads/{id}/confirm`, `DELETE /pending-uploads/{id}` | Store the Pending Upload without its scripts, or discard it. |
 | `GET /documents/{id}/passages/{chunk_id}` | Where a Chunk (a cited passage) lies in the Document's text: `start` and `end` in code points, and its heading path. The Chunk is found by its characters that are not whitespace (FM-46); `passage_not_found` (404) when it is not the Document's or its text is not there (FM-58). |
 | `GET /conversations` | The 50 most recently active Conversations that have a stored message, with their titles. |
@@ -261,7 +242,7 @@ Every request counts against per-IP [rate limits](#rate-limits). Each response c
 * Two scopes, in the `limits` notation (`30/minute`): `RATE_LIMIT_API` (default `600/minute`) for every route under `/api`; `RATE_LIMIT_UPLOADS` (default `30/minute`) for the routes that create or reset Documents and so lead to embedding calls (upload, replace, confirm a Pending Upload, retry, retry all failed), which also count against the first scope.
 * `/healthz`, `/readyz` and the OpenAPI document are not limited.
 * A refused request gets HTTP 429 with a `Retry-After` header and a message telling the user how long to wait (FM-31).
-* The client's address comes from `X-Forwarded-For`, set by Caddy, which ignores the incoming header by default. In the compose stack only Caddy, the worker and the scheduler reach the api, so uvicorn trusts the header from any peer (`FORWARDED_ALLOW_IPS=*`); the application default stays `127.0.0.1`. The api's port is never published beyond `127.0.0.1` ([`deployment.md`](deployment.md#configuration)).
+* The client's address comes from `X-Forwarded-For`, set by Caddy, which ignores the incoming header by default. In the compose stack only Caddy and the other services reach the api, so uvicorn trusts the header from any peer (`FORWARDED_ALLOW_IPS=*`); the application default stays `127.0.0.1`. The api's port is never published beyond `127.0.0.1` ([`deployment.md`](deployment.md#configuration)).
 
 **Why:** without authentication, one client must not exhaust the paid, rate-limited model quota or the api for everyone else. A small, MIT-licensed, maintained library in the api process needs no extra service for a single-instance stack, and its dependency is a typed callable tested without a server. Several api replicas would multiply the limit (shared storage would then be a configuration change plus a service), and clients behind one NAT share a limit.
 

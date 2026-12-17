@@ -22,8 +22,7 @@ async def test_readyz_reports_degraded_while_the_api_stays_alive() -> None:
         postgres_port=_closed_port(),
         postgres_password=SecretStr("unused"),
         google_api_key=SecretStr("unused"),
-        rabbitmq_port=1,
-        rabbitmq_password=SecretStr("unused"),
+        temporal_address="127.0.0.1:1",
         readiness_timeout_seconds=1,
     )
 

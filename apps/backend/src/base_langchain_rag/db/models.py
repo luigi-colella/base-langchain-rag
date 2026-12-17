@@ -120,7 +120,6 @@ class Document(Base):
             "(status = 'failed') = (failure_reason IS NOT NULL)",
             name="failure_reason_iff_failed",
         ),
-        CheckConstraint("ingest_attempts >= 0", name="ingest_attempts_not_negative"),
         CheckConstraint("size_bytes > 0", name="size_bytes_positive"),
     )
 
@@ -139,7 +138,6 @@ class Document(Base):
         server_default=DocumentStatus.PENDING.value,
     )
     failure_reason: Mapped[str | None] = mapped_column(Text)
-    ingest_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     status_changed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -344,15 +342,3 @@ class StreamEvent(Base):
     seq: Mapped[int] = mapped_column(Integer)
     event: Mapped[dict[str, Any]] = mapped_column(JSONB)
     created_at: Mapped[datetime] = _created_at()
-
-
-class JobRun(Base):
-    """A completed Job, keyed by its idempotency key (docs/architecture.md#maintenance)."""
-
-    __tablename__ = "job_runs"
-    __table_args__ = (Index("ix_job_runs_queue_completed_at", "queue", "completed_at"),)
-
-    idempotency_key: Mapped[str] = mapped_column(Text, primary_key=True)
-    queue: Mapped[str] = mapped_column(Text)
-    scheduled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    completed_at: Mapped[datetime] = _created_at()

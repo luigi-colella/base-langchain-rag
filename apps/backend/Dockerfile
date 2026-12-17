@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
-# One image for the api, worker, scheduler and migrate services (docs/architecture.md#services); the
-# compose file chooses the command:
-#   python -m base_langchain_rag.api         python -m base_langchain_rag.worker
-#   python -m base_langchain_rag.scheduler   python -m base_langchain_rag.db.migrate
+# One image for the api, worker and migrate services (docs/architecture.md#services); the compose
+# file chooses the command:
+#   python -m base_langchain_rag.api   python -m base_langchain_rag.worker
+#   python -m base_langchain_rag.db.migrate
 
 ARG PYTHON_VERSION=3.13
 

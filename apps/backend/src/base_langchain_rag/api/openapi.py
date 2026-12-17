@@ -24,7 +24,6 @@ def openapi_document() -> dict[str, Any]:
     """Return the OpenAPI document of the api's routes."""
     settings = ApiSettings(
         postgres_password=_PLACEHOLDER,
-        rabbitmq_password=_PLACEHOLDER,
         google_api_key=_PLACEHOLDER,
     )
     app = create_app(

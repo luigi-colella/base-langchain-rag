@@ -22,9 +22,9 @@ flowchart LR
   user([Browser]) -->|HTTPS| caddy[caddy]
   caddy -->|/api| api[api<br/>FastAPI + LangGraph]
   api --> pg[(postgres<br/>pgvector)]
-  api -->|api.documents.ingest| mq{{rabbitmq}}
-  scheduler[scheduler] -->|scheduler.*| mq
-  mq --> worker[worker]
+  api -->|start ingestion| temporal{{temporal}}
+  temporal -->|tasks, schedule| worker[worker]
+  temporal --> pg
   worker --> pg
   api --> gemini[[Gemini API]]
   worker --> gemini
@@ -38,7 +38,7 @@ Details: [`docs/architecture.md`](docs/architecture.md).
 | Backend | Python 3.13, FastAPI, LangChain, LangGraph, SQLAlchemy, Alembic |
 | Retrieval | PostgreSQL 17 + pgvector, hybrid search (vector + full-text) |
 | Models | Gemini via `langchain-google-genai` |
-| Messaging | RabbitMQ 4.4 (aio-pika), APScheduler |
+| Background jobs | Temporal (durable workflows and schedules) |
 | Frontend | React, TypeScript, Vite, Cloudscape |
 | Observability | LangSmith (optional), JSON logs, health endpoints |
 
@@ -48,9 +48,9 @@ Source code lives in `apps/` and `infra/`, documentation in `docs/` ([Repository
 
 | Path | Kind | Content |
 |---|---|---|
-| [`apps/backend/`](apps/backend/) | Source code | Python package `base_langchain_rag` (api, worker, scheduler, migrations) and its tests |
+| [`apps/backend/`](apps/backend/) | Source code | Python package `base_langchain_rag` (api, worker, jobs, migrations) and its tests |
 | [`apps/frontend/`](apps/frontend/) | Source code | React + TypeScript SPA, its unit, screenshot and end-to-end tests |
-| [`infra/`](infra/) | Source code | Caddy and RabbitMQ configuration mounted by the compose stack |
+| [`infra/`](infra/) | Source code | Caddy and Temporal configuration mounted by the compose stack |
 | [`docs/`](docs/) | Documentation | Architecture, development, glossary, failure modes, UI states, deployment, evaluations (see [Documentation](#documentation)) |
 | Root | Configuration | Compose files, `.env.example`, repository tooling (pre-commit), CI (`.github/`) |
 
@@ -59,17 +59,17 @@ Source code lives in `apps/` and `infra/`, documentation in `docs/` ([Repository
 Requirements: Docker Engine 25 or later with the Compose plugin, and a [Gemini API key](https://aistudio.google.com/apikey).
 
 ```bash
-cp .env.example .env              # set POSTGRES_PASSWORD, RABBITMQ_PASSWORD and GOOGLE_API_KEY
+cp .env.example .env              # set POSTGRES_PASSWORD and GOOGLE_API_KEY
 docker compose up -d --wait       # build, start, and wait until every service is healthy
-docker compose ps --all           # every service healthy; migrate exited (0)
-docker compose logs -f api worker scheduler
+docker compose ps --all           # every service up; temporal-schema and migrate exited (0)
+docker compose logs -f api worker temporal
 docker compose down               # stop and remove the containers; data volumes are kept
-docker compose down --volumes     # also delete the database and broker data
+docker compose down --volumes     # also delete the database, Temporal's state included
 ```
 
-The app is served on http://localhost (Caddy). `migrate` applies the database migrations and exits before the api and worker start.
+The app is served on http://localhost (Caddy). `migrate` applies the database migrations, sets up Temporal's namespace and schedule, and exits before the api and worker start.
 
-`compose.override.yaml` is read automatically and adds development conveniences, all bound to `127.0.0.1`: the api on port 8000 (`/api/docs`), Postgres on 5432 and RabbitMQ on 5672 with its management UI on http://localhost:15672. On a server, leave it out with `docker compose -f compose.yaml up -d --wait`.
+`compose.override.yaml` is read automatically and adds development conveniences, all bound to `127.0.0.1`: the api on port 8000 (`/api/docs`), Postgres on 5432, Temporal on 7233 and the Temporal UI on http://localhost:8080. On a server, leave it out with `docker compose -f compose.yaml up -d --wait`.
 
 ### Using the app
 
@@ -82,7 +82,7 @@ Each page has a help panel, in the drawer on the right, that explains its status
 
 ### Configuration
 
-Every setting is an environment variable read from `.env`; [`.env.example`](.env.example) lists them with their defaults. Required: `POSTGRES_PASSWORD`, `RABBITMQ_PASSWORD`, `GOOGLE_API_KEY` (not needed with `FAKE_AI_MODELS=true`, which end-to-end tests use). The most useful optional ones:
+Every setting is an environment variable read from `.env`; [`.env.example`](.env.example) lists them with their defaults. Required: `POSTGRES_PASSWORD`, `GOOGLE_API_KEY` (not needed with `FAKE_AI_MODELS=true`, which end-to-end tests use). The most useful optional ones:
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -96,7 +96,7 @@ Deploying, every variable, TLS, data use, backups, upgrades and security: [`docs
 
 ## Development
 
-Requirements: [uv](https://docs.astral.sh/uv/) (it installs Python 3.13), Node.js 24 or later with npm, git, and Docker (the backend tests start PostgreSQL and RabbitMQ with [testcontainers](https://testcontainers-python.readthedocs.io)).
+Requirements: [uv](https://docs.astral.sh/uv/) (it installs Python 3.13), Node.js 24 or later with npm, git, and Docker (the backend tests start PostgreSQL and Temporal with [testcontainers](https://testcontainers-python.readthedocs.io)).
 
 ### Setup
 

@@ -1,13 +1,11 @@
-"""Shared fixtures: real PostgreSQL and RabbitMQ (testcontainers) and clean environments."""
+"""Shared fixtures: real PostgreSQL and Temporal (testcontainers) and clean environments."""
 
 import asyncio
 import signal
 import uuid
 from collections.abc import AsyncGenerator, Iterator
 from contextlib import asynccontextmanager
-from pathlib import Path
 
-import aio_pika
 import httpx
 import pytest
 from alembic import command
@@ -15,22 +13,20 @@ from fastapi import FastAPI
 from pydantic import SecretStr
 from sqlalchemy import URL, text
 from sqlalchemy.ext.asyncio import create_async_engine
+from temporalio.client import Client
 from testcontainers.community.postgres import PostgresContainer
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.wait_strategies import LogMessageWaitStrategy
 
 from base_langchain_rag.db.migrate import alembic_config
-from base_langchain_rag.messaging.queues import Queue
-from base_langchain_rag.settings import BrokerSettings, DatabaseSettings
+from base_langchain_rag.jobs.temporal import register_namespace
+from base_langchain_rag.settings import DatabaseSettings, TemporalSettings
 
 POSTGRES_IMAGE = "pgvector/pgvector:pg17"
 """The image of the compose `postgres` service."""
 
-RABBITMQ_IMAGE = "rabbitmq:4.4-management"
-"""The image of the compose `rabbitmq` service."""
-
-RABBITMQ_CONFIGURATION = Path(__file__).parents[3] / "infra" / "rabbitmq"
-"""The topology, entrypoint and configuration that compose mounts into the broker."""
+TEMPORAL_DEV_IMAGE = "temporalio/temporal:1.10.2"
+"""The Temporal CLI, whose development server runs Temporal Server 1.32.3, as compose does."""
 
 SETTINGS_VARIABLES = (
     "POSTGRES_HOST",
@@ -38,16 +34,10 @@ SETTINGS_VARIABLES = (
     "POSTGRES_DB",
     "POSTGRES_USER",
     "POSTGRES_PASSWORD",
-    "RABBITMQ_HOST",
-    "RABBITMQ_PORT",
-    "RABBITMQ_VHOST",
-    "RABBITMQ_USER",
-    "RABBITMQ_PASSWORD",
-    "RABBITMQ_TIMEOUT_SECONDS",
+    "TEMPORAL_ADDRESS",
+    "TEMPORAL_NAMESPACE",
+    "TEMPORAL_TIMEOUT_SECONDS",
     "READINESS_TIMEOUT_SECONDS",
-    "HEARTBEAT_FILE",
-    "HEARTBEAT_INTERVAL_SECONDS",
-    "HEARTBEAT_MAX_AGE_SECONDS",
     "FORWARDED_ALLOW_IPS",
     "RATE_LIMIT_API",
     "RATE_LIMIT_UPLOADS",
@@ -56,7 +46,6 @@ SETTINGS_VARIABLES = (
     "INGEST_CONCURRENCY",
     "INGEST_MAX_ATTEMPTS",
     "INGEST_TIMEOUT_SECONDS",
-    "RECONCILE_INTERVAL_SECONDS",
     "PURGE_EXPIRED_INTERVAL_SECONDS",
     "CHAT_MODEL",
     "RETRIEVAL_MIN_SIMILARITY",
@@ -76,7 +65,6 @@ APPLICATION_TABLES = (
     "citations",
     "stream_runs",
     "stream_events",
-    "job_runs",
 )
 
 
@@ -167,49 +155,23 @@ async def serve(app: FastAPI) -> AsyncGenerator[httpx.AsyncClient]:
 
 
 @pytest.fixture(scope="session")
-def rabbitmq() -> Iterator[BrokerSettings]:
-    """Start RabbitMQ as compose does, with the versioned topology; yield its settings."""
+def temporal_server() -> Iterator[str]:
+    """Start Temporal's development server in a container; yield its address."""
     container = (
-        DockerContainer(RABBITMQ_IMAGE)
-        .with_env("RABBITMQ_USER", "test")
-        .with_env("RABBITMQ_PASSWORD", "test")
-        .with_volume_mapping(
-            RABBITMQ_CONFIGURATION / "entrypoint.sh",
-            "/etc/rabbitmq/base-langchain-rag-entrypoint.sh",
-        )
-        .with_volume_mapping(
-            RABBITMQ_CONFIGURATION / "definitions.json", "/etc/rabbitmq/definitions.json"
-        )
-        .with_volume_mapping(
-            RABBITMQ_CONFIGURATION / "rabbitmq.conf",
-            "/etc/rabbitmq/conf.d/20-base-langchain-rag.conf",
-        )
-        .with_kwargs(entrypoint=["bash", "/etc/rabbitmq/base-langchain-rag-entrypoint.sh"])
-        .with_command("rabbitmq-server")
-        .with_exposed_ports(5672)
-        .waiting_for(LogMessageWaitStrategy("Server startup complete").with_startup_timeout(180))
+        DockerContainer(TEMPORAL_DEV_IMAGE)
+        .with_command("server start-dev --ip 0.0.0.0 --headless")
+        .with_exposed_ports(7233)
+        .waiting_for(LogMessageWaitStrategy("Temporal Server:").with_startup_timeout(120))
     )
     with container:
-        yield BrokerSettings(
-            rabbitmq_host=container.get_container_host_ip(),
-            rabbitmq_port=container.get_exposed_port(5672),
-            rabbitmq_user="test",
-            rabbitmq_password=SecretStr("test"),
-        )
-
-
-async def purge_queues(broker: BrokerSettings) -> None:
-    """Empty every job queue and dead-letter queue."""
-    connection = await aio_pika.connect(broker.rabbitmq_url)
-    async with connection:
-        channel = await connection.channel()
-        for queue in Queue:
-            for name in (queue.value, queue.dead_letter_queue):
-                await (await channel.get_queue(name, ensure=True)).purge()
+        yield f"{container.get_container_host_ip()}:{container.get_exposed_port(7233)}"
 
 
 @pytest.fixture
-async def broker(rabbitmq: BrokerSettings) -> BrokerSettings:
-    """Return the session's RabbitMQ with every queue emptied."""
-    await purge_queues(rabbitmq)
-    return rabbitmq
+async def temporal(temporal_server: str) -> TemporalSettings:
+    """Register a namespace of the test's own on the server; return its settings."""
+    settings = TemporalSettings(
+        temporal_address=temporal_server, temporal_namespace=f"test-{uuid.uuid4().hex}"
+    )
+    await register_namespace(await Client.connect(temporal_server), settings.temporal_namespace)
+    return settings

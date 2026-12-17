@@ -24,7 +24,6 @@ APPLICATION_TABLES = {
     "citations",
     "stream_runs",
     "stream_events",
-    "job_runs",
 }
 
 

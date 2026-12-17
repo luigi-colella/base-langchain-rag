@@ -15,20 +15,15 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from base_langchain_rag.api.conversations import conversations_router
 from base_langchain_rag.api.documents import library_router, passages_router
 from base_langchain_rag.api.errors import install_error_handlers
-from base_langchain_rag.api.health import (
-    ReadinessCheck,
-    database_check,
-    health_router,
-    scheduled_jobs_check,
-)
+from base_langchain_rag.api.health import ReadinessCheck, database_check, health_router
 from base_langchain_rag.api.rate_limit import RateLimit, rate_limiter
 from base_langchain_rag.clock import Clock, utc_now
 from base_langchain_rag.fake_models import FAKE_CHAT_MODEL_NAME, FakeChatModel, fake_embeddings
 from base_langchain_rag.ingestion.embeddings import gemini_embeddings
+from base_langchain_rag.jobs.publisher import IngestPublisher
+from base_langchain_rag.jobs.temporal import Temporal, TemporalIngestPublisher
 from base_langchain_rag.library.service import Library
 from base_langchain_rag.logs import RequestIdMiddleware
-from base_langchain_rag.messaging.publisher import IngestPublisher
-from base_langchain_rag.messaging.rabbitmq import RabbitIngestPublisher, RabbitMQ
 from base_langchain_rag.rag.conversations import Conversations
 from base_langchain_rag.rag.graph import build_rag_graph
 from base_langchain_rag.rag.retrieval import ChunkRetriever
@@ -79,9 +74,9 @@ def create_app(
 ) -> FastAPI:
     """Build the application; its connections are closed at shutdown.
 
-    `/readyz` checks the database and that the scheduled Jobs run. Ingest jobs go to RabbitMQ,
-    and `/readyz` then also checks the broker and that the worker consumes every queue, unless
-    `publisher` replaces it (tests). Questions are answered by `settings.chat_model`, built
+    `/readyz` checks the database. Ingestion is started on Temporal, and `/readyz` then also
+    checks Temporal and that a worker polls its task queue, unless `publisher` replaces it
+    (tests). Questions are answered by `settings.chat_model`, built
     here so that a wrong model setting stops the api at start, unless `chat_model` replaces it;
     `embeddings` replaces the Gemini embeddings. With `FAKE_AI_MODELS` both are deterministic
     fakes, whatever is passed (docs/architecture.md#fake-models). The `Conversations` service is
@@ -99,13 +94,11 @@ def create_app(
     if embeddings is None:
         embeddings = gemini_embeddings(settings.gemini_api_key)
     checks: dict[str, ReadinessCheck] = {"database": database_check(engine)}
-    broker: RabbitMQ | None = None
     if publisher is None:
-        broker = RabbitMQ(settings.rabbitmq_url, timeout_seconds=settings.rabbitmq_timeout_seconds)
-        publisher = RabbitIngestPublisher(broker)
-        checks["broker"] = broker.check
-        checks["consumers"] = broker.check_consumers
-    checks["scheduled_jobs"] = scheduled_jobs_check(engine, settings.intervals, clock, clock())
+        temporal = Temporal(settings)
+        publisher = TemporalIngestPublisher(temporal, settings)
+        checks["temporal"] = temporal.check
+        checks["worker"] = temporal.check_worker
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     library = Library(
         sessions,
@@ -133,8 +126,6 @@ def create_app(
         await threads.recover()
         yield
         await threads.close()
-        if broker is not None:
-            await broker.close()
         await engine.dispose()
 
     app = FastAPI(

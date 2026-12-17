@@ -16,7 +16,6 @@ SERVICES = [ApiSettings, WorkerSettings]
 @pytest.fixture(autouse=True)
 def _passwords(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("POSTGRES_PASSWORD", "db-secret")
-    monkeypatch.setenv("RABBITMQ_PASSWORD", "mq-secret")
 
 
 @pytest.mark.parametrize("service", SERVICES)

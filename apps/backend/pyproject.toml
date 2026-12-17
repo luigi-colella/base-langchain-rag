@@ -4,9 +4,7 @@ version = "0.1.0"
 description = "Ask questions about uploaded Markdown documents, answered by a two-step RAG pipeline with validated citations"
 requires-python = ">=3.13,<3.14"
 dependencies = [
-    "aio-pika>=10.2.3",
     "alembic>=1.20.1",
-    "apscheduler>=3.11,<4",
     "asyncpg>=0.32.0",
     "fastapi>=0.165.1",
     "langchain>=1.5.2",
@@ -25,6 +23,7 @@ dependencies = [
     "python-multipart>=0.0.34",
     "pyyaml>=6.0.4",
     "sqlalchemy[asyncio]>=2.1.10",
+    "temporalio>=1.38.0",
     "uvicorn[standard]>=0.55.0",
 ]
 
