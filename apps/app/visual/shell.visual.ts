@@ -1,4 +1,4 @@
-import { aDocument } from '../tests/fakeApi.ts'
+import { aDocument } from '../test/client/fakeApi.ts'
 import { expect, screenshot, test } from './fixtures.ts'
 
 const CONVERSATIONS = [

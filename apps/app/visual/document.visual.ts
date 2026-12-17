@@ -1,4 +1,4 @@
-import { aDocument, refusal, type FakeApi } from '../tests/fakeApi.ts'
+import { aDocument, refusal, type FakeApi } from '../test/client/fakeApi.ts'
 import { expect, screenshot, test, unanswered } from './fixtures.ts'
 
 const CHUNK = '30000000-0000-4000-8000-000000000001'

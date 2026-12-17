@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { aDocument, refusal, type FakeApi } from '../tests/fakeApi.ts'
+import { aDocument, refusal, type FakeApi } from '../test/client/fakeApi.ts'
 import { expect, screenshot, test } from './fixtures.ts'
 
 const HANDBOOK = '# Handbook\n\nThe office opens at nine.\n'

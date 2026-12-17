@@ -1,5 +1,5 @@
-import { aDocument } from '../tests/fakeApi.ts'
-import { aCitation, aDeletedCitation } from '../tests/fakeThreads.ts'
+import { aDocument } from '../test/client/fakeApi.ts'
+import { aCitation, aDeletedCitation } from '../test/client/fakeChat.ts'
 import { answer, ask, expect, screenshot, test } from './fixtures.ts'
 
 // Flows of the chat: a screenshot after every step (docs/ui-states.md).
@@ -9,8 +9,8 @@ const QUESTION = 'When does the Lisbon office open?'
 const CHUNK = '30000000-0000-4000-8000-000000000001'
 
 test('UT-11 a question is answered, and no other is sent meanwhile', async ({ page, api }) => {
-  api.threads.hold()
-  api.threads.answerWith({ kind: 'answer', text: 'It opens at nine [1].', citations: [aCitation()] })
+  api.chat.hold()
+  api.chat.answerWith({ kind: 'answer', text: 'It opens at nine [1].', citations: [aCitation()] })
   await page.goto(`/chat/${CONVERSATION}`)
   await expect(page.getByText('Ask a question about your documents', { exact: true })).toBeVisible()
 
@@ -20,7 +20,7 @@ test('UT-11 a question is answered, and no other is sent meanwhile', async ({ pa
   await screenshot(page, 'UT-11-1-generating')
 
   api.conversations = [{ id: CONVERSATION, title: QUESTION, created_at: '2026-12-06T09:00:00Z', updated_at: '2026-12-06T09:05:00Z' }]
-  api.threads.resume()
+  api.chat.resume()
   await expect(answer(page).getByText('Supported', { exact: true })).toBeVisible()
   // Listed in the navigation, which a mobile viewport keeps closed.
   await expect(page.getByRole('heading', { level: 1, name: QUESTION })).toBeVisible()
@@ -40,7 +40,7 @@ test('UT-12 a citation opens its passage in the Document, and Back returns to th
     start,
     end: start + 'The Lisbon office opens at nine.'.length,
   })
-  api.threads.seed(CONVERSATION, [
+  api.chat.seed(CONVERSATION, [
     {
       question: QUESTION,
       answer: 'It opens at nine [1].',
@@ -63,10 +63,10 @@ test('UT-12 a citation opens its passage in the Document, and Back returns to th
 })
 
 test('UT-13 an answer citing a deleted document is asked again', async ({ page, api }) => {
-  api.threads.seed(CONVERSATION, [
+  api.chat.seed(CONVERSATION, [
     { question: QUESTION, answer: 'It opens at nine [1].', info: { citations: [aDeletedCitation()] } },
   ])
-  api.threads.answerWith({ kind: 'answer', text: 'Not found in your documents.', status: 'not_found', modelName: null })
+  api.chat.answerWith({ kind: 'answer', text: 'Not found in your documents.', status: 'not_found', modelName: null })
   await page.goto(`/chat/${CONVERSATION}`)
   await expect(page.getByText('This answer cites a deleted document')).toBeVisible()
   await screenshot(page, 'UT-13-1-cites-deleted')
@@ -78,7 +78,7 @@ test('UT-13 an answer citing a deleted document is asked again', async ({ page, 
 
 test('UT-14 a conversation is deleted, and its old link says so', async ({ page, api }) => {
   api.conversations = [{ id: CONVERSATION, title: QUESTION, created_at: '2026-12-06T09:00:00Z', updated_at: '2026-12-06T09:05:00Z' }]
-  api.threads.seed(CONVERSATION, [{ question: QUESTION, answer: 'At nine.' }])
+  api.chat.seed(CONVERSATION, [{ question: QUESTION, answer: 'At nine.' }])
   await page.goto(`/chat/${CONVERSATION}`)
   await expect(page.getByRole('heading', { level: 1, name: QUESTION })).toBeVisible()
 

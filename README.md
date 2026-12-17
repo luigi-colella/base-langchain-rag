@@ -44,13 +44,12 @@ Details: [`docs/architecture.md`](docs/architecture.md).
 
 ## Repository layout
 
-Source code lives in `apps/` and `infra/`, documentation in `docs/` ([Repository layout and tools](docs/development.md#repository-layout-and-tools)).
+Source code lives in `apps/`, documentation in `docs/` ([Repository layout and tools](docs/development.md#repository-layout-and-tools)).
 
 | Path | Kind | Content |
 |---|---|---|
 | [`apps/backend/`](apps/backend/) | Source code | Python package `base_langchain_rag` (api, worker, scheduler, migrations) and its tests |
 | [`apps/frontend/`](apps/frontend/) | Source code | React + TypeScript SPA, its unit, screenshot and end-to-end tests |
-| [`infra/`](infra/) | Source code | Caddy and RabbitMQ configuration mounted by the compose stack |
 | [`docs/`](docs/) | Documentation | Architecture, development, glossary, failure modes, UI states, deployment, evaluations (see [Documentation](#documentation)) |
 | Root | Configuration | Compose files, `.env.example`, repository tooling (pre-commit), CI (`.github/`) |
 

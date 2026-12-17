@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test as guarded } from '../playwright/guard.ts'
-import { FakeApi } from '../tests/fakeApi.ts'
+import { FakeApi } from '../test/client/fakeApi.ts'
 import { serveApp } from './server.ts'
 
 /**

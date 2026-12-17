@@ -20,7 +20,9 @@ export default defineConfig({
         test: {
           name: 'client',
           environment: 'jsdom',
-          include: ['test/client/**/*.test.{ts,tsx}'],
+          // The repository checks (documentation links) run here too: they read files only.
+          include: ['test/client/**/*.test.{ts,tsx}', 'test/*.test.ts'],
+          setupFiles: ['test/client/setup.ts'],
         },
       },
     ],
