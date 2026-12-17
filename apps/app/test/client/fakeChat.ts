@@ -221,6 +221,13 @@ export class FakeChat {
     return new Response(null, { status: 204 })
   }
 
+  /** Send an event of a run that no client asked for into the Conversation's latest run. */
+  publishStray(conversationId: string): void {
+    const conversation = this.conversation(conversationId)
+    const stray: Run = { runId: newId(), questionId: newId(), answerId: newId(), question: '', startedAt: CREATED_AT }
+    this.publish(conversation, stray, [{ type: 'token', data: { run_id: stray.runId, message_id: stray.answerId, text: 'Stray ' } }])
+  }
+
   /** End the open event streams of a Conversation, as a dropped connection does (FM-33). */
   dropStreams(conversationId: string): void {
     for (const close of this.conversation(conversationId).closers) {
@@ -364,6 +371,8 @@ export class FakeChat {
         }
         conversation.closers.add(close)
         signal.addEventListener('abort', close)
+        // The api's keep-alive comment.
+        controller.enqueue(encoder.encode(': \n\n'))
         flush()
       },
       cancel: () => {

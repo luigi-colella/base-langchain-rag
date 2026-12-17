@@ -28,6 +28,22 @@ describe('an answer being written', () => {
     expect(screen.getAllByRole('group', { name: 'Your question' })).toHaveLength(2)
   })
 
+  test('ignores the events of a run it does not follow', async () => {
+    const api = new FakeApi()
+    api.chat.seed(CONVERSATION, [])
+    api.chat.hold()
+    await askedElsewhere(api, CONVERSATION, 'When does it open?')
+    renderApp(api, `/chat/${CONVERSATION}`)
+    expect(await screen.findByText('Generating an answer')).toBeInTheDocument()
+
+    api.chat.publishStray(CONVERSATION)
+    api.chat.resume()
+
+    const answer = await answered()
+    expect(answer.getByText('It opens at nine [1].')).toBeInTheDocument()
+    expect(screen.queryByText(/Stray/)).not.toBeInTheDocument()
+  })
+
   test('shows the signals of an answer that arrive without text', async () => {
     const api = new FakeApi()
     api.chat.hold('before-signals')

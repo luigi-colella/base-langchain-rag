@@ -63,11 +63,17 @@ export function useConversationStream(conversationId: string) {
       setLive(null)
       setUnanswered(message === null ? null : { question, message })
     }
-    /** Handle an event of the run; the stream replays the run's events after a reconnection. */
+    /**
+     * Handle an event of the run. A new stream replays the latest run's events, which may be an
+     * earlier run's, and replays the run after a reconnection: only this run's events count.
+     */
     const on = <Type extends keyof ChatEvents>(type: Type, handle: (data: ChatEvents[Type]) => void) => {
       source.addEventListener(type, (event: Event) => {
         if (event instanceof MessageEvent) {
-          handle(JSON.parse(String(event.data)) as ChatEvents[Type])
+          const data = JSON.parse(String(event.data)) as ChatEvents[Type]
+          if (data.run_id === runId) {
+            handle(data)
+          }
         } else if (source.readyState === EventSource.CLOSED) {
           // The EventSource's own `error`, without data: the api refused the stream or its
           // reconnection, as for a Conversation deleted meanwhile (FM-64).

@@ -80,18 +80,20 @@ export class FakeEventSource extends EventTarget {
 
   private dispatch(block: string): void {
     const fields = new Map(
-      block.split('\n').map((line) => {
-        const colon = line.indexOf(':')
-        return [line.slice(0, colon), line.slice(colon + 1).trimStart()] as const
-      }),
+      block
+        .split('\n')
+        // Comments, such as keep-alives.
+        .filter((line) => !line.startsWith(':'))
+        .map((line) => {
+          const colon = line.indexOf(':')
+          return [line.slice(0, colon), line.slice(colon + 1).trimStart()] as const
+        }),
     )
     this.lastEventId = fields.get('id') ?? this.lastEventId
-    if (this.readyState !== FakeEventSource.CLOSED) {
-      const event = new MessageEvent(fields.get('event') ?? 'message', {
-        data: fields.get('data') ?? '',
-        lastEventId: this.lastEventId,
-      })
-      this.dispatchEvent(event)
+    const data = fields.get('data')
+    // A block without data, such as a keep-alive, is no event.
+    if (data !== undefined && this.readyState !== FakeEventSource.CLOSED) {
+      this.dispatchEvent(new MessageEvent(fields.get('event') ?? 'message', { data, lastEventId: this.lastEventId }))
     }
   }
 }
