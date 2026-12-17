@@ -8,8 +8,6 @@ export class FakeEventSource extends EventTarget {
   static readonly CONNECTING = 0
   static readonly OPEN = 1
   static readonly CLOSED = 2
-  /** Every source opened, newest last. */
-  static readonly opened: FakeEventSource[] = []
 
   readonly url: string
   readyState = FakeEventSource.CONNECTING
@@ -19,7 +17,6 @@ export class FakeEventSource extends EventTarget {
   constructor(url: string | URL) {
     super()
     this.url = new URL(url, window.location.origin).href
-    FakeEventSource.opened.push(this)
     void this.connect()
   }
 

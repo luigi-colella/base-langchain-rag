@@ -1,35 +1,29 @@
 import { screen } from '@testing-library/react'
-import { expect, test, vi } from 'vitest'
-import { request } from '../../../src/client/api/client.ts'
+import { expect, test } from 'vitest'
 import { askedElsewhere } from '../chat/page.ts'
 import { FakeApi, json, refusal } from '../fakeApi.ts'
-import { renderApp } from '../render.tsx'
+import { renderApp, requestAnswered } from '../render.tsx'
 
 // FM-57: the browser cannot reach the api, or gets an answer that is not one of its refusals.
 
-function answering(response: Response | Error) {
-  vi.stubGlobal('fetch', () => (response instanceof Error ? Promise.reject(response) : Promise.resolve(response)))
-  return request('GET', '/api/documents')
-}
-
 test('explains a response that is not a refusal of the api', async () => {
-  await expect(answering(new Response('<html>Bad gateway</html>', { status: 502 }))).rejects.toMatchObject({
+  await expect(requestAnswered(new Response('<html>Bad gateway</html>', { status: 502 }))).rejects.toMatchObject({
     status: 502,
     code: 'unexpected_response',
     message: 'The request failed (HTTP 502). Please try again.',
   })
-  await expect(answering(json(['not', 'an', 'error body'], 500))).rejects.toMatchObject({ code: 'unexpected_response' })
+  await expect(requestAnswered(json(['not', 'an', 'error body'], 500))).rejects.toMatchObject({ code: 'unexpected_response' })
 })
 
 test('explains a body refused by a proxy for its size', async () => {
-  await expect(answering(new Response(null, { status: 413 }))).rejects.toMatchObject({
+  await expect(requestAnswered(new Response(null, { status: 413 }))).rejects.toMatchObject({
     status: 413,
     message: 'File exceeds 5 MB',
   })
 })
 
 test('says when the service cannot be reached', async () => {
-  await expect(answering(new TypeError('Failed to fetch'))).rejects.toMatchObject({
+  await expect(requestAnswered(new TypeError('Failed to fetch'))).rejects.toMatchObject({
     status: 0,
     code: 'unreachable',
     message: 'The service could not be reached. Check your connection and try again.',

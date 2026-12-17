@@ -16,7 +16,8 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 const NodeFormData = (await new Response(new URLSearchParams()).formData()).constructor
 Object.assign(globalThis, { File: NodeFile, FormData: NodeFormData })
 
-// The chat page is loaded on demand: its first render waits for the module to be imported.
+// Under coverage, beside the server tests, a page can take more than Testing Library's default
+// second to render: a slow machine must not fail a test.
 configure({ asyncUtilTimeout: 10_000 })
 
 afterEach(() => {

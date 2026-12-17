@@ -77,7 +77,7 @@ export async function confirmDeletion() {
 export async function newConversationOpened(previous: string): Promise<void> {
   await waitFor(() => {
     expect(window.location.pathname).toMatch(/^\/chat\/[0-9a-f-]{36}$/)
+    expect(window.location.pathname).not.toBe(`/chat/${previous}`)
   })
-  expect(window.location.pathname).not.toBe(`/chat/${previous}`)
   expect(await screen.findByText('Ask a question about your documents')).toBeInTheDocument()
 }
