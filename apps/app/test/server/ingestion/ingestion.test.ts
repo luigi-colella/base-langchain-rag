@@ -80,6 +80,15 @@ describe('IngestProcessor', () => {
   })
 })
 
+describe('chunkId', () => {
+  it('is a version 5 UUID, the same for the same Chunk', () => {
+    const id = chunkId('4f1c3b5e-2d6a-4c8b-9e7f-1a2b3c4d5e6f', 0, 'Text.')
+    expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u)
+    expect(chunkId('4f1c3b5e-2d6a-4c8b-9e7f-1a2b3c4d5e6f', 0, 'Text.')).toBe(id)
+    expect(chunkId('4f1c3b5e-2d6a-4c8b-9e7f-1a2b3c4d5e6f', 1, 'Text.')).not.toBe(id)
+  })
+})
+
 describe('vectorLiteral', () => {
   it('writes the text form of pgvector', () => {
     expect(vectorLiteral([0.5, -1, 2])).toBe('[0.5,-1,2]')

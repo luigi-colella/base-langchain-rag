@@ -271,6 +271,10 @@ export class DocumentsService {
       scripts: prepared.scripts,
     }
     await this.cache.set(pendingUploadKey(pending.id), pending, PENDING_UPLOAD_LIFETIME_MS)
+    // The cache drops a write while Redis is unreachable: the user would confirm nothing.
+    if ((await this.cache.get(pendingUploadKey(pending.id))) === undefined) {
+      throw Refusal.databaseError()
+    }
     return {
       id: pending.id,
       file_name: pending.file_name,

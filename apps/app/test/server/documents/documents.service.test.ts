@@ -167,3 +167,12 @@ describe('storing', () => {
     expect(NOT_QUEUED_REASON).toContain('Retry')
   })
 })
+
+describe('Pending Uploads', () => {
+  it('refuses the upload when the cache drops the Pending Upload', async () => {
+    library.cache.set = <T>(_key: string, value: T) => Promise.resolve(value)
+    const refused = await library.upload('page.md', '# Page\n\n<script>x</script>\n')
+    expect(refused.status).toBe(503)
+    expect((refused.body as { code: string }).code).toBe('database_error')
+  })
+})
