@@ -33,9 +33,7 @@ function tested(): Map<string, string[]> {
   return ids
 }
 
-// The catalogue still names the screenshot tests of the client it replaces until the
-// documentation is rewritten for the monolith: the check waits for it.
-describe.skipIf(!readFileSync(CATALOGUE, 'utf8').includes(VISUAL_PATH))('the UI catalogue', () => {
+describe('the UI catalogue', () => {
   test('every state and flow of the UI catalogue has one screenshot test, in the file its row names', () => {
     const tests = tested()
 
