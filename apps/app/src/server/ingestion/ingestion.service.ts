@@ -15,13 +15,10 @@ import { UnrecoverableError } from 'bullmq'
 import { DataSource, In, type EntityManager } from 'typeorm'
 import type { Environment } from '../config/environment.js'
 import { ChunkEntity } from '../database/entities/chunk.entity.js'
-import type { DocumentStatus } from '../../shared/api.js'
-import { DocumentEntity } from '../database/entities/document.entity.js'
+import { DocumentEntity, IN_INGESTION } from '../database/entities/document.entity.js'
 import { permanentFailureReason } from './failures.js'
 import { withTimeout } from './ingest-queue.js'
 import { type ChunkRow, Indexer } from './indexer.js'
-
-const IN_INGESTION: DocumentStatus[] = ['pending', 'processing']
 
 interface Started {
   content: string

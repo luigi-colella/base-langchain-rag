@@ -8,7 +8,7 @@ import type { App } from 'supertest/types.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { HealthController } from '../../../src/server/health/health.controller.js'
 import { RedisHealthIndicator } from '../../../src/server/health/redis.health.js'
-import { INGEST_QUEUE } from '../../../src/server/ingestion/ingestion.module.js'
+import { INGEST_QUEUE } from '../../../src/server/ingestion/ingest-queue.js'
 
 /** An app with the health routes, PostgreSQL and Redis replaced by fakes. */
 async function healthApp(database: () => Promise<void>, getJobCounts: () => Promise<unknown>) {

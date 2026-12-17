@@ -2,7 +2,7 @@ import { InjectQueue } from '@nestjs/bullmq'
 import { Injectable } from '@nestjs/common'
 import { HealthIndicatorService } from '@nestjs/terminus'
 import type { Queue } from 'bullmq'
-import { INGEST_QUEUE } from '../ingestion/ingestion.module.js'
+import { INGEST_QUEUE } from '../ingestion/ingest-queue.js'
 
 /** Redis answers: the ingest queue can read its waiting jobs. */
 @Injectable()

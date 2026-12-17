@@ -12,12 +12,12 @@ import { ConfigService } from '@nestjs/config'
 import type { Cache } from 'cache-manager'
 import { randomUUID } from 'node:crypto'
 import { DataSource, type EntityManager, Not, type QueryDeepPartialEntity, QueryFailedError } from 'typeorm'
-import type { DocumentDetails, DocumentStatus, DocumentSummary, ExistingDocument, Passage, PendingUpload, ScriptElement } from '../../shared/api.js'
+import type { DocumentDetails, DocumentSummary, ExistingDocument, Passage, PendingUpload, ScriptElement } from '../../shared/api.js'
 import { Refusal } from '../common/api-error.js'
 import type { Environment } from '../config/environment.js'
 import { ChunkEntity } from '../database/entities/chunk.entity.js'
 import { CitationEntity } from '../database/entities/citation.entity.js'
-import { DocumentEntity } from '../database/entities/document.entity.js'
+import { DocumentEntity, IN_INGESTION } from '../database/entities/document.entity.js'
 import { NOT_QUEUED_REASON } from '../ingestion/failures.js'
 import { IngestQueue } from '../ingestion/ingest-queue.js'
 import { FINGERPRINT_VERSION } from '../markdown/fingerprint.js'
@@ -27,8 +27,6 @@ import { decodeUpload } from './validation.js'
 
 /** How long a Pending Upload waits for confirmation (docs/architecture.md#scripts). */
 export const PENDING_UPLOAD_LIFETIME_MS = 60 * 60 * 1000
-
-const IN_INGESTION: DocumentStatus[] = ['pending', 'processing']
 
 /** PostgreSQL's error code for a unique constraint violation. */
 const UNIQUE_VIOLATION = '23505'

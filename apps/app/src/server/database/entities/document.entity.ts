@@ -1,6 +1,9 @@
 import { Column, CreateDateColumn, Entity, PrimaryColumn } from 'typeorm'
 import type { DocumentStatus } from '../../../shared/api.js'
 
+/** The statuses of a Document that ingestion has not finished with. */
+export const IN_INGESTION: readonly DocumentStatus[] = ['pending', 'processing']
+
 /**
  * A Markdown file accepted into the Library, stored as sanitized text. The column defaults are
  * the migration's: a property left undefined is inserted as `DEFAULT`.

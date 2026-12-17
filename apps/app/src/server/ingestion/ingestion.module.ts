@@ -7,8 +7,6 @@ import { IngestProcessor } from './ingest.processor.js'
 import { IngestionService } from './ingestion.service.js'
 import { Indexer } from './indexer.js'
 
-export { INGEST_QUEUE }
-
 @Module({
   imports: [BullModule.registerQueue({ name: INGEST_QUEUE }), AiModule],
   providers: [IngestQueue, IngestProcessor, IngestionService, Indexer],
