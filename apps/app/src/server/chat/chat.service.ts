@@ -16,12 +16,18 @@ import {
   CONVERSATION_DELETING,
   ConversationsService,
 } from '../conversations/conversations.service.js'
-import type { Citation, ConversationMessages } from '../conversations/dto/conversation.dto.js'
 import type { AnswerStreamEvent, GraphAnswer, RagGraph } from '../rag/graph.js'
 import { isQuotaExhausted } from '../rag/quota.js'
 import { RAG_GRAPH } from '../rag/rag.module.js'
-import type { ChatEvent, ChatEventData, ChatEventType, RunErrorCode } from './dto/chat-event.dto.js'
-import type { AcceptedQuestion } from './dto/question.dto.js'
+import type {
+  AcceptedQuestion,
+  ChatEvent,
+  ChatEventData,
+  ChatEventType,
+  Citation,
+  ConversationMessages,
+  RunErrorCode,
+} from '../../shared/api.js'
 
 /** Time an Answer may take before its run fails (FM-54). */
 export const RUN_TIMEOUT_MS = 180_000

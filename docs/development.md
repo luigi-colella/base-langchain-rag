@@ -34,7 +34,8 @@ Every committed file is in English: code, UI text, documentation, `AGENTS.md`, c
 ```
 apps/app/
   src/server/   NestJS modules: config, documents, ingestion, rag, conversations, chat, health
-  src/client/   React + Cloudscape SPA; api/ holds the generated OpenAPI document and types
+  src/client/   React + Cloudscape SPA; api/client.ts calls the api
+  src/shared/   The API's types, used by both
   test/         Vitest: server/, client/, failure_modes/, integration/ (testcontainers)
   visual/ e2e/  Playwright: screenshot tests, end-to-end tests
 infra/caddy/    Caddyfile of the caddy service
@@ -44,7 +45,7 @@ docs/           Documentation
 The root holds only repository-wide configuration: the compose files, `.env.example`, the repository tooling (`pyproject.toml` and `uv.lock` for pre-commit, `.pre-commit-config.yaml`), `.claude/settings.json` ([NestJS agent skills](#nestjs-agent-skills)) and `.github/`.
 
 * One Node.js project (Node 22, npm, one lockfile) for server and client: NestJS with TypeScript in strict mode, ESM; Vite for the client; ESLint; LangChain.js and LangGraph for the RAG.
-* The client's API types are generated from the server's OpenAPI document and never edited by hand ([API client](architecture.md#api-client)).
+* Server and client share the API's types from `src/shared/` instead of generating them ([Shared API types](architecture.md#shared-api-types)).
 
 **Why:** one pull request changes a route and its client together, with one toolchain, one dependency tree and one test runner, so they cannot drift apart unnoticed.
 
@@ -56,7 +57,7 @@ The root holds only repository-wide configuration: the compose files, `.env.exam
 
 ## Tests
 
-* **Coverage.** 100% of lines, branches, functions and statements, server and client, with Vitest's v8 provider (`apps/app/vitest.config.ts`). Only bootstrap glue (`main.ts`, the OpenAPI script, the client's `main.tsx`) and generated types are excluded.
+* **Coverage.** 100% of lines, branches, functions and statements, server and client, with Vitest's v8 provider (`apps/app/vitest.config.ts`). Only bootstrap glue (`main.ts`, the client's `main.tsx`) is excluded.
 * **Failure modes.** [`failure-modes.md`](failure-modes.md) lists every failure mode with the test that covers it, under `apps/app/test/failure_modes/` (client equivalents under `apps/app/test/client/failure_modes/`). A new failure mode gets a row and a test in the same change.
 * **Unit tests** are deterministic: LangChain's fake models (`FakeListChatModel`, `SyntheticEmbeddings`), scripted chat models and in-memory fakes of the database and the RAG graph on the server; in the client, in-memory fakes of the API (`FakeApi`, `FakeChat`) at the `fetch` and `EventSource` boundary, so the whole application code runs. No test calls a real model.
 * **Integration tests** (`npm run test:integration`) run the SQL, the Library and the ingestion against PostgreSQL with pgvector and Redis in testcontainers, or against running ones named by `TEST_POSTGRES_*` and `TEST_REDIS_*` (`apps/app/test/integration/services.ts`).
@@ -83,7 +84,7 @@ A Vitest test fails when it logs a console error or warning; a Playwright test f
 ## Quality gate
 
 * **pre-commit**, on every commit: file checks, ESLint, gitleaks on the staged changes.
-* **pre-push**, the blocking gate: the full deterministic suite — ESLint, the type checks, Vitest with coverage (failure-mode tests and the documentation and UI catalogue checks included), the integration tests, the screenshot tests, the API client check, gitleaks over the whole history. Run it with `uv run pre-commit run --all-files --hook-stage pre-push`. Hooks are never skipped (`--no-verify` is never used).
+* **pre-push**, the blocking gate: the full deterministic suite — ESLint, the type checks, Vitest with coverage (failure-mode tests and the documentation and UI catalogue checks included), the integration tests, the screenshot tests, gitleaks over the whole history. Run it with `uv run pre-commit run --all-files --hook-stage pre-push`. Hooks are never skipped (`--no-verify` is never used).
 * **CI** (`.github/workflows/ci.yml`) runs the same checks in a clean environment, plus the production build, the image and compose stack and the end-to-end tests, on every pull request to `main` and every push to `main`. Its jobs are the required status checks of the ruleset on `main`: a change that renames, adds or removes a job says so in its pull request, so the ruleset is updated when it is merged.
 * GitHub secret scanning push protection is the server-side gate for secrets. `.env` files are ignored; `.env.example` documents every variable without values.
 * Answer quality is not part of the gate: it is evaluated in LangSmith ([Evaluations](architecture.md#evaluations)).

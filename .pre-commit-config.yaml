@@ -76,13 +76,3 @@ repos:
         files: ^(apps/app/|docs/ui-states\.md$)
         pass_filenames: false
         stages: [pre-push]
-
-      # The API client's types follow the server's routes and DTOs: regenerated here, the hook
-      # fails when apps/app/src/client/api/openapi.json or schema.ts change.
-      - id: api-client
-        name: app API client up to date with the server
-        entry: npm --prefix apps/app run generate:api
-        language: system
-        files: ^apps/app/(src/server/|src/client/api/|scripts/|nest-cli\.json$|package-lock\.json$)
-        pass_filenames: false
-        stages: [pre-push]

@@ -1,10 +1,9 @@
-/** What every instance of the app needs besides its modules: in `main.ts`, the tests and the OpenAPI script. */
+/** What every instance of the app needs besides its modules: in `main.ts` and the tests. */
 import { ValidationPipe } from '@nestjs/common'
 import type { NestExpressApplication } from '@nestjs/platform-express'
 import { Refusal } from './common/api-error.js'
 import { ApiExceptionFilter } from './common/exception.filter.js'
 import { requestId } from './common/request-id.middleware.js'
-import { setUpOpenApi } from './openapi/document.js'
 
 /** The global prefix of the application routes; the health routes stay at the root. */
 export const API_PREFIX = 'api'
@@ -38,6 +37,5 @@ export function configureApp(app: NestExpressApplication, trustedProxies: string
   app.useGlobalPipes(validationPipe)
   app.useGlobalFilters(new ApiExceptionFilter())
   app.enableShutdownHooks()
-  setUpOpenApi(app)
   return app
 }

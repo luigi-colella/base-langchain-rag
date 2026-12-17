@@ -2,7 +2,7 @@ import request from 'supertest'
 import { concat, of, throwError } from 'rxjs'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Refusal } from '../../../src/server/common/api-error.js'
-import type { ChatEvent } from '../../../src/server/chat/dto/chat-event.dto.js'
+import type { ChatEvent } from '../../../src/shared/api.js'
 import { apiApp } from './api-app.js'
 
 const CONVERSATION_ID = '6a5b4c3d-2e1f-4a0b-9c8d-7e6f5a4b3c2d'

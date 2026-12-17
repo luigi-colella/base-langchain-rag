@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
+import type { QuestionRequest } from '../../shared/api.ts'
 import {
-  api,
   ApiError,
-  send,
+  path,
+  request,
   type AcceptedQuestion,
   type ConversationMessages,
   type ConversationSummary,
@@ -11,7 +12,7 @@ import {
 export const CONVERSATIONS_KEY = ['conversations'] as const
 
 export async function listConversations(): Promise<ConversationSummary[]> {
-  return (await send(api.GET('/api/conversations'))).data
+  return (await request<ConversationSummary[]>('GET', '/api/conversations')).data
 }
 
 /** The most recently active Conversations. */
@@ -20,15 +21,13 @@ export function useConversations() {
 }
 
 export async function getConversation(conversationId: string): Promise<ConversationSummary> {
-  const path = { conversation_id: conversationId }
-  return (await send(api.GET('/api/conversations/{conversation_id}', { params: { path } }))).data
+  return (await request<ConversationSummary>('GET', path`/api/conversations/${conversationId}`)).data
 }
 
 /** A Conversation's stored messages and the Question being answered; none before its first Question. */
 export async function getMessages(conversationId: string): Promise<ConversationMessages> {
-  const path = { conversation_id: conversationId }
   try {
-    return (await send(api.GET('/api/conversations/{conversation_id}/messages', { params: { path } }))).data
+    return (await request<ConversationMessages>('GET', path`/api/conversations/${conversationId}/messages`)).data
   } catch (error) {
     if (error instanceof ApiError && error.code === 'conversation_not_found') {
       return { messages: [], active_run: null }
@@ -39,9 +38,8 @@ export async function getMessages(conversationId: string): Promise<ConversationM
 
 /** Ask a Question; the first one creates the Conversation. Its Answer streams as the Conversation's events. */
 export async function askQuestion(conversationId: string, question: string): Promise<AcceptedQuestion> {
-  const path = { conversation_id: conversationId }
-  return (await send(api.POST('/api/conversations/{conversation_id}/questions', { params: { path }, body: { question } })))
-    .data
+  const body: QuestionRequest = { question }
+  return (await request<AcceptedQuestion>('POST', path`/api/conversations/${conversationId}/questions`, body)).data
 }
 
 /**
@@ -49,8 +47,7 @@ export async function askQuestion(conversationId: string, question: string): Pro
  * (docs/architecture.md#conversation-deletion).
  */
 export async function deleteConversation(conversationId: string): Promise<void> {
-  const path = { conversation_id: conversationId }
-  await send(api.DELETE('/api/conversations/{conversation_id}', { params: { path } }))
+  await request('DELETE', path`/api/conversations/${conversationId}`)
 }
 
 /**

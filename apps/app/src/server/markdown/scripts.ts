@@ -10,6 +10,7 @@
  * is the end of the document or of the enclosing block quote or list item.
  */
 import MarkdownIt, { type MarkdownIt as Parser, type Token } from 'markdown-it'
+import type { ScriptElement } from '../../shared/api.js'
 import { defined } from '../common/defined.js'
 
 /** An opening tag; one that never ends runs to the end of the text searched. */
@@ -18,12 +19,6 @@ const CLOSE_TAG = /<\/script\s*>/giu
 const STARTS_WITH_OPEN_TAG = /^<script(?![^\s/>])[^>]*(?:>|$)/iu
 const IS_CLOSE_TAG = /^<\/script\s*>$/iu
 
-/** A `<script>` element of the file, by line numbers counted from 1. */
-export interface ScriptElement {
-  start_line: number
-  end_line: number
-  closed: boolean
-}
 
 /** Number of lines the element touches. */
 export function lineCount(element: ScriptElement): number {

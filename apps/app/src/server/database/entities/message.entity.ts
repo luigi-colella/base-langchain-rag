@@ -2,12 +2,7 @@ import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, OneToMany, Pri
 import { CitationEntity } from './citation.entity.js'
 import { ConversationEntity } from './conversation.entity.js'
 
-export const MESSAGE_KINDS = ['question', 'answer'] as const
-export type MessageKind = (typeof MESSAGE_KINDS)[number]
-
-/** The reliability signal of an Answer (docs/architecture.md#answer-status). */
-export const ANSWER_STATUSES = ['supported', 'unsupported', 'not_found'] as const
-export type AnswerStatus = (typeof ANSWER_STATUSES)[number]
+import type { AnswerStatus, MessageKind } from '../../../shared/api.js'
 
 /** A Question or an Answer in a Conversation. */
 @Entity('messages')

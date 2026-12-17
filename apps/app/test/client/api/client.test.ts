@@ -1,10 +1,10 @@
 import { expect, test, vi } from 'vitest'
-import { ApiError, api, send } from '../../../src/client/api/client.ts'
+import { ApiError, request } from '../../../src/client/api/client.ts'
 import { json, refusal } from '../fakeApi.ts'
 
 function answering(response: Response | Error) {
   vi.stubGlobal('fetch', () => (response instanceof Error ? Promise.reject(response) : Promise.resolve(response)))
-  return send(api.GET('/api/documents'))
+  return request('GET', '/api/documents')
 }
 
 test('returns the data and status of a success', async () => {

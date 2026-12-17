@@ -1,8 +1,5 @@
 import { Column, CreateDateColumn, Entity, PrimaryColumn } from 'typeorm'
-
-/** Where a Document is in its life (glossary: Document Status). */
-export const DOCUMENT_STATUSES = ['pending', 'processing', 'indexed', 'failed'] as const
-export type DocumentStatus = (typeof DOCUMENT_STATUSES)[number]
+import type { DocumentStatus } from '../../../shared/api.js'
 
 /**
  * A Markdown file accepted into the Library, stored as sanitized text. The column defaults are

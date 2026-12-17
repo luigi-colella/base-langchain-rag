@@ -4,14 +4,12 @@
  */
 import { Controller, Get, HttpStatus, Res, ServiceUnavailableException } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
-import { ApiExcludeController } from '@nestjs/swagger'
 import { HealthCheck, type HealthCheckResult, HealthCheckService, TypeOrmHealthIndicator } from '@nestjs/terminus'
 import { SkipThrottle } from '@nestjs/throttler'
 import type { Response } from 'express'
 import type { Environment } from '../config/environment.js'
 import { RedisHealthIndicator } from './redis.health.js'
 
-@ApiExcludeController()
 @SkipThrottle()
 @Controller()
 export class HealthController {

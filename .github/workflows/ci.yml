@@ -38,10 +38,6 @@ jobs:
           cache-dependency-path: apps/app/package-lock.json
       - name: Install dependencies
         run: npm ci
-      - name: API client up to date with the server
-        run: |
-          npm run generate:api
-          git diff --exit-code -- src/client/api
       - name: ESLint
         run: npm run lint
       - name: Typecheck
@@ -131,7 +127,7 @@ jobs:
         run: |
           curl -fsS http://localhost/ | grep -q '<div id="root">'
           curl -fsS http://localhost/documents | grep -q '<div id="root">'
-          curl -fsS http://localhost/api/openapi.json | grep -q '"title":"Base LangChain RAG"'
+          curl -fsS http://localhost/api/documents | grep -q '^\[\]$'
           # Caddy keeps the probes internal; the app answers them on the stack's network.
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/readyz)" = 404
           docker compose exec -T app node -e "fetch('http://127.0.0.1:8000/readyz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
@@ -242,5 +238,5 @@ jobs:
         # The pre-push gate minus the app hooks, which run in their own jobs. A new hook that is
         # not listed here also runs in this job, so CI never drops a check.
         env:
-          SKIP: app-lint,app-typecheck,app-test,app-integration,app-visual,api-client
+          SKIP: app-lint,app-typecheck,app-test,app-integration,app-visual
         run: uv run --locked pre-commit run --all-files --hook-stage pre-push --show-diff-on-failure

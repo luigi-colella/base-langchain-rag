@@ -8,7 +8,7 @@ import { Test } from '@nestjs/testing'
 import { firstValueFrom, type Observable, takeWhile, toArray } from 'rxjs'
 import { Refusal } from '../../src/server/common/api-error.js'
 import { ChatService, RUN_TIMEOUT } from '../../src/server/chat/chat.service.js'
-import type { ChatEvent } from '../../src/server/chat/dto/chat-event.dto.js'
+import type { ChatEvent } from '../../src/shared/api.js'
 import {
   type AnsweredQuestion,
   CONVERSATION_DELETED,
@@ -18,7 +18,7 @@ import {
   type StoredAnswer,
   turns,
 } from '../../src/server/conversations/conversations.service.js'
-import type { StoredMessage } from '../../src/server/conversations/dto/conversation.dto.js'
+import type { StoredMessage } from '../../src/shared/api.js'
 import type { RagGraph } from '../../src/server/rag/graph.js'
 import type { Turn } from '../../src/server/rag/prompts.js'
 import { DataSource } from 'typeorm'

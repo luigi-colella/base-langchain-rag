@@ -2,7 +2,7 @@ import type { MessageEvent } from '@nestjs/common'
 import { Subject } from 'rxjs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { KEEP_ALIVE_MS, withKeepAlive } from '../../../src/server/chat/chat.controller.js'
-import type { ChatEvent } from '../../../src/server/chat/dto/chat-event.dto.js'
+import type { ChatEvent } from '../../../src/shared/api.js'
 
 const completed: ChatEvent = { id: 'r:0', type: 'completed', data: { run_id: 'r' } }
 

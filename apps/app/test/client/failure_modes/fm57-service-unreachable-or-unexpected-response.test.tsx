@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { api, send } from '../../../src/client/api/client.ts'
+import { request } from '../../../src/client/api/client.ts'
 import { askedElsewhere } from '../chat/page.ts'
 import { FakeApi, json, refusal } from '../fakeApi.ts'
 import { renderApp } from '../render.tsx'
@@ -9,7 +9,7 @@ import { renderApp } from '../render.tsx'
 
 function answering(response: Response | Error) {
   vi.stubGlobal('fetch', () => (response instanceof Error ? Promise.reject(response) : Promise.resolve(response)))
-  return send(api.GET('/api/documents'))
+  return request('GET', '/api/documents')
 }
 
 test('explains a response that is not a refusal of the api', async () => {

@@ -1,6 +1,6 @@
-import { ApiProperty } from '@nestjs/swagger'
 import { Transform } from 'class-transformer'
 import { IsBoolean, IsOptional } from 'class-validator'
+import type { UploadDocumentForm as UploadFields } from '../../../shared/api.js'
 
 /** Read a multipart form field (`true`/`false`) as a boolean; keep other values for the validator. */
 function formBoolean({ value }: { value: unknown }): unknown {
@@ -10,17 +10,8 @@ function formBoolean({ value }: { value: unknown }): unknown {
   return value === 'false' ? false : value
 }
 
-/** A Markdown file of at most 5 MB. */
-export class ReplaceDocumentForm {
-  @ApiProperty({ type: 'string', format: 'binary', description: 'A Markdown file of at most 5 MB' })
-  file!: unknown
-}
-
-export class UploadDocumentForm extends ReplaceDocumentForm {
-  /**
-   * Keep the new file next to an existing Document with the same name, instead of being refused
-   * with `name_conflict`.
-   */
+/** The validated form fields of an upload; the file itself is read by `markdownFilePipe`. */
+export class UploadDocumentForm implements UploadFields {
   @IsOptional()
   @Transform(formBoolean)
   @IsBoolean()

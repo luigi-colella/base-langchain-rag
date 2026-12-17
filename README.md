@@ -56,7 +56,7 @@ docker compose down               # stop and remove the containers; data volumes
 docker compose down --volumes     # also delete the database and Redis data
 ```
 
-Caddy serves the app on http://localhost. `compose.override.yaml` is read automatically and publishes, on `127.0.0.1` only, the app on port 8000 without Caddy (API docs at `/api/docs`), Postgres on 5432 and Redis on 6379. On a server, leave it out with `docker compose -f compose.yaml up -d --wait`.
+Caddy serves the app on http://localhost. `compose.override.yaml` is read automatically and publishes, on `127.0.0.1` only, the app on port 8000 without Caddy, Postgres on 5432 and Redis on 6379. On a server, leave it out with `docker compose -f compose.yaml up -d --wait`.
 
 ### Using the app
 
@@ -93,7 +93,6 @@ npm --prefix apps/app run dev:client         # the client's development server; 
 | `test:integration` | Integration tests against PostgreSQL and Redis in testcontainers |
 | `lint`, `typecheck` | ESLint, TypeScript (strict) |
 | `build` | Production build of the server and the client |
-| `generate:api` | Regenerate the OpenAPI document and the client's types after changing routes or DTOs |
 | `visual`, `visual:update` | Screenshot tests in the Playwright image; accept new screenshots (review every changed image) |
 | `e2e` | End-to-end tests against the compose stack |
 

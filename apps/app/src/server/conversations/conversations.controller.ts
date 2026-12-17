@@ -1,14 +1,10 @@
 /** Routes of Conversations (docs/architecture.md#conversations). */
 import { Controller, Delete, Get, HttpCode, HttpStatus } from '@nestjs/common'
-import { ApiTags } from '@nestjs/swagger'
-import { ApiErrors } from '../common/api-errors.decorator.js'
 import { ApiLimited } from '../common/throttling.js'
 import { UuidParam } from '../common/uuid-param.js'
 import { ConversationsService } from './conversations.service.js'
-import { ConversationSummary } from './dto/conversation.dto.js'
+import type { ConversationSummary } from '../../shared/api.js'
 
-@ApiTags('conversations')
-@ApiErrors(HttpStatus.TOO_MANY_REQUESTS)
 @ApiLimited()
 @Controller('conversations')
 export class ConversationsController {
@@ -25,7 +21,6 @@ export class ConversationsController {
    * asked, `conversation_deleted` once deleted.
    */
   @Get(':conversation_id')
-  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.UNPROCESSABLE_ENTITY)
   getConversation(@UuidParam('conversation_id') conversationId: string): Promise<ConversationSummary> {
     return this.conversations.summary(conversationId)
   }
@@ -36,7 +31,6 @@ export class ConversationsController {
    */
   @Delete(':conversation_id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiErrors(HttpStatus.NOT_FOUND, HttpStatus.UNPROCESSABLE_ENTITY)
   deleteConversation(@UuidParam('conversation_id') conversationId: string): Promise<void> {
     return this.conversations.delete(conversationId)
   }

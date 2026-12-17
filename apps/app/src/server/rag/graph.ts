@@ -14,7 +14,7 @@
  */
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models'
 import { Annotation, END, type LangGraphRunnableConfig, START, StateGraph } from '@langchain/langgraph'
-import type { AnswerStatus } from '../database/entities/message.entity.js'
+import type { AnswerStatus } from '../../shared/api.js'
 import { checkCitations, NOT_FOUND_MESSAGE } from './citations.js'
 import { answerPrompt, rewritePrompt, type Turn } from './prompts.js'
 import type { RetrievedChunk } from './retrieval.js'

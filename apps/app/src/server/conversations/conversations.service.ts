@@ -9,10 +9,9 @@ import { Injectable } from '@nestjs/common'
 import { EventEmitter2 } from '@nestjs/event-emitter'
 import { DataSource, type EntityManager } from 'typeorm'
 import { Refusal } from '../common/api-error.js'
-import type { AnswerStatus, MessageKind } from '../database/entities/message.entity.js'
 import type { GraphAnswer } from '../rag/graph.js'
 import type { Turn } from '../rag/prompts.js'
-import type { Citation, ConversationSummary, StoredMessage } from './dto/conversation.dto.js'
+import type { AnswerStatus, Citation, ConversationSummary, MessageKind, StoredMessage } from '../../shared/api.js'
 
 /** Earlier turns that the rewrite step sees. */
 export const HISTORY_TURNS = 3

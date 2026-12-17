@@ -47,7 +47,6 @@ Everything that is not business logic is an official NestJS module, configured i
 | Pending Uploads | `@nestjs/cache-manager` with a Redis store and a TTL ([Scripts](#scripts)) |
 | Rate limits | `@nestjs/throttler` ([Rate limits](#rate-limits)) |
 | Health | `@nestjs/terminus` ([Health](#health)) |
-| OpenAPI document | `@nestjs/swagger` with its CLI plugin ([API client](#api-client)) |
 | Serving the client | `@nestjs/serve-static` |
 | Notices between modules | `@nestjs/event-emitter` ([Conversation deletion](#conversation-deletion)) |
 | Streaming and shutdown | Nest's `@Sse` and shutdown hooks ([Streaming](#streaming)) |
@@ -57,7 +56,7 @@ Everything that is not business logic is an official NestJS module, configured i
 
 ### Health
 
-`@nestjs/terminus` serves `/healthz` (the process answers; the compose healthcheck) and `/readyz`, which pings the database and Redis within `READINESS_TIMEOUT_SECONDS` and answers 503 naming the failed checks (FM-24, FM-35). Neither is rate-limited or listed in the OpenAPI document. `postgres` and `redis` have their own compose healthchecks (`pg_isready`, `redis-cli ping`).
+`@nestjs/terminus` serves `/healthz` (the process answers; the compose healthcheck) and `/readyz`, which pings the database and Redis within `READINESS_TIMEOUT_SECONDS` and answers 503 naming the failed checks (FM-24, FM-35). Neither is rate-limited. `postgres` and `redis` have their own compose healthchecks (`pg_isready`, `redis-cli ping`).
 
 ## Models
 
@@ -202,7 +201,7 @@ Text that cannot be split (FM-45) or a rejection of the content by Gemini (an HT
 
 ## Documents api
 
-Routes under `/api`, described in the OpenAPI document at `/api/openapi.json` (Swagger UI at `/api/docs`). Refusals answer a JSON body with a `code` and a `message` written for the user (`apps/app/src/server/common/api-error.ts`).
+Routes under `/api`, their bodies typed in `apps/app/src/shared/api.ts` ([Shared API types](#shared-api-types)). Refusals answer a JSON body with a `code` and a `message` written for the user (`apps/app/src/server/common/api-error.ts`).
 
 | Route | Purpose |
 |---|---|
@@ -224,7 +223,7 @@ Every request counts against per-IP [rate limits](#rate-limits). Each response c
 ### Rate limits
 
 * `@nestjs/throttler` with two named throttlers, in the notation `<requests>/<second|minute|hour|day>`: `RATE_LIMIT_API` (default `600/minute`) for every route under `/api`; `RATE_LIMIT_UPLOADS` (default `30/minute`) for the routes that lead to embedding calls (upload, replace, confirm a Pending Upload, retry, retry all failed), which also count against the first. Counters are per client address across routes, in the process's memory, and reset when it restarts.
-* Health routes and the OpenAPI document are not limited.
+* Health routes are not limited.
 * A refused request gets HTTP 429 `rate_limited` with a `Retry-After` header and a message telling the user how long to wait (FM-31).
 * The client's address is Express's `req.ip`: `X-Forwarded-For` counts only from the peers in `TRUST_PROXY`: one hop in `compose.yaml`, Caddy, which sets it from the connection (`loopback` outside compose) ([Configuration](deployment.md#configuration)).
 
@@ -252,14 +251,13 @@ The UI is built from Cloudscape components, layout components (`SpaceBetween` an
 
 **Why:** a mature, accessible, Apache-licensed React system with ready patterns for generative-AI chat, whose spacing and tokens leave little room for ad-hoc styling: the UI looks consistent and professional rather than generic. It looks like an AWS console product.
 
-### API client
+### Shared API types
 
-* `@nestjs/swagger` builds the OpenAPI document from the controllers and DTOs (its CLI plugin reads types and comments, so DTOs carry no repeated decorators). Operation ids are the controller methods' names (`listDocuments`).
-* `npm --prefix apps/app run generate:api` writes `src/client/api/openapi.json` from the built server in preview mode (no database, Redis or credential) and generates `src/client/api/schema.ts` with `openapi-typescript`; `scripts/generate-api-types.ts` maps `format: binary` to `Blob`. Both are committed; the pre-push hook `api-client` and a CI step regenerate them and fail when they change.
-* Requests go through `openapi-fetch`; any refusal becomes an `ApiError` carrying the app's `code` and `message` (FM-57 for answers that are not refusals).
-* `openapi-typescript` 7 declares a peer dependency on TypeScript 5; an npm `overrides` entry lets it use the project's TypeScript 6, until it supports it officially.
+* `apps/app/src/shared/api.ts` holds the API contract as plain TypeScript types: request and response bodies, path parameters, Document Status, Answer Status, the error body and the Server-Sent Events. It has types only and imports nothing, so the client bundle gets no server code; both the server's and the client's TypeScript projects include it.
+* The server returns these types and its request DTOs `implement` them, keeping their `class-validator` decorators; timestamps are `Date` on the server and ISO strings on the client (`Serialized<T>`).
+* The client calls the api through `request()` in `src/client/api/client.ts`, a small wrapper over `fetch`; any refusal becomes an `ApiError` carrying the app's `code` and `message` (FM-57 for answers that are not refusals).
 
-**Why:** a changed route or DTO that the client does not follow fails the type check. Only types are generated and the runtime is a small library, so no generated code escapes linting.
+**Why:** one source of truth in TypeScript, with no generation step: a body the server changes and the client does not follow fails the type check. The trade-off is that there is no OpenAPI document for clients outside this repository.
 
 ### Client state
 

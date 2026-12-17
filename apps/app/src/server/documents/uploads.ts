@@ -1,9 +1,10 @@
 /** From uploaded text to what a Document stores: sanitized text, Fingerprint, title. */
+import type { ScriptElement } from '../../shared/api.js'
 import { uploadRejected } from '../common/api-error.js'
 import { defined } from '../common/defined.js'
 import { fingerprint } from '../markdown/fingerprint.js'
 import { displayTitle, type FrontMatter, splitFrontMatter } from '../markdown/front-matter.js'
-import { lineCount, removeScripts, type ScriptElement } from '../markdown/scripts.js'
+import { lineCount, removeScripts } from '../markdown/scripts.js'
 import { MarkdownSplitter } from '../markdown/splitter.js'
 import { describe, UnsupportedMarkdownError } from '../markdown/support.js'
 

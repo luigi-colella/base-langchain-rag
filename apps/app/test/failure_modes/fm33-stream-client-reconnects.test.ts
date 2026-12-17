@@ -4,7 +4,7 @@
  * Runs live in the process, so this holds for a reconnection to the same process.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import type { ChatEvent } from '../../src/server/chat/dto/chat-event.dto.js'
+import type { ChatEvent } from '../../src/shared/api.js'
 import { chatHarness, CONVERSATION_ID, streamedText, untilRunEnds } from '../support/chat-harness.js'
 import { fakeGraph, ScriptedChatModel } from '../support/rag-fakes.js'
 

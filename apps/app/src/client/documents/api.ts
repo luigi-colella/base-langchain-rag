@@ -1,11 +1,13 @@
 import { skipToken, useQuery } from '@tanstack/react-query'
+import type { UploadDocumentForm } from '../../shared/api.ts'
 import {
-  api,
-  send,
+  path,
+  request,
   type DocumentDetails,
   type DocumentSummary,
   type Passage,
   type PendingUpload,
+  type RetriedDocuments,
 } from '../api/client.ts'
 
 /** What an upload, a Replace or a confirmed Pending Upload leads to. */
@@ -22,7 +24,7 @@ export function isInIngestion(document: DocumentSummary): boolean {
   return document.status === 'pending' || document.status === 'processing'
 }
 
-function fileForm(file: File, keepBoth?: boolean): FormData {
+function fileForm(file: File, { keep_both: keepBoth }: UploadDocumentForm = {}): FormData {
   const form = new FormData()
   form.append('file', file, file.name)
   if (keepBoth === true) {
@@ -32,68 +34,50 @@ function fileForm(file: File, keepBoth?: boolean): FormData {
 }
 
 /** 201 is the new Document; 202 is a Pending Upload whose scripts the user must confirm. */
-function uploadOutcome({ data, status }: { data: DocumentSummary | PendingUpload; status: number }): UploadOutcome {
+function uploadOutcome({ data, status }: { data: unknown; status: number }): UploadOutcome {
   return status === 202
     ? { kind: 'held', pendingUpload: data as PendingUpload }
     : { kind: 'created', document: data as DocumentSummary }
 }
 
 export async function listDocuments(): Promise<DocumentSummary[]> {
-  return (await send(api.GET('/api/documents'))).data
+  return (await request<DocumentSummary[]>('GET', '/api/documents')).data
 }
 
 export async function getDocument(documentId: string): Promise<DocumentDetails> {
-  return (await send(api.GET('/api/documents/{document_id}', { params: { path: { document_id: documentId } } })))
-    .data
+  return (await request<DocumentDetails>('GET', path`/api/documents/${documentId}`)).data
 }
 
 export async function getPassage(documentId: string, chunkId: string): Promise<Passage> {
-  const path = { document_id: documentId, chunk_id: chunkId }
-  return (await send(api.GET('/api/documents/{document_id}/passages/{chunk_id}', { params: { path } }))).data
+  return (await request<Passage>('GET', path`/api/documents/${documentId}/passages/${chunkId}`)).data
 }
 
 export async function uploadDocument(file: File, { keepBoth = false } = {}): Promise<UploadOutcome> {
-  const response = await send(
-    api.POST('/api/documents', {
-      body: { file, keep_both: keepBoth },
-      bodySerializer: () => fileForm(file, keepBoth),
-    }),
-  )
-  return uploadOutcome(response)
+  return uploadOutcome(await request('POST', '/api/documents', fileForm(file, { keep_both: keepBoth })))
 }
 
 export async function replaceDocument(documentId: string, file: File): Promise<UploadOutcome> {
-  const response = await send(
-    api.POST('/api/documents/{document_id}/replace', {
-      params: { path: { document_id: documentId } },
-      body: { file },
-      bodySerializer: () => fileForm(file),
-    }),
-  )
-  return uploadOutcome(response)
+  return uploadOutcome(await request('POST', path`/api/documents/${documentId}/replace`, fileForm(file)))
 }
 
 export async function confirmPendingUpload(pendingUploadId: string): Promise<DocumentSummary> {
-  const path = { pending_upload_id: pendingUploadId }
-  return (await send(api.POST('/api/pending-uploads/{pending_upload_id}/confirm', { params: { path } }))).data
+  return (await request<DocumentSummary>('POST', path`/api/pending-uploads/${pendingUploadId}/confirm`)).data
 }
 
 export async function cancelPendingUpload(pendingUploadId: string): Promise<void> {
-  const path = { pending_upload_id: pendingUploadId }
-  await send(api.DELETE('/api/pending-uploads/{pending_upload_id}', { params: { path } }))
+  await request('DELETE', path`/api/pending-uploads/${pendingUploadId}`)
 }
 
 export async function deleteDocument(documentId: string): Promise<void> {
-  await send(api.DELETE('/api/documents/{document_id}', { params: { path: { document_id: documentId } } }))
+  await request('DELETE', path`/api/documents/${documentId}`)
 }
 
 export async function retryDocument(documentId: string): Promise<DocumentSummary> {
-  const path = { document_id: documentId }
-  return (await send(api.POST('/api/documents/{document_id}/retry', { params: { path } }))).data
+  return (await request<DocumentSummary>('POST', path`/api/documents/${documentId}/retry`)).data
 }
 
 export async function retryFailedDocuments(): Promise<string[]> {
-  return (await send(api.POST('/api/documents/retry-failed'))).data.document_ids
+  return (await request<RetriedDocuments>('POST', '/api/documents/retry-failed')).data.document_ids
 }
 
 /** Every Document, read again every few seconds while one of them is in ingestion. */

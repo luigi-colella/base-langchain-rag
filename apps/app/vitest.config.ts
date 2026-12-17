@@ -30,12 +30,9 @@ export default defineConfig({
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],
       exclude: [
-        // Bootstrap glue: started by the compose stack and the generate:api script.
+        // Bootstrap glue: started by the compose stack and the browser.
         'src/server/main.ts',
-        'src/server/openapi.ts',
         'src/client/main.tsx',
-        // Generated.
-        'src/client/api/schema.ts',
       ],
       reporter: ['text', 'html'],
       thresholds: {

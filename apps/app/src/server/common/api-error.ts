@@ -3,7 +3,7 @@
  * and messages are part of the API contract: the client shows the messages as they are.
  */
 import { HttpException, HttpStatus } from '@nestjs/common'
-import type { ErrorBody, ExistingDocument } from './error-body.dto.js'
+import type { ErrorBody, ExistingDocument } from '../../shared/api.js'
 
 export class ApiError extends HttpException {
   constructor(

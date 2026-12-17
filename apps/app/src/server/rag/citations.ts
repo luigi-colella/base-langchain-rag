@@ -3,7 +3,7 @@
  * the numbered sources of its prompt with markers such as `[1]`, `[1][3]` or `[1, 3]`; its status
  * follows from the markers alone.
  */
-import type { AnswerStatus } from '../database/entities/message.entity.js'
+import type { AnswerStatus } from '../../shared/api.js'
 
 /** The Abstention: the whole Answer when the documents do not contain the answer. */
 export const NOT_FOUND_MESSAGE = 'Not found in your documents.'
