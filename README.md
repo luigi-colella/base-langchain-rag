@@ -90,7 +90,7 @@ npm --prefix apps/app run dev:client         # the client's development server; 
 | Command (`npm --prefix apps/app run …`) | Does |
 |---|---|
 | `test` | Server and client unit and failure-mode tests, 100% coverage required |
-| `test:integration` | Integration tests against PostgreSQL in testcontainers |
+| `test:integration` | Integration tests against PostgreSQL and Redis in testcontainers |
 | `lint`, `typecheck` | ESLint, TypeScript (strict) |
 | `build` | Production build of the server and the client |
 | `generate:api` | Regenerate the OpenAPI document and the client's types after changing routes or DTOs |

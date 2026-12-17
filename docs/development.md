@@ -52,7 +52,7 @@ The root holds only repository-wide configuration: the compose files, `.env.exam
 * **Coverage.** 100% of lines, branches, functions and statements, server and client, with Vitest's v8 provider (`apps/app/vitest.config.ts`). Only bootstrap glue (`main.ts`, the OpenAPI script, the client's `main.tsx`) and generated types are excluded.
 * **Failure modes.** [`failure-modes.md`](failure-modes.md) lists every failure mode with the test that covers it, under `apps/app/test/failure_modes/` (client equivalents under `apps/app/test/client/failure_modes/`). A new failure mode gets a row and a test in the same change.
 * **Unit tests** are deterministic: LangChain's fake models (`FakeListChatModel`, `SyntheticEmbeddings`), scripted chat models and in-memory fakes of the database and the RAG graph on the server; in the client, in-memory fakes of the API (`FakeApi`, `FakeChat`) at the `fetch` and `EventSource` boundary, so the whole application code runs. No test calls a real model.
-* **Integration tests** (`npm run test:integration`) run the SQL against PostgreSQL with pgvector in testcontainers.
+* **Integration tests** (`npm run test:integration`) run the SQL, the Library and the ingestion against PostgreSQL with pgvector and Redis in testcontainers, or against running ones named by `TEST_POSTGRES_*` and `TEST_REDIS_*` (`apps/app/test/integration/services.ts`).
 * **End-to-end tests** run Playwright in Chromium against the docker compose stack built from the release image, with [fake models](architecture.md#fake-models), locally and in CI.
 
 **Why:** "fully tested" must be checkable, not a matter of judgement, and a test that depends on a model, a network or a clock fails for reasons that are not in the change.

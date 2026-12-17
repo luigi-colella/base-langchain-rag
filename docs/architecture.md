@@ -60,7 +60,7 @@ Everything that is not business logic is an official NestJS module, configured i
 ## Models
 
 * **Chat model.** `CHAT_MODEL` (default `google-genai:gemini-3.5-flash-lite`, in LangChain's `<provider>:<model>` notation) rewrites follow-up Questions and writes the Answers. It is built with LangChain's `initChatModel` when the app starts, so an unknown provider or a missing integration package stops the app at once. Another provider needs only its LangChain integration package and credentials.
-* **Embeddings.** `GoogleGenerativeAIEmbeddings` with `gemini-embedding-001` and `outputDimensionality: 768`, for Chunks and Questions alike. The embedding model is not configurable: vectors of different models or sizes cannot be compared, and changing it means re-indexing every Document.
+* **Embeddings.** `GoogleGenerativeAIEmbeddings` with `gemini-embedding-001` and `outputDimensionality: 768`, for Chunks and Questions alike: one instance, provided by `ai/ai.module.ts` to the ingestion and the retrieval. A subclass makes a failed batch fail instead of returning empty vectors. The embedding model is not configurable: vectors of different models or sizes cannot be compared, and changing it means re-indexing every Document.
 * Document text, Questions and retrieved Chunks are sent to Google ([`deployment.md`](deployment.md#gemini-api-key-and-data-use)).
 
 **Why:** `@langchain/google-genai` is an official, MIT-licensed LangChain integration for both chat and embeddings, and a managed API needs no GPU to operate; `initChatModel` keeps the chat provider a configuration choice. 768 dimensions fit pgvector's HNSW index limit (2,000 for `vector`) and halve storage compared with 1,536, and `gemini-embedding-001` is trained to be truncated (Matryoshka representation), so they keep most of the quality.
@@ -90,7 +90,7 @@ The app checks an upload against the rules below, in the order given under [Uplo
 | No NUL bytes | "File contains binary data" |
 | Decodes as strict UTF-8 (a UTF-8 BOM is allowed) | "File is not UTF-8 encoded" |
 
-The first two are file validators of Nest's `ParseFilePipe`, and multer stops reading a body beyond 5 MB (`documents/markdown-file.pipe.ts`); the others read the content.
+Multer's `fileFilter` refuses a file that is not Markdown before reading it and stops reading beyond 5 MB, which `ParseFilePipe` refuses as too large (`documents/markdown-file.pipe.ts`); the others read the content.
 
 **Why:** invalid input is refused with a message the user can act on, and each rule maps to one failure-mode test.
 
@@ -98,7 +98,7 @@ The first two are file validators of Nest's `ParseFilePipe`, and multer stops re
 
 * The app parses the file with `markdown-it` (CommonMark) and finds `<script>` elements in raw HTML only, not in code blocks or inline code. Matching is case-insensitive and covers attributes and self-closing forms.
 * A file with scripts becomes a **Pending Upload**, and nothing is indexed. The response asks: "This file contains N `<script>` elements (lines …). They will be removed before upload. Continue?". An unclosed `<script>` extends to the end of the file under CommonMark rules, so the dialog states how many lines will be removed.
-* **Continue** stores only the sanitized text, on which the Fingerprint is computed. **Cancel** discards the Pending Upload. Pending Uploads live in the Redis cache with a one-hour TTL: an unanswered one disappears by itself, and confirming it afterwards is refused (FM-11).
+* **Continue** stores only the sanitized text, on which the Fingerprint is computed. **Cancel** discards the Pending Upload. Pending Uploads live in the Redis cache with a one-hour TTL: an unanswered one disappears by itself, and confirming it afterwards is refused (FM-11). A confirmed or cancelled one leaves a tombstone until then, so a second answer is `pending_upload_not_found` (404).
 * The document view shows raw HTML as text, never rendered, which also neutralises `onerror` attributes, `<iframe>` and `javascript:` links.
 
 **Why:** executable content has no use in the product and never reaches storage, documentation examples in code stay untouched, and the user knows what is removed before it happens. The text-only viewer is defence in depth.
@@ -108,13 +108,13 @@ The first two are file validators of Nest's `ParseFilePipe`, and multer stops re
 The text without front matter is parsed with markdown-it (CommonMark, tables enabled) and split as at ingestion ([Ingestion](#ingestion)).
 
 * **Supported:** paragraphs, ATX headings outside block quotes and lists, block quotes, lists whose items hold one block at most, thematic breaks, and any inline Markdown. Syntax outside CommonMark (footnotes, math, admonitions) is read as the paragraph text it is.
-* **Unsupported**, everything else: code blocks, tables, HTML blocks and comments, setext headings, headings inside block quotes or lists, nested lists, list items with several blocks, link reference definitions, and any character that is not printable but the line break. This is a list of what is allowed, so an element nobody thought of is refused too.
+* **Unsupported**, everything else: code blocks, tables, HTML blocks and comments, setext headings, headings inside block quotes or lists, nested lists, list items with several blocks, link reference definitions, and any character that is not printable but the line break (named from a fixed table, any other as `control`). This is a list of what is allowed, so an element nobody thought of is refused too.
 * **Check of the split.** The Chunks must hold, in order, every character of the text that is neither whitespace nor part of a heading line. A split that would lose, add or move text is refused, naming the line where the text first differs.
 * Unsupported Markdown refuses the file with code `unsupported_markdown` and a message naming each kind of element with its lines, for example: "This file contains Markdown that is not supported yet: fenced code block (line 5), table (lines 12, 30). Remove or rewrite these parts and upload the file again." Nothing is kept: neither a Document nor a Pending Upload.
 
 These limits are FM-36 to FM-50 in the [failure-mode catalogue](failure-modes.md), so that a later phase can lift them.
 
-**Why:** the split follows headings only; LangChain.js has no Markdown header splitter, so heading-aware splitting is a few lines of our own on markdown-it's tokens. Refusing what it does not handle keeps it small and turns silent damage (a false heading files every following Chunk under a wrong heading path) into a clear message. The cost: many technical documents are refused, a Chunk's text is not an exact passage of the Document, and a refused file must be uploaded again once its Markdown is supported.
+**Why:** LangChain.js has no Markdown header splitter, so the split is a line-by-line port of LangChain Python's `MarkdownHeaderTextSplitter`, which reads plain text with ATX headings correctly and little else; markdown-it is used only for the allow-list and the check of the split. Refusing what it does not handle keeps it small and turns silent damage (a false heading files every following Chunk under a wrong heading path) into a clear message. The cost: many technical documents are refused, a Chunk's text is not an exact passage of the Document, and a refused file must be uploaded again once its Markdown is supported.
 
 ### Duplicates
 
@@ -133,7 +133,7 @@ It is stored in a `UNIQUE` column with a `fingerprint_version`. A unique-constra
 
 ### Front matter
 
-* A valid YAML block (`---` … `---`) at the very start of the file is parsed and stored apart from the indexed text.
+* A valid YAML 1.1 block (`---` … `---`, read with the `yaml` library) at the very start of the file is parsed and stored apart from the indexed text.
 * A string `title` in it is the Document's display title; otherwise the file name is.
 * The document view shows the front matter.
 * Invalid YAML is ordinary text: it stays in the indexed content and the upload proceeds.
@@ -166,9 +166,9 @@ sequenceDiagram
   A->>DB: Chunks, status indexed
 ```
 
-The app checks an upload in this order, so a file gets the first refusal that applies: validation, script detection and removal, supported Markdown, the Fingerprint of the sanitized text (front matter included), Duplicate (refused before asking about scripts), same-name conflict, then the Pending Upload or the insert. The insert is `INSERT … ON CONFLICT (fingerprint) DO NOTHING`: a concurrent identical upload waits on the unique index, inserts nothing and is refused as a Duplicate (FM-07).
+The app checks an upload in this order, so a file gets the first refusal that applies: validation, script detection and removal, supported Markdown, the Fingerprint of the sanitized text (front matter included), Duplicate (refused before asking about scripts), same-name conflict, then the Pending Upload or the insert. A concurrent identical upload waits on the unique Fingerprint index, fails once the first commits, and is refused as a Duplicate (FM-07).
 
-**Commit, then enqueue.** The Document is committed first and its ingest job enqueued after. If Redis refuses the job, the Document becomes `failed` (and so retryable) and the user gets an error (FM-16, FM-17).
+**Commit, then enqueue.** The Document is committed first and its ingest job enqueued after, waiting at most 5 seconds. If Redis does not take the job, the Document becomes `failed` ("The document could not be queued for indexing. Use Retry to try again.") and the user gets `ingest_not_queued` (503) (FM-16, FM-17).
 
 **Why:** publishing a Document spans two datastores; committing first means no job ever refers to a Document that does not exist, and a failed enqueue leaves a visible, retryable Document instead of a silent one.
 
@@ -191,10 +191,10 @@ Upload, list, delete and a guided replace; Documents have no versions.
 Ingest jobs go through the `ingest` queue of `@nestjs/bullmq`; its processor runs in the app process, `INGEST_CONCURRENCY` Documents at a time. A job's id is its Document's id, so a Document is queued at most once at a time.
 
 1. **Start.** The Document moves from `pending` (or `processing`, after a crash) to `processing` and its attempt is counted. A Document that is `indexed`, `failed` or gone is skipped.
-2. **Index.** The text is split into Chunks by heading on markdown-it's tokens, then by LangChain's `RecursiveCharacterTextSplitter` (1,500 characters, no overlap; [Supported Markdown](#supported-markdown)), embedded ([Models](#models)) and written to `chunks` (vector and `content_tsv`) in one transaction that first deletes the Document's Chunks. Chunk metadata: `document_id` and `heading_path` (`Installation › Requirements`); the headings are in the heading path, not in the embedded text.
+2. **Index.** The text is split at ATX headings (every line stripped, blocks joined with a hard line break), then by LangChain's `RecursiveCharacterTextSplitter` (1,500 UTF-16 code units, no overlap; [Supported Markdown](#supported-markdown)), embedded ([Models](#models)) and written to `chunks` (vector and `content_tsv`) in one transaction that first deletes the Document's Chunks. Chunk metadata: `document_id` and `heading_path` (`Installation › Requirements`); the headings are in the heading path, not in the embedded text.
 3. **Finish.** The Document becomes `indexed`, unless it was deleted or reset by Retry meanwhile.
 
-Text that cannot be split (FM-45) or a rejection of the content by Gemini (an HTTP client error other than 408 or 429) fails the Document at once. Any other error is retried by BullMQ with exponential backoff, up to `INGEST_MAX_ATTEMPTS` attempts of at most `INGEST_TIMEOUT_SECONDS` each; when they run out the Document becomes `failed` with the reason. Jobs are kept in Redis: a job running when the process stopped is taken again as stalled after a restart (FM-19).
+Text that cannot be split (FM-45) or a rejection of the content by Gemini (an HTTP client error other than 408 or 429) fails the Document at once. Any other error (no HTTP status, 408, 429, 5xx, a timeout) is retried by BullMQ with jittered exponential backoff (half to all of 10 s × 2^(attempt − 1), at most 10 minutes), up to `INGEST_MAX_ATTEMPTS` attempts of at most `INGEST_TIMEOUT_SECONDS` each; when they run out the Document becomes `failed` with the reason. Jobs are kept in Redis: a job running when the process stopped is taken again as stalled after a restart (FM-19). A Document that cannot be failed (the database is down, FM-15) or whose job BullMQ fails for stalling too often (FM-20) stays in ingestion and offers Retry once stuck.
 
 **Why:** ingestion calls a rate-limited model API and must run outside the request, with delayed retries; BullMQ gives retries, backoff and persistence without a broker or a worker service. Replacing the Chunks in one transaction makes indexing again (a retry, a stalled job) idempotent without a record manager. A job lost after the commit is not republished automatically: its Document shows Retry once it is stuck.
 
@@ -210,7 +210,7 @@ Routes under `/api`, described in the OpenAPI document at `/api/openapi.json` (S
 | `DELETE /documents/{document_id}` | Delete the Document and its Chunks, and clear the excerpts of the Citations to it, in one transaction. |
 | `POST /documents/{document_id}/replace` | Delete the Document and upload a file in its place, in one transaction. |
 | `POST /documents/{document_id}/retry`, `POST /documents/retry-failed` | Queue failed (or stuck) Documents again. |
-| `POST /pending-uploads/{pending_upload_id}/confirm`, `DELETE /pending-uploads/{pending_upload_id}` | Store the Pending Upload without its scripts, or discard it. |
+| `POST /pending-uploads/{pending_upload_id}/confirm`, `DELETE /pending-uploads/{pending_upload_id}` | Store the Pending Upload without its scripts, or discard it; `pending_upload_expired` (410) to confirm an unknown or expired one, `pending_upload_not_found` (404) once answered or to discard an unknown one (FM-11). |
 | `GET /documents/{document_id}/passages/{chunk_id}` | Where a Chunk (a cited passage) lies in the Document's text: `start` and `end` in code points, and its heading path. The Chunk is found by its characters that are not whitespace (FM-46); `passage_not_found` (404) when it is not the Document's or its text is not there (FM-58). |
 | `GET /conversations` | The 50 most recently active Conversations that have a stored message. |
 | `GET /conversations/{conversation_id}` | A Conversation's title and dates; `conversation_not_found` (404) before its first Question, `conversation_deleted` (404) once deleted. |
