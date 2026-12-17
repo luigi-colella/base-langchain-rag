@@ -62,19 +62,6 @@ export function failureCode(error: unknown): RunErrorCode {
   return isQuotaExhausted(error) ? 'ai_quota_exhausted' : 'answer_failed'
 }
 
-interface Deferred {
-  promise: Promise<void>
-  resolve: () => void
-}
-
-function deferred(): Deferred {
-  const resolvers: Partial<Deferred> = {}
-  resolvers.promise = new Promise<void>((resolve) => {
-    resolvers.resolve = resolve
-  })
-  return resolvers as Deferred
-}
-
 /** A run answering one Question, with its events so far. */
 interface Run {
   id: string
@@ -90,9 +77,9 @@ interface Run {
   /** Set once the run ended, with or without an Answer. */
   done: boolean
   /** Settles once the graph stopped: storing may still be left. */
-  answered: Deferred
+  answered: PromiseWithResolvers<void>
   /** Settles once the run ended. */
-  finished: Deferred
+  finished: PromiseWithResolvers<void>
 }
 
 function citation({ marker, chunk }: GraphAnswer['citations'][number]): Citation {
@@ -148,8 +135,8 @@ export class ChatService implements OnApplicationShutdown {
       events: [],
       started: false,
       done: false,
-      answered: deferred(),
-      finished: deferred(),
+      answered: Promise.withResolvers(),
+      finished: Promise.withResolvers(),
     }
     // Reserved before the first await: a second Question is refused meanwhile.
     this.runs.set(conversationId, run)
