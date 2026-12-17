@@ -19,7 +19,6 @@ const CLOSE_TAG = /<\/script\s*>/giu
 const STARTS_WITH_OPEN_TAG = /^<script(?![^\s/>])[^>]*(?:>|$)/iu
 const IS_CLOSE_TAG = /^<\/script\s*>$/iu
 
-
 /** Number of lines the element touches. */
 export function lineCount(element: ScriptElement): number {
   return element.end_line - element.start_line + 1

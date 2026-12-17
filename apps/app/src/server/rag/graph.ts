@@ -15,6 +15,7 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models'
 import { Annotation, END, type LangGraphRunnableConfig, START, StateGraph } from '@langchain/langgraph'
 import type { AnswerStatus } from '../../shared/api.js'
+import { defined } from '../common/defined.js'
 import { checkCitations, NOT_FOUND_MESSAGE } from './citations.js'
 import { answerPrompt, rewritePrompt, type Turn } from './prompts.js'
 import type { RetrievedChunk } from './retrieval.js'
@@ -88,9 +89,8 @@ export function buildRagGraph(chatModel: BaseChatModel, retrieve: Retrieve, mode
       const message = await chatModel.invoke(answerPrompt(query(state), state.chunks))
       const check = checkCitations(message.text, state.chunks.length)
       const content = check.status === 'not_found' ? NOT_FOUND_MESSAGE : message.text
-      const citations = check.markers.flatMap((marker) =>
-        state.chunks.slice(marker - 1, marker).map((chunk) => ({ marker, chunk })),
-      )
+      // The valid markers number the retrieved Chunks from 1.
+      const citations = check.markers.map((marker) => ({ marker, chunk: defined(state.chunks[marker - 1]) }))
       return finish({ content, status: check.status, citations, model_name: modelName }, config)
     })
     .addConditionalEdges(START, (state: State) => (state.history.length > 0 ? 'rewrite' : 'retrieve'), [

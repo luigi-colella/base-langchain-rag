@@ -145,10 +145,7 @@ export class DocumentsService {
         throw Refusal.nameConflict(file.fileName, existing(sameName))
       }
     }
-    if (prepared.scripts.length > 0) {
-      return { kind: 'pending', pendingUpload: await this.hold(prepared, null) }
-    }
-    return { kind: 'created', document: await this.store(prepared, null) }
+    return this.add(prepared, null)
   }
 
   /** Delete a Document and add the file in its place, in one transaction. */
@@ -158,10 +155,7 @@ export class DocumentsService {
       throw Refusal.documentNotFound()
     }
     await this.refuseDuplicate(prepared.fingerprint, documentId)
-    if (prepared.scripts.length > 0) {
-      return { kind: 'pending', pendingUpload: await this.hold(prepared, documentId) }
-    }
-    return { kind: 'created', document: await this.store(prepared, documentId) }
+    return this.add(prepared, documentId)
   }
 
   /** Store a Pending Upload without its scripts. */
@@ -252,6 +246,14 @@ export class DocumentsService {
     if (duplicate !== null) {
       throw Refusal.duplicate(existing(duplicate))
     }
+  }
+
+  /** Store the upload, or hold it as a Pending Upload if it has scripts. */
+  private async add(prepared: PreparedUpload, replaces: string | null): Promise<UploadOutcome> {
+    if (prepared.scripts.length > 0) {
+      return { kind: 'pending', pendingUpload: await this.hold(prepared, replaces) }
+    }
+    return { kind: 'created', document: await this.store(prepared, replaces) }
   }
 
   private async hold(prepared: PreparedUpload, replaces: string | null): Promise<PendingUpload> {

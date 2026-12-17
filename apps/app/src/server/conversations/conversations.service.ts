@@ -173,7 +173,7 @@ export class ConversationsService {
     const rows = await this.dataSource.query<ConversationRow[]>(`SELECT deleted_at FROM conversations WHERE id = $1`, [
       conversationId,
     ])
-    return rows.length > 0 && rows[0]?.deleted_at !== null
+    return (rows[0]?.deleted_at ?? null) !== null
   }
 
   /**
