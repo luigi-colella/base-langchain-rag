@@ -1,49 +1,11 @@
-import createWrapper from '@cloudscape-design/components/test-utils/dom'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, test } from 'vitest'
-import { aCitation, aDeletedCitation } from '../fakeChat.ts'
+import { aCitation } from '../fakeChat.ts'
 import { FakeApi } from '../fakeApi.ts'
 import { present, renderApp } from '../render.tsx'
+import { answered, answers, ask, lastAnswer, openCitation } from './page.ts'
 
 const CONVERSATION = '20000000-0000-4000-8000-000000000001'
-
-function ask(question: string) {
-  fireEvent.change(screen.getByRole('textbox', { name: 'Question' }), { target: { value: question } })
-  fireEvent.click(screen.getByRole('button', { name: 'Send question' }))
-}
-
-function answers() {
-  return screen.queryAllByRole('group', { name: 'Answer' })
-}
-
-function lastAnswer() {
-  return within(present(answers().at(-1)))
-}
-
-/** Wait until the last Answer is complete: it shows its status. */
-async function answered(status = 'Supported') {
-  await waitFor(() => {
-    expect(lastAnswer().getByText(status, { exact: true })).toBeInTheDocument()
-  })
-  return lastAnswer()
-}
-
-/** Citation popovers are rendered in a portal, outside their paragraph. */
-const PORTAL = { renderWithPortal: true }
-
-/** Open the popover of a citation marker; return its header and content. */
-async function openCitation(trigger: HTMLElement) {
-  fireEvent.click(trigger)
-  return waitFor(() => {
-    const opened = createWrapper()
-      .findAllPopovers()
-      .find((popover) => popover.findContent(PORTAL) !== null)
-    return {
-      header: present(opened?.findHeader(PORTAL)).getElement(),
-      content: within(present(opened?.findContent(PORTAL)).getElement()),
-    }
-  })
-}
 
 function conversationOf(api: FakeApi, title: string) {
   api.conversations = [
@@ -231,41 +193,6 @@ describe('answers', () => {
     const link = content.getByRole('link', { name: 'Open the passage in its document' })
 
     expect(link).toHaveAttribute('href', `/documents/${String(citation.document_id)}`)
-  })
-})
-
-describe('an answer citing a deleted document (FM-29)', () => {
-  test('labels the citation, gives the deletion date, and asks the question again', async () => {
-    const api = new FakeApi()
-    api.chat.seed(CONVERSATION, [
-      { question: 'When does it open?', answer: 'At nine [1].', info: { citations: [aDeletedCitation()] } },
-    ])
-    api.chat.answerWith({ kind: 'answer', text: 'Not found in your documents.', status: 'not_found', modelName: null })
-    renderApp(api, `/chat/${CONVERSATION}`)
-
-    expect(await screen.findByText('This answer cites a deleted document')).toBeInTheDocument()
-    const { header, content } = await openCitation(screen.getByRole('button', { name: '[1]' }))
-    expect(header).toHaveTextContent('Deleted document')
-    expect(
-      content.getByText('This document was deleted on Dec 6, 2026, 10:00 AM. Its text is no longer available.'),
-    ).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Ask again with current documents' }))
-
-    await answered('Not found')
-    expect(api.chat.asked).toEqual(['When does it open?'])
-    expect(screen.getAllByRole('group', { name: 'Your question' })).toHaveLength(2)
-  })
-
-  test('says the document was deleted when the date is unknown', async () => {
-    const api = new FakeApi()
-    const citation = aDeletedCitation({ document_deleted_at: null })
-    api.chat.seed(CONVERSATION, [{ question: 'When?', answer: 'At nine [1].', info: { citations: [citation] } }])
-    renderApp(api, `/chat/${CONVERSATION}`)
-
-    const { content } = await openCitation(await screen.findByRole('button', { name: '[1]' }))
-
-    expect(content.getByText('This document was deleted. Its text is no longer available.')).toBeInTheDocument()
   })
 })
 

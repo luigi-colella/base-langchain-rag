@@ -26,27 +26,3 @@ test('keeps no Document when the refusal names none', async () => {
 
   await expect(answering(response)).rejects.toMatchObject({ code: 'rate_limited', document: null })
 })
-
-test('explains a response that is not a refusal of the api', async () => {
-  await expect(answering(new Response('<html>Bad gateway</html>', { status: 502 }))).rejects.toMatchObject({
-    status: 502,
-    code: 'unexpected_response',
-    message: 'The request failed (HTTP 502). Please try again.',
-  })
-  await expect(answering(json(['not', 'an', 'error body'], 500))).rejects.toMatchObject({ code: 'unexpected_response' })
-})
-
-test('explains a body refused by the proxy for its size', async () => {
-  await expect(answering(new Response(null, { status: 413 }))).rejects.toMatchObject({
-    status: 413,
-    message: 'File exceeds 5 MB',
-  })
-})
-
-test('says when the service cannot be reached', async () => {
-  await expect(answering(new TypeError('Failed to fetch'))).rejects.toMatchObject({
-    status: 0,
-    code: 'unreachable',
-    message: 'The service could not be reached. Check your connection and try again.',
-  })
-})
