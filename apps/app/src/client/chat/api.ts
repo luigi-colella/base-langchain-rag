@@ -11,7 +11,7 @@ import {
 
 export const CONVERSATIONS_KEY = ['conversations'] as const
 
-export async function listConversations(): Promise<ConversationSummary[]> {
+async function listConversations(): Promise<ConversationSummary[]> {
   return (await request<ConversationSummary[]>('GET', '/api/conversations')).data
 }
 
@@ -20,7 +20,7 @@ export function useConversations() {
   return useQuery({ queryKey: CONVERSATIONS_KEY, queryFn: listConversations })
 }
 
-export async function getConversation(conversationId: string): Promise<ConversationSummary> {
+async function getConversation(conversationId: string): Promise<ConversationSummary> {
   return (await request<ConversationSummary>('GET', path`/api/conversations/${conversationId}`)).data
 }
 
