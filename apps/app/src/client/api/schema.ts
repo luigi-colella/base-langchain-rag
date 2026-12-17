@@ -186,23 +186,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/conversations/{conversation_id}/messages": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The stored messages of a Conversation with their Answers' signals, and the Question being answered. */
-        get: operations["getMessages"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/conversations/{conversation_id}/questions": {
         parameters: {
             query?: never;
@@ -237,6 +220,23 @@ export interface paths {
          *     Conversation is deleted; a deleted Conversation is refused with `conversation_deleted`.
          */
         get: operations["streamEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversations/{conversation_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The stored messages of a Conversation with their Answers' signals, and the Question being answered. */
+        get: operations["getMessages"];
         put?: never;
         post?: never;
         delete?: never;
@@ -350,55 +350,6 @@ export interface components {
              */
             updated_at: string;
         };
-        /** @enum {string} */
-        MessageKind: "question" | "answer";
-        /** @enum {string} */
-        AnswerStatus: "supported" | "unsupported" | "not_found";
-        Citation: {
-            marker: number;
-            chunk_id: string | null;
-            document_id: string | null;
-            title: string | null;
-            heading_path: string | null;
-            excerpt: string | null;
-            /**
-             * Format: date-time
-             * @description Set once the cited Document is deleted (FM-29).
-             */
-            document_deleted_at: string | null;
-        };
-        AnswerInfo: {
-            status: components["schemas"]["AnswerStatus"];
-            /** @description The id of the Answer's message. */
-            message_id: string;
-            /** @description The chat model that wrote the Answer; `null` when no Chunk passed the retrieval cutoff. */
-            model_name: string | null;
-            citations: components["schemas"]["Citation"][];
-        };
-        StoredMessage: {
-            kind: components["schemas"]["MessageKind"];
-            id: string;
-            content: string;
-            /** Format: date-time */
-            created_at: string;
-            /** @description The Answer's signals; `null` for a Question. */
-            answer: components["schemas"]["AnswerInfo"] | null;
-        };
-        ActiveRun: {
-            run_id: string;
-            /** @description The id the Question will be stored with. */
-            question_id: string;
-            /** @description The id the Answer will be stored with. */
-            answer_id: string;
-            question: string;
-            /** Format: date-time */
-            started_at: string;
-        };
-        ConversationMessages: {
-            messages: components["schemas"]["StoredMessage"][];
-            /** @description Follow `GET /api/conversations/{conversation_id}/events` while it is not `null`. */
-            active_run: components["schemas"]["ActiveRun"] | null;
-        };
         QuestionRequest: {
             /** @description At most 2,000 characters, without the surrounding whitespace (FM-53). */
             question: string;
@@ -416,14 +367,48 @@ export interface components {
             message_id: string;
             text: string;
         };
+        /** @enum {string} */
+        AnswerStatus: "supported" | "unsupported" | "not_found";
+        Citation: {
+            marker: number;
+            chunk_id: string | null;
+            document_id: string | null;
+            title: string | null;
+            heading_path: string | null;
+            excerpt: string | null;
+            /**
+             * Format: date-time
+             * @description Set once the cited Document is deleted (FM-29).
+             */
+            document_deleted_at: string | null;
+        };
         AnswerEvent: {
+            status: components["schemas"]["AnswerStatus"];
+            run_id: string;
+            /** @description The id of the Answer's message. */
+            message_id: string;
+            /** @description The chat model that wrote the Answer; `null` when no Chunk passed the retrieval cutoff. */
+            model_name: string | null;
+            citations: components["schemas"]["Citation"][];
+        };
+        /** @enum {string} */
+        MessageKind: "question" | "answer";
+        AnswerInfo: {
             status: components["schemas"]["AnswerStatus"];
             /** @description The id of the Answer's message. */
             message_id: string;
             /** @description The chat model that wrote the Answer; `null` when no Chunk passed the retrieval cutoff. */
             model_name: string | null;
             citations: components["schemas"]["Citation"][];
-            run_id: string;
+        };
+        StoredMessage: {
+            kind: components["schemas"]["MessageKind"];
+            id: string;
+            content: string;
+            /** Format: date-time */
+            created_at: string;
+            /** @description The Answer's signals; `null` for a Question. */
+            answer: components["schemas"]["AnswerInfo"] | null;
         };
         StoredEvent: {
             run_id: string;
@@ -440,6 +425,21 @@ export interface components {
         };
         CompletedEvent: {
             run_id: string;
+        };
+        ActiveRun: {
+            run_id: string;
+            /** @description The id the Question will be stored with. */
+            question_id: string;
+            /** @description The id the Answer will be stored with. */
+            answer_id: string;
+            question: string;
+            /** Format: date-time */
+            started_at: string;
+        };
+        ConversationMessages: {
+            messages: components["schemas"]["StoredMessage"][];
+            /** @description Follow `GET /api/conversations/{conversation_id}/events` while it is not `null`. */
+            active_run: components["schemas"]["ActiveRun"] | null;
         };
     };
     responses: never;
@@ -1096,51 +1096,6 @@ export interface operations {
             };
         };
     };
-    getMessages: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                conversation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ConversationMessages"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
-    };
     askQuestion: {
         parameters: {
             query?: never;
@@ -1235,6 +1190,51 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": components["schemas"]["ErrorBody"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    getMessages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationMessages"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
             429: {
