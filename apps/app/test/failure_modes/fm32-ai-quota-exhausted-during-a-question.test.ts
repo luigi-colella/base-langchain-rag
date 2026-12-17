@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { RagGraph } from '../../src/server/rag/graph.js'
 import { buildRagGraph } from '../../src/server/rag/graph.js'
-import { chatHarness, CONVERSATION_ID, untilRunEnds } from '../support/chat-harness.js'
+import { chatHarness, type ChatHarness, CONVERSATION_ID, untilRunEnds } from '../support/chat-harness.js'
 import { fakeGraph, MODEL_NAME, replying } from '../support/rag-fakes.js'
 
 function quotaError(): Error {
@@ -15,7 +15,7 @@ function quotaError(): Error {
 }
 
 describe('FM-32: AI quota exhausted during a Question', () => {
-  let harness: Awaited<ReturnType<typeof chatHarness>> | undefined
+  let harness: ChatHarness | undefined
 
   afterEach(async () => {
     await harness?.moduleRef.close()

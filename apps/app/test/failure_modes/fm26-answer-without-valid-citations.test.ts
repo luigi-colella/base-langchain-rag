@@ -1,10 +1,10 @@
 /** FM-26: an Answer without citations, or citing a Chunk not retrieved, is "Unsupported". */
 import { afterEach, describe, expect, it } from 'vitest'
-import { chatHarness, CONVERSATION_ID, untilRunEnds } from '../support/chat-harness.js'
+import { chatHarness, type ChatHarness, CONVERSATION_ID, untilRunEnds } from '../support/chat-harness.js'
 import { fakeGraph, replying } from '../support/rag-fakes.js'
 
 describe('FM-26: Answer without valid citations', () => {
-  let harness: Awaited<ReturnType<typeof chatHarness>> | undefined
+  let harness: ChatHarness | undefined
 
   afterEach(async () => {
     await harness?.moduleRef.close()

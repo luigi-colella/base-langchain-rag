@@ -168,6 +168,23 @@ export async function chatHarness(graph: RagGraph, options: HarnessOptions = {})
   }
 }
 
+export type ChatHarness = Awaited<ReturnType<typeof chatHarness>>
+
+/**
+ * Make `open` wait until the returned function is called: a Question is then accepted but not
+ * answering yet.
+ */
+export function holdOpen(conversations: InMemoryConversations): () => void {
+  let release: () => void = () => undefined
+  const released = new Promise<void>((resolve) => (release = resolve))
+  const original = conversations.open.bind(conversations)
+  conversations.open = async (id, question) => {
+    await released
+    return original(id, question)
+  }
+  return release
+}
+
 /** Every event of the stream up to the end of a run (`completed` or `error`), included. */
 export function untilRunEnds(events: Observable<ChatEvent>): Promise<ChatEvent[]> {
   return firstValueFrom(

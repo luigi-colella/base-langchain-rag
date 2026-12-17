@@ -5,13 +5,13 @@
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import type { ChatEvent } from '../../src/shared/api.js'
-import { chatHarness, CONVERSATION_ID, streamedText, untilRunEnds } from '../support/chat-harness.js'
+import { chatHarness, type ChatHarness, CONVERSATION_ID, streamedText, untilRunEnds } from '../support/chat-harness.js'
 import { fakeGraph, ScriptedChatModel } from '../support/rag-fakes.js'
 
 const REPLY = 'The office opens at 9:00 [1].'
 
 describe('FM-33: streaming client disconnects and reconnects', () => {
-  let harness: Awaited<ReturnType<typeof chatHarness>> | undefined
+  let harness: ChatHarness | undefined
 
   afterEach(async () => {
     await harness?.moduleRef.close()

@@ -6,12 +6,12 @@ import { validateEnvironment } from '../../src/server/config/environment.js'
 import type { AppConfig } from '../../src/server/infrastructure.js'
 import { NOT_FOUND_MESSAGE } from '../../src/server/rag/citations.js'
 import { ChunkRetriever, VECTOR_SEARCH } from '../../src/server/rag/retrieval.js'
-import { chatHarness, CONVERSATION_ID, streamedText, untilRunEnds } from '../support/chat-harness.js'
+import { chatHarness, type ChatHarness, CONVERSATION_ID, streamedText, untilRunEnds } from '../support/chat-harness.js'
 import { fakeDataSource } from '../support/database-fake.js'
 import { FakeRetriever, fakeGraph, replying, retrieved } from '../support/rag-fakes.js'
 
 describe('FM-25: nothing passes the retrieval cutoff', () => {
-  let harness: Awaited<ReturnType<typeof chatHarness>> | undefined
+  let harness: ChatHarness | undefined
 
   afterEach(async () => {
     await harness?.moduleRef.close()

@@ -4,11 +4,11 @@
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { RUN_TIMEOUT_MS } from '../../src/server/chat/chat.service.js'
-import { chatHarness, CONVERSATION_ID, untilRunEnds } from '../support/chat-harness.js'
+import { chatHarness, type ChatHarness, CONVERSATION_ID, untilRunEnds } from '../support/chat-harness.js'
 import { fakeGraph, ScriptedChatModel } from '../support/rag-fakes.js'
 
 describe('FM-54: answer takes too long', () => {
-  let harness: Awaited<ReturnType<typeof chatHarness>> | undefined
+  let harness: ChatHarness | undefined
 
   afterEach(async () => {
     await harness?.moduleRef.close()

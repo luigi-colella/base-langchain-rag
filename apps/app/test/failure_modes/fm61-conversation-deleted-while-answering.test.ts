@@ -4,13 +4,13 @@
  * stored; the deletion completes and the Conversation's event streams end.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import { chatHarness, CONVERSATION_ID, untilStreamEnds } from '../support/chat-harness.js'
+import { chatHarness, type ChatHarness, CONVERSATION_ID, holdOpen, untilStreamEnds } from '../support/chat-harness.js'
 import { fakeGraph, replying, ScriptedChatModel } from '../support/rag-fakes.js'
 
 const DELETED = { code: 'conversation_deleted', message: 'This conversation was deleted.' }
 
 describe('FM-61: Conversation deleted while answering', () => {
-  let harness: Awaited<ReturnType<typeof chatHarness>> | undefined
+  let harness: ChatHarness | undefined
 
   afterEach(async () => {
     await harness?.moduleRef.close()
@@ -52,13 +52,7 @@ describe('FM-61: Conversation deleted while answering', () => {
     harness = await chatHarness(fakeGraph(replying('At 9 [1].')))
     const { conversations, chat } = harness
     await conversations.open(CONVERSATION_ID, 'First')
-    let open: () => void = () => undefined
-    const opened = new Promise<void>((resolve) => (open = resolve))
-    const original = conversations.open.bind(conversations)
-    conversations.open = async (id, question) => {
-      await opened
-      return original(id, question)
-    }
+    const open = holdOpen(conversations)
     const asked = chat.ask(CONVERSATION_ID, 'When?')
     await chat.stopRun(CONVERSATION_ID)
     open()

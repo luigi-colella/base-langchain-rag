@@ -4,14 +4,14 @@
  * stored, and one already gone is stored as a deleted-document Citation.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import { chatHarness, CONVERSATION_ID, untilRunEnds } from '../support/chat-harness.js'
+import { chatHarness, type ChatHarness, CONVERSATION_ID, untilRunEnds } from '../support/chat-harness.js'
 import { fakeDataSource } from '../support/database-fake.js'
 import { DOCUMENT_ID, fakeGraph, ScriptedChatModel } from '../support/rag-fakes.js'
 
 const DELETED_AT = new Date('2026-12-16T10:05:00Z')
 
 describe('FM-28: Document deleted while an answer citing it is streaming', () => {
-  let harness: Awaited<ReturnType<typeof chatHarness>> | undefined
+  let harness: ChatHarness | undefined
 
   afterEach(async () => {
     await harness?.moduleRef.close()

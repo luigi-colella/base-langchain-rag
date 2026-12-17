@@ -4,11 +4,11 @@
  * in the process: after a restart the Conversation has no running answer and accepts Questions.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import { chatHarness, CONVERSATION_ID, untilStreamEnds } from '../support/chat-harness.js'
+import { chatHarness, type ChatHarness, CONVERSATION_ID, holdOpen, untilStreamEnds } from '../support/chat-harness.js'
 import { fakeGraph, replying, ScriptedChatModel } from '../support/rag-fakes.js'
 
 describe('FM-56: the app stops while answering', () => {
-  let harness: Awaited<ReturnType<typeof chatHarness>> | undefined
+  let harness: ChatHarness | undefined
 
   afterEach(async () => {
     await harness?.moduleRef.close()
@@ -33,14 +33,7 @@ describe('FM-56: the app stops while answering', () => {
 
   it('stops a Question accepted but not yet answering', async () => {
     harness = await chatHarness(fakeGraph(replying('At 9 [1].')))
-    let open: () => void = () => undefined
-    const opened = new Promise<void>((resolve) => (open = resolve))
-    const conversations = harness.conversations
-    const original = conversations.open.bind(conversations)
-    conversations.open = async (id, question) => {
-      await opened
-      return original(id, question)
-    }
+    const open = holdOpen(harness.conversations)
     const stream = untilStreamEnds(await harness.chat.events(CONVERSATION_ID, undefined))
     const asked = harness.chat.ask(CONVERSATION_ID, 'When?')
     await harness.chat.onApplicationShutdown()

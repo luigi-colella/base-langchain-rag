@@ -5,11 +5,11 @@
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { conversationsOver, statements } from '../support/database-fake.js'
-import { chatHarness, CONVERSATION_ID } from '../support/chat-harness.js'
+import { chatHarness, type ChatHarness, CONVERSATION_ID } from '../support/chat-harness.js'
 import { fakeGraph, replying } from '../support/rag-fakes.js'
 
 describe('FM-63: Question in a deleted Conversation', () => {
-  let harness: Awaited<ReturnType<typeof chatHarness>> | undefined
+  let harness: ChatHarness | undefined
 
   afterEach(async () => {
     await harness?.moduleRef.close()

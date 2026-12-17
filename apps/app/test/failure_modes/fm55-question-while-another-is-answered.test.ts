@@ -3,11 +3,11 @@
  * with `answer_in_progress`; the first Answer completes.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import { chatHarness, CONVERSATION_ID, untilRunEnds } from '../support/chat-harness.js'
+import { chatHarness, type ChatHarness, CONVERSATION_ID, untilRunEnds } from '../support/chat-harness.js'
 import { fakeGraph, ScriptedChatModel } from '../support/rag-fakes.js'
 
 describe('FM-55: Question while another is answered', () => {
-  let harness: Awaited<ReturnType<typeof chatHarness>> | undefined
+  let harness: ChatHarness | undefined
 
   afterEach(async () => {
     await harness?.moduleRef.close()

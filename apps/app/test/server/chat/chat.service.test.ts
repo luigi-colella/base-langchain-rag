@@ -3,13 +3,11 @@ import { ChatService, failureCode, RunStopped } from '../../../src/server/chat/c
 import { Refusal } from '../../../src/server/common/api-error.js'
 import { NOT_FOUND_MESSAGE } from '../../../src/server/rag/citations.js'
 import type { RagGraph } from '../../../src/server/rag/graph.js'
-import { chatHarness, CONVERSATION_ID, streamedText, untilRunEnds } from '../../support/chat-harness.js'
+import { chatHarness, type ChatHarness, CONVERSATION_ID, streamedText, untilRunEnds } from '../../support/chat-harness.js'
 import { FakeRetriever, fakeGraph, MODEL_NAME, replying, retrieved } from '../../support/rag-fakes.js'
 
-type Harness = Awaited<ReturnType<typeof chatHarness>>
-
 describe('ChatService', () => {
-  let harness: Harness | undefined
+  let harness: ChatHarness | undefined
 
   afterEach(async () => {
     await harness?.moduleRef.close()
