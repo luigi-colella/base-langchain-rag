@@ -339,7 +339,7 @@ Answers stream to the browser as Server-Sent Events from Nest's `@Sse` (`apps/ap
 | Route (under `/api/conversations/{conversation_id}`) | Purpose |
 |---|---|
 | `POST questions` | Ask a Question: 202 with the `run_id` and the ids the Question and Answer will be stored with. Refused with `invalid_argument` (empty or too long, FM-53; a deleted Conversation, FM-63) or `answer_in_progress` (another Question of the Conversation is being answered, FM-55). |
-| `GET events` | The events of the Conversation's latest run after `Last-Event-ID` (all of them without it), then the live ones; a keep-alive comment after 15 seconds of silence. The stream ends only when the Conversation is deleted; a deleted Conversation is a 404 `conversation_deleted`. A Conversation that does not exist yet streams its first run. |
+| `GET events` | The events of the Conversation's latest run after `Last-Event-ID` (all of them without it), then the live ones; a keep-alive comment after 15 seconds of silence. The stream ends only when the Conversation is deleted or the app stops (FM-56); a deleted Conversation is a 404 `conversation_deleted`. A Conversation that does not exist yet streams its first run. |
 | `GET messages` | The stored messages with their Answers' status, model and Citations, and the run being answered (`active_run`), so a reloaded page shows the Conversation and follows its running answer. |
 
 A **run** answers one Question, in the app process:
