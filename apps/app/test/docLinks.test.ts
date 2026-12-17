@@ -9,7 +9,7 @@ import { expect, test } from 'vitest'
 const ROOT = resolve(import.meta.dirname, '..', '..', '..')
 const SKIPPED = new Set(['node_modules', 'dist', 'test-results', 'playwright-report', '__screenshots__'])
 const TEXT = new Set(['.md', '.py', '.ts', '.tsx', '.js', '.yml', '.yaml', '.toml', '.sh', '.json'])
-const NAMED = new Set(['Dockerfile', 'Caddyfile'])
+const NAMED = new Set(['Dockerfile'])
 
 /** The text files of the repository, as paths relative to its root. */
 function files(dir = ROOT): string[] {

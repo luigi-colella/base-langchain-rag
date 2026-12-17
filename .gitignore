@@ -3,15 +3,9 @@
 .env.*
 !.env.example
 
-# Python
+# Python (the repository tooling: pre-commit through uv)
 __pycache__/
-*.py[cod]
 .venv/
-.pytest_cache/
-.ruff_cache/
-.coverage
-coverage.xml
-htmlcov/
 
 # Node
 node_modules/
