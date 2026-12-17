@@ -20,5 +20,5 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src/server", "test/server", "test/failure_modes"]
+  "include": ["src/server", "test/server", "test/failure_modes", "test/integration"]
 }
