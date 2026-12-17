@@ -1,5 +1,6 @@
 import type { APIRequestContext, Page } from '@playwright/test'
 import { expect, test } from '../playwright/guard.ts'
+import { ask as askIn, lastAnswer } from '../playwright/pages.ts'
 import { deleteDocumentsNamed, uniquePrefix } from './library.ts'
 
 // The stack runs with FAKE_AI_MODELS=true (docs/architecture.md#fake-models): a Question whose
@@ -31,15 +32,9 @@ async function indexedDocument(request: APIRequestContext, name: string, text: s
   return id
 }
 
-/** The latest Answer of the conversation. */
-function lastAnswer(page: Page) {
-  return page.getByRole('group', { name: 'Answer' }).last()
-}
-
 /** Ask in the open Conversation, which the test then deletes when it ends. */
 async function ask(page: Page, question: string): Promise<void> {
-  await page.getByRole('textbox', { name: 'Question' }).fill(question)
-  await page.getByRole('button', { name: 'Send question' }).click()
+  await askIn(page, question)
   // A new Conversation gets its address when its first Question is sent.
   await page.waitForURL(/\/chat\/[^/]+$/)
   const conversationId = new URL(page.url()).pathname.split('/').at(-1) ?? ''

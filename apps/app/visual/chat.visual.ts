@@ -1,13 +1,14 @@
 import type { FakeApi } from '../test/client/fakeApi.ts'
 import { aCitation, aDeletedCitation } from '../test/client/fakeChat.ts'
-import { answer, ask, expect, screenshot, test, unanswered } from './fixtures.ts'
+import { ask, lastAnswer } from '../playwright/pages.ts'
+import { expect, listConversation, screenshot, test, unanswered } from './fixtures.ts'
 
 const CONVERSATION = '20000000-0000-4000-8000-000000000001'
 const QUESTION = 'When does the Lisbon office open?'
 
 /** A stored Conversation, listed in the navigation, with these answered Questions. */
-function conversation(api: FakeApi, turns: Parameters<FakeApi['chat']['seed']>[1], title = QUESTION) {
-  api.conversations = [{ id: CONVERSATION, title, created_at: '2026-12-06T09:00:00Z', updated_at: '2026-12-06T09:05:00Z' }]
+function conversation(api: FakeApi, turns: Parameters<FakeApi['chat']['seed']>[1]) {
+  listConversation(api, CONVERSATION, QUESTION)
   api.chat.seed(CONVERSATION, turns)
 }
 
@@ -35,7 +36,7 @@ test('UI-42 an answer streamed, before its signals', async ({ page, api }) => {
 
   await ask(page, QUESTION)
 
-  await expect(answer(page).getByText('It opens at nine')).toBeVisible()
+  await expect(lastAnswer(page).getByText('It opens at nine')).toBeVisible()
   await screenshot(page, 'UI-42-answer-streaming')
 })
 
@@ -54,7 +55,7 @@ test('UI-43 a Supported answer with citations', async ({ page, api }) => {
   ])
   await page.goto(`/chat/${CONVERSATION}`)
 
-  await expect(answer(page).getByText('Supported', { exact: true })).toBeVisible()
+  await expect(lastAnswer(page).getByText('Supported', { exact: true })).toBeVisible()
   await screenshot(page, 'UI-43-answer-supported')
 })
 
@@ -69,7 +70,7 @@ test('UI-44 an Unsupported answer and a Not found answer', async ({ page, api })
   ])
   await page.goto(`/chat/${CONVERSATION}`)
 
-  await expect(answer(page).getByText('Not found in your documents.')).toBeVisible()
+  await expect(lastAnswer(page).getByText('Not found in your documents.')).toBeVisible()
   await screenshot(page, 'UI-44-answer-statuses')
 })
 

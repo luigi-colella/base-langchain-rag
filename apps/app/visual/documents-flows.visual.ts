@@ -1,32 +1,13 @@
 import type { Page } from '@playwright/test'
-import { aDocument, type FakeApi } from '../test/client/fakeApi.ts'
-import { expect, screenshot, test } from './fixtures.ts'
+import { rowAction, upload } from '../playwright/pages.ts'
+import { aDocument } from '../test/client/fakeApi.ts'
+import { expect, libraryWithHandbook, screenshot, test } from './fixtures.ts'
 
 // Flows of the Documents page: a screenshot after every step (docs/ui-states.md).
-
-const HANDBOOK = '# Handbook\n\nThe office opens at nine.\n'
-
-function libraryWithHandbook(api: FakeApi) {
-  const document = aDocument({ title: 'Employee handbook', file_name: 'handbook.md' })
-  api.documents = [document]
-  api.contents.set(document.id, HANDBOOK)
-  return document
-}
 
 async function openDocuments(page: Page): Promise<void> {
   await page.goto('/documents')
   await page.getByRole('heading', { level: 1, name: /Documents/ }).waitFor()
-}
-
-async function upload(page: Page, name: string, text: string): Promise<void> {
-  await page
-    .locator('input[type="file"]')
-    .setInputFiles({ name, mimeType: 'text/markdown', buffer: Buffer.from(text) })
-}
-
-async function rowAction(page: Page, title: string, action: string): Promise<void> {
-  await page.getByRole('button', { name: `Actions for ${title}` }).click()
-  await page.getByRole('menuitem', { name: action }).click()
 }
 
 function row(page: Page, text: string) {
