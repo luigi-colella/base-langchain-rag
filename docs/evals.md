@@ -4,7 +4,7 @@ Unit and end-to-end tests prove that the code behaves as specified, with fake mo
 
 ## Turning tracing on
 
-Set in `.env`, then restart the api:
+Set in `.env`, then restart the app:
 
 | Variable | Value |
 |---|---|
@@ -17,15 +17,14 @@ Traces contain document text and Questions and leave the deployment ([Observabil
 
 ## What a trace contains
 
-Each Question is one trace named `two-step-rag`, with one run per step of the graph ([Question flow](architecture.md#question-flow)):
+Each Question is one trace named `two-step-rag`, with one run per step of the graph ([Question flow](architecture.md#question-flow)). The trace's input is the `question` and the `history` (earlier turns); each step's input is the graph state so far, and its output what it adds:
 
-| Run | Input | Output |
-|---|---|---|
-| `two-step-rag` | `question`, `history` (earlier turns) | `answer`: its text, Answer Status, Citations with the cited Chunks, model name |
-| `rewrite` (follow-ups only) | `question`, `history` | `query`, the standalone Question the next steps use |
-| `retrieve` | `question`, `history`, `query` (follow-ups only) | `chunks`: every Chunk that passed the retrieval cutoff ([Retrieval](architecture.md#retrieval)) |
-| `generate` | `question`, `history`, `query` (follow-ups only), `chunks` | `answer` |
-| `abstain` (no Chunk passed the cutoff) | `question`, `history`, `query` (follow-ups only) | the "Not found" `answer` |
+| Run | Output |
+|---|---|
+| `rewrite` (follow-ups only) | `query`, the standalone Question the next steps use |
+| `retrieve` | `chunks`: every Chunk that passed the retrieval cutoff ([Retrieval](architecture.md#retrieval)) |
+| `generate` | `answer`: its text, Answer Status, Citations with the cited Chunks, model name |
+| `abstain` (no Chunk passed the cutoff) | the "Not found" `answer` |
 
 The model answers `query` when there is one (a follow-up), `question` otherwise.
 

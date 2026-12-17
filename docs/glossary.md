@@ -13,7 +13,7 @@ _Avoid_: file (after acceptance), source
 Where a Document is in its life: `pending` (waiting for ingestion), `processing`, `indexed` (searchable), `failed` (with a reason the user can read).
 
 **Pending Upload**
-An uploaded file that contains `<script>` elements and waits for the user to confirm their removal. Expires after one hour. Not a Document yet.
+An uploaded file that contains `<script>` elements and waits, in the Redis cache, for the user to confirm their removal. Expires after one hour. Not a Document yet.
 
 **Unsupported Markdown**
 Markdown that the splitter cannot process correctly yet, such as code blocks and tables ([Supported Markdown](architecture.md#supported-markdown)). An upload that contains any is rejected, naming each element and its lines.
@@ -30,7 +30,7 @@ _Avoid_: segment, node, split
 
 **Conversation**
 A sequence of Questions and Answers. Follow-up Questions are interpreted in its context. Deleting it removes its Questions, Answers and Citations; only its id stays, marked as deleted, so that old links say "Conversation deleted" ([Conversation deletion](architecture.md#conversation-deletion)).
-_Avoid_: thread (that is the streaming transport's term), chat session
+_Avoid_: thread (LangSmith's term for a Conversation's traces), chat session
 
 **Question**
 A natural-language request from the user within a Conversation.
@@ -51,11 +51,8 @@ The test a retrieved Chunk must pass to reach the model: cosine similarity to th
 **Abstention**
 The system declining to answer because no retrieved Chunk passes the retrieval cutoff, or the documents do not contain the answer. Shown as "Not found in your documents".
 
-**Job**
-A unit of background work sent through RabbitMQ to the worker, either by the api (ingest) or by the scheduler (maintenance). Executed at most once in effect, thanks to its idempotency key.
+**Ingest job**
+A unit of background work on the `ingest` queue: indexing one Document. Its id is the Document's id ([Ingestion](architecture.md#ingestion)).
 
-**Scheduled Job**
-A maintenance Job that the scheduler publishes once per slot of its interval. Its idempotency key is `<queue>:<slot>`, recorded in `job_runs` when it runs.
-
-**Reconciliation**
-The scheduled Job that repairs Documents left in ingestion: it fails those whose ingest job was dead-lettered or that used every attempt, and queues the other stuck ones again.
+**Run**
+The answering of one Question, from its acceptance to its stored Answer or its error, streamed as the Conversation's events ([Streaming](architecture.md#streaming)).

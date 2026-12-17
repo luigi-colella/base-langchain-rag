@@ -1,6 +1,6 @@
 # AGENTS.md
 
-base-langchain-rag: a web app to ask questions about uploaded Markdown documents, answered by a two-step RAG pipeline (LangChain/LangGraph) with validated citations. Python backend (`apps/backend/`), React + Cloudscape frontend (`apps/frontend/`), docker compose stack.
+base-langchain-rag: a web app to ask questions about uploaded Markdown documents, answered by a two-step RAG pipeline (LangChain.js/LangGraph.js) with validated citations. One NestJS monolith with a React + Cloudscape client (`apps/app/`), docker compose stack of caddy, app, postgres and redis.
 
 ## Where to look
 
@@ -8,8 +8,9 @@ base-langchain-rag: a web app to ask questions about uploaded Markdown documents
 - **Writing an Issue** → [`.github/ISSUE_TEMPLATE/task.md`](.github/ISSUE_TEMPLATE/task.md): fill every section, also when creating the Issue through the API.
 - **Planning or changing any area** → read its sections in [`docs/architecture.md`](docs/architecture.md) (what the system does and why) and [`docs/development.md`](docs/development.md) (how it is developed and why) first. They hold the rules in force, each with its reason.
 - **Naming anything** (code, UI text, docs) → [`docs/glossary.md`](docs/glossary.md).
+- **Using a NestJS API** → the official NestJS agent skills and [docs.nestjs.com/llms.txt](https://docs.nestjs.com/llms.txt) ([NestJS agent skills](docs/development.md#nestjs-agent-skills)); the rules in `docs/` win where they differ.
 - **Adding behaviour that can fail** → [`docs/failure-modes.md`](docs/failure-modes.md).
-- **Changing the UI** → [`docs/ui-states.md`](docs/ui-states.md): add or update the state or flow and its screenshot test, run `npm --prefix apps/frontend run visual:update`, and look at every changed image before committing it.
+- **Changing the UI** → [`docs/ui-states.md`](docs/ui-states.md): add or update the state or flow and its screenshot test, run `npm --prefix apps/app run visual:update`, and look at every changed image before committing it.
 
 ## Decisions
 
@@ -30,8 +31,9 @@ Hooks always run; `--no-verify` is never used.
 
 ## Code rules
 
-- Coverage stays at 100% lines and branches, backend and frontend. Every failure mode in `docs/failure-modes.md` has a test; a new failure mode gets a row and a test in the same change.
-- Tests are deterministic: fake models (`GenericFakeChatModel`, `DeterministicFakeEmbedding`) and in-memory fakes in unit tests, testcontainers in integration tests, no real LLM calls.
+- Coverage stays at 100% lines and branches, server and client. Every failure mode in `docs/failure-modes.md` has a test; a new failure mode gets a row and a test in the same change.
+- Tests are deterministic: fake models (`FakeListChatModel`, `SyntheticEmbeddings`, scripted chat models) and in-memory fakes in unit tests, testcontainers in integration tests, no real LLM calls.
+- Infrastructure that an official NestJS module provides is that module, not our code ([Framework modules](docs/architecture.md#framework-modules)).
 - UI is built from Cloudscape components, layout components and design tokens only.
 - Every committed file is in English.
 

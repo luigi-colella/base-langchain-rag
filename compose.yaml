@@ -1,41 +1,15 @@
-# The base-langchain-rag stack (docs/architecture.md#services). Queues: docs/architecture.md#queues.
+# The base-langchain-rag stack (docs/architecture.md#services): Caddy, the app, PostgreSQL and Redis.
+# Operating it: docs/deployment.md.
 #
-#   cp .env.example .env     # set the passwords
+#   cp .env.example .env     # set POSTGRES_PASSWORD, and GOOGLE_API_KEY
 #   docker compose up -d --wait
 #
 # compose.override.yaml adds development conveniences and is read automatically; on a server
-# run `docker compose -f compose.yaml up -d --wait` to leave it out.
+# run `docker compose -f compose.yaml up -d --wait` to leave it out. Caddy is the only published
+# service: plain HTTP on port 80 by default, TLS once SITE_ADDRESS names a domain
+# (docs/deployment.md#tls).
 
 name: base-langchain-rag
-
-x-backend: &backend
-  build:
-    context: ./apps/backend
-  image: base-langchain-rag/backend:${IMAGE_TAG:-local}
-  restart: unless-stopped
-  init: true
-
-x-database-environment: &database-environment
-  POSTGRES_HOST: postgres
-  POSTGRES_PORT: "5432"
-  POSTGRES_DB: ${POSTGRES_DB:-base_langchain_rag}
-  POSTGRES_USER: ${POSTGRES_USER:-base_langchain_rag}
-  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-
-x-broker-environment: &broker-environment
-  RABBITMQ_HOST: rabbitmq
-  RABBITMQ_PORT: "5672"
-  RABBITMQ_VHOST: /
-  RABBITMQ_USER: ${RABBITMQ_USER:-base_langchain_rag}
-  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
-  RABBITMQ_TIMEOUT_SECONDS: ${RABBITMQ_TIMEOUT_SECONDS:-}
-
-x-schedule-environment: &schedule-environment
-  # Intervals of the scheduled Jobs: the scheduler publishes them, the worker skips stale ones,
-  # the api's /readyz reports Jobs that have not run for two intervals
-  # (docs/architecture.md#maintenance).
-  RECONCILE_INTERVAL_SECONDS: ${RECONCILE_INTERVAL_SECONDS:-}
-  PURGE_EXPIRED_INTERVAL_SECONDS: ${PURGE_EXPIRED_INTERVAL_SECONDS:-}
 
 x-healthcheck-timing: &healthcheck-timing
   interval: 10s
@@ -46,9 +20,7 @@ x-healthcheck-timing: &healthcheck-timing
 
 services:
   caddy:
-    build:
-      context: ./apps/frontend
-    image: base-langchain-rag/caddy:${IMAGE_TAG:-local}
+    image: caddy:2.11-alpine
     restart: unless-stopped
     ports:
       - "${HTTP_PORT:-80}:80"
@@ -64,92 +36,58 @@ services:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2020/healthz"]
       <<: *healthcheck-timing
     depends_on:
-      api:
+      app:
         condition: service_healthy
 
-  api:
-    <<: *backend
-    command: ["python", "-m", "base_langchain_rag.api"]
+  app:
+    build:
+      context: ./apps/app
+    image: base-langchain-rag/app:${IMAGE_TAG:-local}
+    restart: unless-stopped
+    init: true
     environment:
-      <<: [*database-environment, *broker-environment, *schedule-environment]
-      # Only Caddy and the other services reach the api, and Caddy sets X-Forwarded-For to the
-      # client's address: trust it from any peer (docs/architecture.md#rate-limits).
-      FORWARDED_ALLOW_IPS: "*"
+      API_HOST: 0.0.0.0
+      API_PORT: "8000"
+      # Only Caddy reaches the app, and Caddy replaces X-Forwarded-For with the client's address:
+      # trust exactly one hop (docs/architecture.md#rate-limits).
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      READINESS_TIMEOUT_SECONDS: ${READINESS_TIMEOUT_SECONDS:-}
       RATE_LIMIT_API: ${RATE_LIMIT_API:-}
       RATE_LIMIT_UPLOADS: ${RATE_LIMIT_UPLOADS:-}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-base_langchain_rag}
+      POSTGRES_USER: ${POSTGRES_USER:-base_langchain_rag}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
       DOCUMENTS_STUCK_AFTER_SECONDS: ${DOCUMENTS_STUCK_AFTER_SECONDS:-}
-      # The api embeds Questions and answers them with the chat model (docs/architecture.md#models,
-      # docs/architecture.md#retrieval). The api refuses to start without GOOGLE_API_KEY unless
-      # FAKE_AI_MODELS is on (FM-65).
+      INGEST_CONCURRENCY: ${INGEST_CONCURRENCY:-}
+      INGEST_MAX_ATTEMPTS: ${INGEST_MAX_ATTEMPTS:-}
+      INGEST_TIMEOUT_SECONDS: ${INGEST_TIMEOUT_SECONDS:-}
+      # The app refuses to start without GOOGLE_API_KEY unless FAKE_AI_MODELS is on (FM-65).
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
-      CHAT_MODEL: ${CHAT_MODEL:-}
-      # Deterministic fake models for end-to-end tests only (docs/architecture.md#fake-models).
       FAKE_AI_MODELS: ${FAKE_AI_MODELS:-}
+      CHAT_MODEL: ${CHAT_MODEL:-}
       RETRIEVAL_MIN_SIMILARITY: ${RETRIEVAL_MIN_SIMILARITY:-}
       RETRIEVAL_TOP_K: ${RETRIEVAL_TOP_K:-}
-      # LangSmith tracing, off unless enabled (docs/architecture.md#observability); the EU region
-      # by default.
+      # LangSmith tracing, off unless enabled; the EU region by default.
       LANGSMITH_TRACING: ${LANGSMITH_TRACING:-false}
       LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
       LANGSMITH_ENDPOINT: ${LANGSMITH_ENDPOINT:-https://eu.api.smith.langchain.com}
       LANGSMITH_PROJECT: ${LANGSMITH_PROJECT:-}
     healthcheck:
+      # The image has no curl: Node's fetch checks /healthz.
       test:
         - CMD
-        - python
-        - -c
-        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8000/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
       <<: *healthcheck-timing
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
-      rabbitmq:
-        condition: service_healthy
-
-  worker:
-    <<: *backend
-    command: ["python", "-m", "base_langchain_rag.worker"]
-    environment:
-      <<: [*database-environment, *broker-environment, *schedule-environment]
-      DOCUMENTS_STUCK_AFTER_SECONDS: ${DOCUMENTS_STUCK_AFTER_SECONDS:-}
-      # The worker embeds Chunks with Gemini (docs/architecture.md#models); like the api, it needs
-      # GOOGLE_API_KEY unless FAKE_AI_MODELS is on (FM-65).
-      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
-      FAKE_AI_MODELS: ${FAKE_AI_MODELS:-}
-      INGEST_CONCURRENCY: ${INGEST_CONCURRENCY:-}
-      INGEST_MAX_ATTEMPTS: ${INGEST_MAX_ATTEMPTS:-}
-      INGEST_TIMEOUT_SECONDS: ${INGEST_TIMEOUT_SECONDS:-}
-    healthcheck:
-      test: ["CMD", "python", "-m", "base_langchain_rag.worker.healthcheck"]
-      <<: *healthcheck-timing
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
-      rabbitmq:
-        condition: service_healthy
-
-  scheduler:
-    <<: *backend
-    command: ["python", "-m", "base_langchain_rag.scheduler"]
-    environment:
-      <<: [*broker-environment, *schedule-environment]
-    healthcheck:
-      test: ["CMD", "python", "-m", "base_langchain_rag.scheduler.healthcheck"]
-      <<: *healthcheck-timing
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
-
-  migrate:
-    <<: *backend
-    # One-shot: applies the Alembic migrations, then exits. The services that use the
-    # database start only after it has completed successfully.
-    command: ["python", "-m", "base_langchain_rag.db.migrate"]
-    restart: "no"
-    environment:
-      <<: *database-environment
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
   postgres:
@@ -165,29 +103,20 @@ services:
       test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       <<: *healthcheck-timing
 
-  rabbitmq:
-    image: rabbitmq:4.4-management
-    hostname: rabbitmq # the node name, and so its data directory, must stay the same
+  redis:
+    image: redis:8-alpine
     restart: unless-stopped
-    # entrypoint.sh writes the application user next to the topology, then starts RabbitMQ.
-    entrypoint: ["bash", "/etc/rabbitmq/base-langchain-rag-entrypoint.sh"]
-    command: ["rabbitmq-server"]
-    environment:
-      RABBITMQ_USER: ${RABBITMQ_USER:-base_langchain_rag}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
+    # The ingest jobs and the Pending Uploads live here: the append-only file keeps them across
+    # restarts. BullMQ needs keys never to be evicted.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
     volumes:
-      - ./infra/rabbitmq/entrypoint.sh:/etc/rabbitmq/base-langchain-rag-entrypoint.sh:ro
-      - ./infra/rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
-      - ./infra/rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/20-base-langchain-rag.conf:ro
-      - rabbitmq-data:/var/lib/rabbitmq
+      - redis-data:/data
     healthcheck:
-      test:
-        - CMD-SHELL
-        - rabbitmq-diagnostics -q check_running && rabbitmq-diagnostics -q check_port_connectivity
+      test: ["CMD", "redis-cli", "ping"]
       <<: *healthcheck-timing
 
 volumes:
   postgres-data:
-  rabbitmq-data:
+  redis-data:
   caddy-data:
   caddy-config:

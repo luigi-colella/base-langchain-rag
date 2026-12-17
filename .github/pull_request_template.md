@@ -28,8 +28,8 @@ Closes #
 <!-- Each line: None, or file:line and why it is justified. -->
 
 - **Tests deleted, skipped or with weakened assertions:**
-- **Coverage exclusions** (`pragma: no cover`, `istanbul ignore`, coverage config):
-- **Lint/type suppressions** (`noqa`, `type: ignore`, `eslint-disable`, `@ts-expect-error`):
+- **Coverage exclusions** (`v8 ignore`, coverage config):
+- **Lint/type suppressions** (`eslint-disable`, `@ts-expect-error`):
 - **Quality gate or CI config** (`.pre-commit-config.yaml`, `.github/workflows/`, tool configs):
 - **CI jobs renamed, added or removed** (they are the ruleset's required checks):
 - **Screenshot baselines updated:** <!-- list images; say what visibly changed -->

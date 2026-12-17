@@ -1,0 +1,6 @@
+{
+  "extraKnownMarketplaces": {
+    "nestjs": { "source": { "source": "github", "repo": "nestjs/agent-skills" } }
+  },
+  "enabledPlugins": { "nestjs@nestjs": true }
+}

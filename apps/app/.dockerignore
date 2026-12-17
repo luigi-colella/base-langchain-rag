@@ -1,0 +1,11 @@
+# Only what the image build needs: package files, sources and build configuration.
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+test/
+e2e/
+visual/
+Dockerfile
+.dockerignore
