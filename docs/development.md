@@ -40,12 +40,18 @@ apps/app/
 docs/           Documentation
 ```
 
-The root holds only repository-wide configuration: the compose files, `.env.example`, the repository tooling (`pyproject.toml` and `uv.lock` for pre-commit, `.pre-commit-config.yaml`) and `.github/`.
+The root holds only repository-wide configuration: the compose files, `.env.example`, the repository tooling (`pyproject.toml` and `uv.lock` for pre-commit, `.pre-commit-config.yaml`), `.claude/settings.json` ([NestJS agent skills](#nestjs-agent-skills)) and `.github/`.
 
 * One Node.js project (Node 22, npm, one lockfile) for server and client: NestJS with TypeScript in strict mode, ESM; Vite for the client; ESLint; LangChain.js and LangGraph for the RAG.
 * The client's API types are generated from the server's OpenAPI document and never edited by hand ([API client](architecture.md#api-client)).
 
 **Why:** one pull request changes a route and its client together, with one toolchain, one dependency tree and one test runner, so they cannot drift apart unnoticed.
+
+## NestJS agent skills
+
+`.claude/settings.json` enables the official NestJS agent skills, the `nestjs` plugin from the [`nestjs/agent-skills`](https://github.com/nestjs/agent-skills) marketplace (MIT): Claude Code offers to install it when the folder is trusted, or `claude plugin install nestjs@nestjs`. Other agents install them with `npx @nestjs/skills add`. The rules in these documents win where the skills differ; their NestJS Observe advice does not apply ([Observability](architecture.md#observability)).
+
+**Why:** the skills are maintained by the NestJS team for the current major version, so agents use current APIs instead of what their training data remembers; referenced rather than copied, they stay current with no vendored files to review.
 
 ## Tests
 
