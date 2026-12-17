@@ -9,10 +9,9 @@ import { SyntheticEmbeddings } from '@langchain/core/utils/testing'
 import { GoogleGenerativeAIEmbeddings } from '@langchain/google-genai'
 import type { FactoryProvider } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
-import type { Environment } from '../config/environment.js'
 import { EMBEDDING_DIMENSIONS } from '../database/entities/chunk.entity.js'
-
-export const EMBEDDINGS = Symbol('EMBEDDINGS')
+import type { AppConfig } from '../infrastructure.js'
+import { EMBEDDINGS } from './tokens.js'
 
 export const EMBEDDING_MODEL = 'gemini-embedding-001'
 
@@ -41,7 +40,7 @@ export class GeminiEmbeddings extends GoogleGenerativeAIEmbeddings {
 }
 
 /** Gemini embeddings, or deterministic fake ones when `FAKE_AI_MODELS` is set (docs/architecture.md#fake-models). */
-export function createEmbeddings(config: ConfigService<Environment, true>): Embeddings {
+export function createEmbeddings(config: AppConfig): Embeddings {
   if (config.get('FAKE_AI_MODELS', { infer: true })) {
     return new SyntheticEmbeddings({ vectorSize: EMBEDDING_DIMENSIONS })
   }

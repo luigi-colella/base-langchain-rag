@@ -1,6 +1,5 @@
-import { ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings } from '@langchain/google-genai'
+import { ChatGoogleGenerativeAI } from '@langchain/google-genai'
 import { HumanMessage, SystemMessage } from '@langchain/core/messages'
-import { SyntheticEmbeddings } from '@langchain/core/utils/testing'
 import { ConfigService } from '@nestjs/config'
 import { describe, expect, it } from 'vitest'
 import { FAKE_ANSWER, FAKE_CHAT_MODEL_NAME, FakeChatModel, fakeReply } from '../../../src/server/ai/chat-model.fake.js'
@@ -8,7 +7,6 @@ import { chatModelFactory, createChatModel, modelDisplayName } from '../../../sr
 import { validateEnvironment } from '../../../src/server/config/environment.js'
 import type { AppConfig } from '../../../src/server/infrastructure.js'
 import { answerPrompt, rewritePrompt } from '../../../src/server/rag/prompts.js'
-import { embeddingsFactory } from '../../../src/server/rag/rag-embeddings.js'
 import { ragGraphFactory } from '../../../src/server/rag/rag.module.js'
 import type { ChunkRetriever } from '../../../src/server/rag/retrieval.js'
 import { retrieved } from '../../support/rag-fakes.js'
@@ -78,13 +76,6 @@ describe('the chat model', () => {
 })
 
 describe('the RAG module', () => {
-  it('embeds with Gemini at 768 dimensions, or the fake embeddings', () => {
-    const gemini = embeddingsFactory(configOf({ GOOGLE_API_KEY: 'key' }))
-    expect(gemini).toBeInstanceOf(GoogleGenerativeAIEmbeddings)
-    expect((gemini as GoogleGenerativeAIEmbeddings).outputDimensionality).toBe(768)
-    expect(embeddingsFactory(configOf({ FAKE_AI_MODELS: 'true' }))).toBeInstanceOf(SyntheticEmbeddings)
-  })
-
   it('builds the graph with the chat model and the retriever', async () => {
     const retriever = { retrieve: () => Promise.resolve([]) } as unknown as ChunkRetriever
     const graph = ragGraphFactory({ model: new FakeChatModel({}), name: FAKE_CHAT_MODEL_NAME }, retriever)

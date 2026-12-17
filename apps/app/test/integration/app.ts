@@ -21,7 +21,7 @@ export async function integrationApp(options: AppOptions = {}) {
   const { AppModule } = await import('../../src/server/app.module.js')
   let builder = Test.createTestingModule({ imports: [AppModule] })
   if (options.embeddings !== undefined) {
-    const { EMBEDDINGS } = await import('../../src/server/ai/embeddings.provider.js')
+    const { EMBEDDINGS } = await import('../../src/server/ai/tokens.js')
     builder = builder.overrideProvider(EMBEDDINGS).useValue(options.embeddings)
   }
   const moduleRef = await builder.compile()

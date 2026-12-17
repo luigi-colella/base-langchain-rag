@@ -5,7 +5,7 @@
 import type { Embeddings } from '@langchain/core/embeddings'
 import { Inject, Injectable } from '@nestjs/common'
 import { createHash } from 'node:crypto'
-import { EMBEDDINGS } from '../ai/embeddings.provider.js'
+import { EMBEDDINGS } from '../ai/tokens.js'
 import { defined } from '../common/defined.js'
 import type { ChunkEntity } from '../database/entities/chunk.entity.js'
 import { MarkdownSplitter } from '../markdown/splitter.js'
