@@ -6,24 +6,21 @@ are reachable from Docker and operators but not from browsers (docs/architecture
 
 import asyncio
 import logging
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Mapping
 from datetime import datetime, timedelta
 from enum import StrEnum
-from typing import Literal
+from http import HTTPStatus
 
-from fastapi import APIRouter, Response, status
-from pydantic import BaseModel
+from django.http import HttpRequest, JsonResponse
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from base_langchain_rag.api.services import ReadinessCheck, services_of
 from base_langchain_rag.clock import Clock
 from base_langchain_rag.db.models import JobRun
 from base_langchain_rag.messaging.queues import Queue
 
 logger = logging.getLogger(__name__)
-
-type ReadinessCheck = Callable[[], Awaitable[None]]
-"""Completes when its dependency is usable; raises otherwise."""
 
 
 class CheckResult(StrEnum):
@@ -31,19 +28,6 @@ class CheckResult(StrEnum):
 
     OK = "ok"
     UNAVAILABLE = "unavailable"
-
-
-class Health(BaseModel):
-    """The process is alive."""
-
-    status: Literal["ok"] = "ok"
-
-
-class Readiness(BaseModel):
-    """Whether every dependency is usable, and the outcome of each check."""
-
-    status: Literal["ready", "degraded"]
-    checks: dict[str, CheckResult]
 
 
 def database_check(engine: AsyncEngine) -> ReadinessCheck:
@@ -101,26 +85,26 @@ async def _run(name: str, check: ReadinessCheck, timeout_seconds: float) -> Chec
     return CheckResult.OK
 
 
-def health_router(checks: Mapping[str, ReadinessCheck], timeout_seconds: float) -> APIRouter:
-    """Router with `/healthz` and `/readyz`; each check has `timeout_seconds` to complete."""
-    router = APIRouter(include_in_schema=False)
+async def healthz(_request: HttpRequest) -> JsonResponse:
+    """Report the process alive: `{"status": "ok"}`."""
+    return JsonResponse({"status": "ok"})
 
-    @router.get("/healthz")
-    async def healthz() -> Health:  # pyright: ignore[reportUnusedFunction] - registered by the decorator
-        return Health()
 
-    @router.get("/readyz")
-    async def readyz(response: Response) -> Readiness:  # pyright: ignore[reportUnusedFunction] - registered by the decorator
-        names = list(checks)
-        results = await asyncio.gather(
-            *(_run(name, checks[name], timeout_seconds) for name in names)
-        )
-        ready = all(result is CheckResult.OK for result in results)
-        if not ready:
-            response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-        return Readiness(
-            status="ready" if ready else "degraded",
-            checks=dict(zip(names, results, strict=True)),
-        )
+async def readyz(request: HttpRequest) -> JsonResponse:
+    """Report whether every dependency is usable (`ready`, else 503 `degraded`) and each check.
 
-    return router
+    Each check has `READINESS_TIMEOUT_SECONDS` to complete.
+    """
+    services = services_of(request)
+    names = list(services.checks)
+    results = await asyncio.gather(
+        *(_run(name, services.checks[name], services.readiness_timeout_seconds) for name in names)
+    )
+    ready = all(result is CheckResult.OK for result in results)
+    return JsonResponse(
+        {
+            "status": "ready" if ready else "degraded",
+            "checks": dict(zip(names, results, strict=True)),
+        },
+        status=HTTPStatus.OK if ready else HTTPStatus.SERVICE_UNAVAILABLE,
+    )

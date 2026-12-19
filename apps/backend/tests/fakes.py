@@ -1,16 +1,18 @@
 """In-memory fakes and helpers for tests of the Library, the api and the worker."""
 
 import asyncio
+import json
 import uuid
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 import httpx
 from conftest import serve
-from fastapi import FastAPI
+from django.core.handlers.asgi import ASGIRequest
+from django.test import AsyncRequestFactory
 from langchain_core.embeddings import DeterministicFakeEmbedding
 from langchain_core.language_models import BaseChatModel, GenericFakeChatModel
 from pydantic import SecretStr
@@ -18,6 +20,9 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from base_langchain_rag.api.app import create_app
+from base_langchain_rag.api.asgi import ApiApplication
+from base_langchain_rag.api.routes import api
+from base_langchain_rag.api.services import SCOPE_KEY, ReadinessCheck, Services
 from base_langchain_rag.db.models import EMBEDDING_DIMENSIONS
 from base_langchain_rag.messaging.dead_letters import DeadLetter
 from base_langchain_rag.messaging.jobs import IngestJob, ScheduledJob
@@ -79,7 +84,7 @@ def api_app(
     clock: "FakeClock | None" = None,
     chat_model: BaseChatModel | None = None,
     **settings: Any,  # noqa: ANN401 - any setting
-) -> FastAPI:
+) -> ApiApplication:
     """Build the api on the database, with fakes for the broker, the clock and the AI models."""
     return create_app(
         api_settings(database, **settings),
@@ -90,6 +95,39 @@ def api_app(
         else GenericFakeChatModel(messages=iter([])),
         embeddings=DeterministicFakeEmbedding(size=EMBEDDING_DIMENSIONS),
     )
+
+
+def services(
+    *,
+    checks: dict[str, ReadinessCheck] | None = None,
+    readiness_timeout_seconds: float = 1,
+    rate_limits: dict[str, str] | None = None,
+) -> Services:
+    """Services for the routes that use only checks and rate limits; the others are absent."""
+    absent: Any = None
+    return Services(
+        library=absent,
+        conversations=absent,
+        threads=absent,
+        checks=checks or {},
+        readiness_timeout_seconds=readiness_timeout_seconds,
+        rate_limits=rate_limits or {},
+        closers=[],
+    )
+
+
+def asgi_request(served_by: Services, path: str = "/", **meta: str) -> ASGIRequest:
+    """Make an HTTP request served by an application with these services."""
+    request = cast("ASGIRequest", AsyncRequestFactory().get(path))
+    request.META.update(meta)
+    request.scope[SCOPE_KEY] = served_by
+    return request
+
+
+def error_body(error: Exception) -> tuple[int, dict[str, Any]]:
+    """Return the status and body that the api answers when a route raises `error`."""
+    response = api.on_exception(AsyncRequestFactory().get("/api/question"), error)
+    return response.status_code, json.loads(response.content)
 
 
 @asynccontextmanager

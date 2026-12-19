@@ -15,7 +15,7 @@ What base-langchain-rag does, how, and why: each rule here is in force, and its 
 ```mermaid
 flowchart LR
   user([Browser]) -->|HTTPS| caddy[caddy<br/>TLS + static SPA]
-  caddy -->|/api| api[api<br/>FastAPI + LangGraph]
+  caddy -->|/api| api[api<br/>Django + LangGraph]
   api -->|SSE| caddy
   api --> pg[(postgres<br/>pgvector + full-text)]
   api -->|api.documents.ingest| mq{{rabbitmq}}
@@ -32,7 +32,7 @@ flowchart LR
 | Service | Role |
 |---|---|
 | `caddy` | Single entrypoint: TLS, serves the built SPA, proxies `/api/*` to the api. Image built from `apps/frontend/Dockerfile`; configuration in `infra/caddy/Caddyfile`. |
-| `api` | FastAPI: uploads and validation, documents, conversations, the RAG graph, streaming (Agent Protocol subset), rate limits. Application routes live under `/api`; `/healthz` and `/readyz` are at the root and are not proxied by Caddy. |
+| `api` | Django with Django Ninja ([Web framework](#web-framework)): uploads and validation, documents, conversations, the RAG graph, streaming (Agent Protocol subset), rate limits. Application routes live under `/api`; `/healthz` and `/readyz` are at the root and are not proxied by Caddy. |
 | `worker` | No HTTP server. Consumes the job queues: ingestion and the scheduled maintenance Jobs. Liveness through a heartbeat file. |
 | `scheduler` | Publishes the maintenance Jobs on a timetable (APScheduler). No database access. Liveness through a heartbeat file. |
 | `postgres` | `pgvector/pgvector:pg17`. Documents, chunks and vectors, record manager, pending uploads, conversations, streamed answer runs and their replay buffers, `job_runs`. |
@@ -257,13 +257,13 @@ Every request counts against per-IP [rate limits](#rate-limits). Each response c
 
 ### Rate limits
 
-* The api counts requests per client address with the `limits` library's moving-window strategy and in-memory asynchronous storage, through a FastAPI dependency of our own: the counters live in the api process and reset when it restarts.
-* Two scopes, in the `limits` notation (`30/minute`): `RATE_LIMIT_API` (default `600/minute`) for every route under `/api`; `RATE_LIMIT_UPLOADS` (default `30/minute`) for the routes that create or reset Documents and so lead to embedding calls (upload, replace, confirm a Pending Upload, retry, retry all failed), which also count against the first scope.
+* The api counts requests per client address with Django Ninja's throttling: a sliding window over the times of the counted requests, in a local-memory Django cache of the api process. The counters reset when the api restarts. A thin subclass (`base_langchain_rag.api.rate_limit`) reads each scope's limit and counters from the application serving the request, so tests can run applications with different limits side by side.
+* Two scopes, in Ninja's notation (`<count>/<period>`, the period `s`, `min`, `hour` or `day`, optionally with a multiplier such as `5/10min`): `RATE_LIMIT_API` (default `600/min`) for every route under `/api`; `RATE_LIMIT_UPLOADS` (default `30/min`) for the routes that create or reset Documents and so lead to embedding calls (upload, replace, confirm a Pending Upload, retry, retry all failed), which also count against the first scope.
 * `/healthz`, `/readyz` and the OpenAPI document are not limited.
 * A refused request gets HTTP 429 with a `Retry-After` header and a message telling the user how long to wait (FM-31).
-* The client's address comes from `X-Forwarded-For`, set by Caddy, which ignores the incoming header by default. In the compose stack only Caddy, the worker and the scheduler reach the api, so uvicorn trusts the header from any peer (`FORWARDED_ALLOW_IPS=*`); the application default stays `127.0.0.1`. The api's port is never published beyond `127.0.0.1` ([`deployment.md`](deployment.md#configuration)).
+* The client's address comes from `X-Forwarded-For`, set by Caddy, which ignores the incoming header by default. In the compose stack only Caddy, the worker and the scheduler reach the api, so uvicorn trusts the header from any peer (`FORWARDED_ALLOW_IPS=*`) and rewrites the client address; the application default stays `127.0.0.1`. Ninja's throttling reads only that address (`NINJA_NUM_PROXIES = 0`), never the header itself. The api's port is never published beyond `127.0.0.1` ([`deployment.md`](deployment.md#configuration)).
 
-**Why:** without authentication, one client must not exhaust the paid, rate-limited model quota or the api for everyone else. A small, MIT-licensed, maintained library in the api process needs no extra service for a single-instance stack, and its dependency is a typed callable tested without a server. Several api replicas would multiply the limit (shared storage would then be a configuration change plus a service), and clients behind one NAT share a limit.
+**Why:** without authentication, one client must not exhaust the paid, rate-limited model quota or the api for everyone else. The framework's own throttling needs no extra library or service for a single-instance stack, and keeps the moving-window behaviour the api had (a burst at the end of one minute and the start of the next is still counted together). Several api replicas would multiply the limit (a shared Django cache would then be a configuration change plus a service), and clients behind one NAT share a limit.
 
 ## Frontend
 
@@ -289,7 +289,7 @@ The UI is built from Cloudscape components, layout components (`SpaceBetween` an
 
 ### API client
 
-* `python -m base_langchain_rag.api.openapi PATH` writes the api's OpenAPI document with placeholder settings and fake models, without any service, credential or network. Operation ids are the route functions' names (`list_documents`).
+* `python -m base_langchain_rag.api.openapi PATH` writes the api's OpenAPI document, generated by Django Ninja from the routes declared at import, without any service, credential or network. Operation ids are the route functions' names (`list_documents`).
 * `apps/frontend/openapi.json` (the document) and `apps/frontend/src/api/schema.ts` (types generated by `openapi-typescript`) are committed; `npm --prefix apps/frontend run generate:api` regenerates both, and `apps/frontend/scripts/generate-api-types.ts` maps `format: binary` to `Blob`, so uploads are typed as files.
 * The pre-push hook `api-client` and a CI step regenerate both files and fail when they change.
 * Requests go through `openapi-fetch`; any refusal becomes an `ApiError` carrying the api's `code` and user-facing `message` (FM-57 for answers that are not refusals). Request code is written by hand on top of the typed client.
@@ -378,7 +378,7 @@ Answers stream to the browser over the subset of the Agent Protocol that LangCha
 | Route (under `/api`) | Purpose |
 |---|---|
 | `POST /threads/{id}/commands` | `run.start` with a human message in `input.messages` asks a Question and answers `{"type": "success", "result": {"run_id": ...}}`. Refusals are protocol errors with a message for the user: `invalid_argument` (empty, too long or no human message, FM-53; a deleted Conversation, FM-63), `not_supported` (another Question of the Conversation is being answered, FM-55), `unknown_command` (any other command). |
-| `POST /threads/{id}/stream/events` | Server-sent events (`event: message`, `id:` the event id) of the thread after `since`, then live ones; filtered by `channels`, `namespaces` and `depth`. A keep-alive comment is sent every 15 seconds of silence. The stream ends only when the Conversation is deleted (FM-64); a deleted thread's stream is a 404 `conversation_deleted`, which ends the client's reconnections. A thread that does not exist yet streams the events of its first run: the client subscribes to a new Conversation before asking (LangChain's adapter reads a missing thread's state as empty, not as missing: `HttpAgentServerAdapter.getState` returns `null` on a 404, so the SDK's own deferral for missing threads never starts). |
+| `POST /threads/{id}/stream/events` | Server-sent events (`event: message`, `id:` the event id) of the thread after `since`, then live ones; filtered by `channels`, `namespaces` and `depth`. A keep-alive comment is sent every 15 seconds of silence. The frames are written by `base_langchain_rag.streaming.routes` into a Django `StreamingHttpResponse`; when the client leaves, Django cancels the response and the subscription is closed. The stream ends only when the Conversation is deleted (FM-64); a deleted thread's stream is a 404 `conversation_deleted`, which ends the client's reconnections. A thread that does not exist yet streams the events of its first run: the client subscribes to a new Conversation before asking (LangChain's adapter reads a missing thread's state as empty, not as missing: `HttpAgentServerAdapter.getState` returns `null` on a 404, so the SDK's own deferral for missing threads never starts). |
 | `GET /threads/{id}/state`, `POST /threads/{id}/history` | The thread state: `values.messages` (LangChain message dictionaries, with the stored ids), `values.answers` (status, model name and Citations of each Answer, by message id) and `next`, which is non-empty while a Question is being answered. History holds only the current state. 404 `conversation_deleted` for a deleted Conversation. |
 
 A **run** answers one Question:
@@ -396,7 +396,20 @@ Runs live in the api process, which therefore runs as a single process (like the
 
 The streaming code is isolated in `base_langchain_rag.streaming`, and the LangChain package versions are pinned: event streaming v3 is still marked experimental. LangChain's `streaming-cookbook` example `python/react-custom-backend` is the implementation guide; it keeps threads in memory, which PostgreSQL replaces here.
 
-**Why:** LangChain recommends event streaming for frontends and documents `HttpAgentServerAdapter` as the transport for a custom HTTP backend, so the frontend uses the official `useStream` hook instead of a hand-written parser, on the project's own FastAPI service without a hosted or licensed LangGraph server. Storing runs and events lets Conversations survive restarts and clients rejoin a running answer. There is no official Python package for the protocol, so the server side is a small implementation of our own.
+**Why:** LangChain recommends event streaming for frontends and documents `HttpAgentServerAdapter` as the transport for a custom HTTP backend, so the frontend uses the official `useStream` hook instead of a hand-written parser, on the project's own Django service without a hosted or licensed LangGraph server. Storing runs and events lets Conversations survive restarts and clients rejoin a running answer. There is no official Python package for the protocol, so the server side is a small implementation of our own.
+
+## Web framework
+
+The api is a Django project served over ASGI by uvicorn; its `/api` routes are declared with Django Ninja (`base_langchain_rag.api`).
+
+* **Routes.** Ninja routers (`api/documents.py`, `api/conversations.py`, `streaming/routes.py`) validate path, query, JSON and multipart parameters with Pydantic models, serialize the responses (Django's JSON encoder writes datetimes with millisecond precision), declare each status code's body, and generate the OpenAPI document and its Swagger UI page under `/api` ([API client](#api-client)). Path ids use Django's `uuid` converter: a malformed id is a 404 from Django's URL resolver, before any route runs. `/healthz` and `/readyz` are plain Django views at the root.
+* **Errors.** Ninja exception handlers (`api/errors.py`) turn the Library's refusals, unanswered Questions, rejected uploads, rate limits and database errors into the `code` and `message` body; invalid parameters are Ninja's 422 with a `detail` list.
+* **Settings.** `base_langchain_rag.api.settings` holds only what Django and Ninja need and is the same in every environment: no installed application, no database (SQLAlchemy reaches PostgreSQL), no authentication, sessions, admin or CSRF ([Scope](#scope)), logging left to `base_langchain_rag.logs`, any `Host` accepted (Caddy is the only entry point). The api's configuration still comes from `ApiSettings`.
+* **Services.** `create_app` builds the Library, Conversations and Threads services, the readiness checks and the rate limits of one application; the ASGI wrapper (`api/asgi.py`) hands them to every request in its scope, where routes read them with `services_of(request)`.
+* **Lifespan.** Django ignores the ASGI lifespan protocol, so the wrapper answers it: at start it takes over the runs a stopped process left running ([Streaming](#streaming)); at shutdown it stops the running answers and closes the database engine and the broker connection. A start that fails is reported to uvicorn, which stops before serving a request (FM-66).
+* **Request ids.** A Django middleware (`logs.request_id_middleware`) keeps or creates the `X-Request-ID` of each request, also while a streamed response is sent ([Observability](#observability)).
+
+**Why:** Django is the most widely used and longest supported Python web framework (LTS releases, a security team, BSD licence); Ninja adds typed, Pydantic-validated routes and the OpenAPI document that the frontend's client is generated from, which plain Django does not have. Django REST Framework was not chosen: its serializers duplicate the Pydantic models and its async support is partial. Django's ORM, migrations and admin are not used: its transactions are synchronous only (`transaction.atomic` has no async form), while publishing an ingest job inside the database transaction ([Upload flow](#upload-flow)) and the `FOR KEY SHARE` locks of streaming and deletion need async transactions that SQLAlchemy has; the admin needs authentication, which the project does not have.
 
 ## Observability
 

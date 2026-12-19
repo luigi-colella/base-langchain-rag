@@ -5,13 +5,13 @@ not use (the scheduler has no database access, for example). Every variable is d
 `.env.example` at the repository root.
 """
 
+import re
 import tempfile
 from datetime import timedelta
 from pathlib import Path
 from typing import Annotated, Self
 from urllib.parse import quote
 
-from limits import parse
 from pydantic import AfterValidator, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
@@ -78,16 +78,17 @@ class HeartbeatSettings(_Settings):
     heartbeat_max_age_seconds: float = Field(default=60.0, gt=0)
 
 
+_RATE_LIMIT = re.compile(r"[1-9][0-9]*/([1-9][0-9]*)?(s|sec|m|min|h|hour|d|day)")
+
+
 def _rate_limit(value: str) -> str:
-    """Accept only the notation of the `limits` library, such as `30/minute`.
+    """Accept only the notation of Ninja's throttling, such as `30/min` or `5/10s`.
 
     See docs/architecture.md#rate-limits.
     """
-    try:
-        parse(value)
-    except ValueError as error:
-        message = f"not a rate limit such as '30/minute': {value!r}"
-        raise ValueError(message) from error
+    if not _RATE_LIMIT.fullmatch(value):
+        message = f"not a rate limit such as '30/min': {value!r}"
+        raise ValueError(message)
     return value
 
 
@@ -216,9 +217,9 @@ class ApiSettings(
     readiness_timeout_seconds: float = Field(default=2.0, gt=0)
     forwarded_allow_ips: str = "127.0.0.1"
     """Peers whose `X-Forwarded-For` header gives the client address (uvicorn's setting)."""
-    rate_limit_api: RateLimit = "600/minute"
+    rate_limit_api: RateLimit = "600/min"
     """Requests per client address to any `/api` route."""
-    rate_limit_uploads: RateLimit = "30/minute"
+    rate_limit_uploads: RateLimit = "30/min"
     """Requests per client address that upload, confirm, replace or retry Documents."""
 
 

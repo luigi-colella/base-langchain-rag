@@ -1,15 +1,12 @@
 """The api builds the chat model and the Conversations service, and refuses unanswerable calls."""
 
-import httpx
 import pytest
 from conftest import serve
-from fakes import api_settings
-from fastapi import FastAPI
+from fakes import api_settings, error_body
 from langchain_google_genai import ChatGoogleGenerativeAI
 
 from base_langchain_rag.api import app as app_module
 from base_langchain_rag.api.app import chat_model_from, create_app, model_display_name
-from base_langchain_rag.api.errors import install_error_handlers
 from base_langchain_rag.rag.conversations import Conversations
 from base_langchain_rag.rag.errors import ConversationNotFoundError, QuestionError
 from base_langchain_rag.settings import DatabaseSettings
@@ -39,7 +36,7 @@ async def test_the_app_exposes_the_conversations_service(postgres: DatabaseSetti
     app = create_app(api_settings(postgres))
 
     async with serve(app):
-        assert isinstance(app.state.conversations, Conversations)
+        assert isinstance(app.services.conversations, Conversations)
 
 
 def test_the_app_module_names_the_gemini_provider() -> None:
@@ -53,20 +50,7 @@ def test_the_app_module_names_the_gemini_provider() -> None:
         (QuestionError("Something went wrong."), 500, "question_error"),
     ],
 )
-async def test_unanswered_questions_are_refused_with_a_body(
+def test_unanswered_questions_are_refused_with_a_body(
     error: QuestionError, status: int, code: str
 ) -> None:
-    app = FastAPI()
-    install_error_handlers(app)
-
-    @app.get("/question")
-    async def question() -> None:
-        raise error
-
-    async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://api"
-    ) as client:
-        response = await client.get("/question")
-
-    assert response.status_code == status
-    assert response.json() == {"code": code, "message": error.message, "document": None}
+    assert error_body(error) == (status, {"code": code, "message": error.message, "document": None})

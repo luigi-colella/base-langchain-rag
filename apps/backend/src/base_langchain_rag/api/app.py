@@ -1,51 +1,30 @@
-"""The api's FastAPI application."""
+"""Build the api: its services, served by Django (docs/architecture.md#web-framework)."""
 
 import logging
-from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
-from fastapi.routing import APIRoute
 from langchain.chat_models import init_chat_model
 from langchain_core.embeddings import Embeddings
 from langchain_core.language_models import BaseChatModel
 from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from base_langchain_rag.api.conversations import conversations_router
-from base_langchain_rag.api.documents import library_router, passages_router
-from base_langchain_rag.api.errors import install_error_handlers
-from base_langchain_rag.api.health import (
-    ReadinessCheck,
-    database_check,
-    health_router,
-    scheduled_jobs_check,
-)
-from base_langchain_rag.api.rate_limit import RateLimit, rate_limiter
+from base_langchain_rag.api.asgi import ApiApplication
+from base_langchain_rag.api.health import database_check, scheduled_jobs_check
+from base_langchain_rag.api.services import ReadinessCheck, Services
 from base_langchain_rag.clock import Clock, utc_now
 from base_langchain_rag.fake_models import FAKE_CHAT_MODEL_NAME, FakeChatModel, fake_embeddings
 from base_langchain_rag.ingestion.embeddings import gemini_embeddings
 from base_langchain_rag.library.service import Library
-from base_langchain_rag.logs import RequestIdMiddleware
 from base_langchain_rag.messaging.publisher import IngestPublisher
 from base_langchain_rag.messaging.rabbitmq import RabbitIngestPublisher, RabbitMQ
 from base_langchain_rag.rag.conversations import Conversations
 from base_langchain_rag.rag.graph import build_rag_graph
 from base_langchain_rag.rag.retrieval import ChunkRetriever
 from base_langchain_rag.settings import ApiSettings
-from base_langchain_rag.streaming.routes import threads_router
 from base_langchain_rag.streaming.store import RunStore
 from base_langchain_rag.streaming.threads import Threads
 
 logger = logging.getLogger(__name__)
-
-API_PREFIX = "/api"
-"""Prefix of every route that Caddy proxies to the api."""
-
-
-def operation_id(route: APIRoute) -> str:
-    """Name each operation after its route function, which the generated client's functions use."""
-    return route.name
 
 
 def model_display_name(chat_model: str) -> str:
@@ -76,7 +55,7 @@ def create_app(
     clock: Clock = utc_now,
     chat_model: BaseChatModel | None = None,
     embeddings: Embeddings | None = None,
-) -> FastAPI:
+) -> ApiApplication:
     """Build the application; its connections are closed at shutdown.
 
     `/readyz` checks the database and that the scheduled Jobs run. Ingest jobs go to RabbitMQ,
@@ -84,9 +63,8 @@ def create_app(
     `publisher` replaces it (tests). Questions are answered by `settings.chat_model`, built
     here so that a wrong model setting stops the api at start, unless `chat_model` replaces it;
     `embeddings` replaces the Gemini embeddings. With `FAKE_AI_MODELS` both are deterministic
-    fakes, whatever is passed (docs/architecture.md#fake-models). The `Conversations` service is
-    `app.state.conversations`, and the `Threads` service, which streams Answers
-    (docs/architecture.md#streaming), `app.state.threads`.
+    fakes, whatever is passed (docs/architecture.md#fake-models). The services are
+    `app.services`: the `Threads` service streams Answers (docs/architecture.md#streaming).
     """
     engine = create_async_engine(settings.database_url, pool_pre_ping=True)
     model_name = model_display_name(settings.chat_model)
@@ -124,48 +102,15 @@ def create_app(
         build_rag_graph(chat_model, retriever.retrieve, model_name=model_name),
         tracing=settings.langsmith_tracing,
     )
-    threads = Threads(conversations, RunStore(sessions), clock=clock)
-    limiter = rate_limiter()
-    api_limit = RateLimit("api", settings.rate_limit_api, limiter)
-
-    @asynccontextmanager
-    async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
-        await threads.recover()
-        yield
-        await threads.close()
-        if broker is not None:
-            await broker.close()
-        await engine.dispose()
-
-    app = FastAPI(
-        title="Base LangChain RAG",
-        lifespan=lifespan,
-        openapi_url=f"{API_PREFIX}/openapi.json",
-        docs_url=f"{API_PREFIX}/docs",
-        redoc_url=None,
-        generate_unique_id_function=operation_id,
-    )
-    app.state.conversations = conversations
-    app.state.threads = threads
-    app.add_middleware(RequestIdMiddleware)
-    install_error_handlers(app)
-    app.include_router(
-        health_router(
-            checks,
-            timeout_seconds=settings.readiness_timeout_seconds,
+    closers = [] if broker is None else [broker.close]
+    return ApiApplication(
+        Services(
+            library=library,
+            conversations=conversations,
+            threads=Threads(conversations, RunStore(sessions), clock=clock),
+            checks=checks,
+            readiness_timeout_seconds=settings.readiness_timeout_seconds,
+            rate_limits={"api": settings.rate_limit_api, "uploads": settings.rate_limit_uploads},
+            closers=[*closers, engine.dispose],
         )
     )
-    app.include_router(
-        library_router(
-            library,
-            api_limit=api_limit,
-            upload_limit=RateLimit("uploads", settings.rate_limit_uploads, limiter),
-        ),
-        prefix=API_PREFIX,
-    )
-    app.include_router(passages_router(library, api_limit=api_limit), prefix=API_PREFIX)
-    app.include_router(
-        conversations_router(conversations, threads, api_limit=api_limit), prefix=API_PREFIX
-    )
-    app.include_router(threads_router(threads, api_limit=api_limit), prefix=API_PREFIX)
-    return app

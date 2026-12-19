@@ -9,6 +9,7 @@ from rag_fakes import index_document, replying
 from streams import events_until_terminal, methods, question_input, served_over_http, sse_events
 
 from base_langchain_rag.settings import DatabaseSettings
+from base_langchain_rag.streaming import routes
 
 GUIDE = """# Guide
 
@@ -61,7 +62,7 @@ async def test_a_question_is_answered_over_server_sent_events(database: Database
 async def test_an_idle_stream_sends_keep_alive_comments(
     database: DatabaseSettings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("fastapi.routing._PING_INTERVAL", 0.1)
+    monkeypatch.setattr(routes, "KEEP_ALIVE_SECONDS", 0.1)
     await index_document(database, GUIDE)
     thread_id = uuid.uuid4()
     app = api_app(database, chat_model=replying(REPLY))

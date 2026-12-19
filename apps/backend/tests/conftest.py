@@ -11,7 +11,6 @@ import aio_pika
 import httpx
 import pytest
 from alembic import command
-from fastapi import FastAPI
 from pydantic import SecretStr
 from sqlalchemy import URL, text
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -19,6 +18,7 @@ from testcontainers.community.postgres import PostgresContainer
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.wait_strategies import LogMessageWaitStrategy
 
+from base_langchain_rag.api.asgi import ApiApplication
 from base_langchain_rag.db.migrate import alembic_config
 from base_langchain_rag.messaging.queues import Queue
 from base_langchain_rag.settings import BrokerSettings, DatabaseSettings
@@ -157,10 +157,10 @@ async def database(migrated_database: DatabaseSettings) -> DatabaseSettings:
 
 
 @asynccontextmanager
-async def serve(app: FastAPI) -> AsyncGenerator[httpx.AsyncClient]:
+async def serve(app: ApiApplication) -> AsyncGenerator[httpx.AsyncClient]:
     """Run the application's lifespan and yield a client that calls it in process."""
     async with (
-        app.router.lifespan_context(app),
+        app.lifespan(),
         httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://api") as client,
     ):
         yield client

@@ -2,28 +2,26 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Base LangChain RAG",
-    "version": "0.1.0"
+    "version": "0.1.0",
+    "description": ""
   },
   "paths": {
     "/api/documents": {
       "get": {
-        "tags": [
-          "documents"
-        ],
-        "summary": "List Documents",
-        "description": "Every Document with its status, newest first.",
         "operationId": "list_documents",
+        "summary": "List Documents",
+        "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
                   "items": {
                     "$ref": "#/components/schemas/DocumentSummary"
                   },
-                  "type": "array",
-                  "title": "Response List Documents"
+                  "title": "Response",
+                  "type": "array"
                 }
               }
             }
@@ -38,28 +36,19 @@
               }
             }
           }
-        }
-      },
-      "post": {
+        },
+        "description": "Every Document with its status, newest first.",
         "tags": [
           "documents"
-        ],
-        "summary": "Upload Document",
-        "description": "Upload a Markdown file.\n\nA file with the name of an existing Document is refused with `name_conflict`, unless\n`keep_both` is set; to replace that Document, use its replace route instead.",
+        ]
+      },
+      "post": {
         "operationId": "upload_document",
-        "requestBody": {
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "$ref": "#/components/schemas/Body_upload_document"
-              }
-            }
-          },
-          "required": true
-        },
+        "summary": "Upload Document",
+        "parameters": [],
         "responses": {
           "201": {
-            "description": "Successful Response",
+            "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
@@ -68,18 +57,8 @@
               }
             }
           },
-          "429": {
-            "description": "Too Many Requests",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          },
           "202": {
-            "description": "The file has `<script>` elements: confirm or cancel the Pending Upload",
+            "description": "Accepted",
             "content": {
               "application/json": {
                 "schema": {
@@ -127,33 +106,70 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
+        },
+        "description": "Upload a Markdown file.\n\nA file with the name of an existing Document is refused with `name_conflict`, unless\n`keep_both` is set; to replace that Document, use its replace route instead.",
+        "tags": [
+          "documents"
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "description": "A Markdown file of at most 5 MB",
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  },
+                  "keep_both": {
+                    "default": false,
+                    "title": "Keep Both",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "title": "MultiPartBodyParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
         }
       }
     },
     "/api/documents/{document_id}": {
       "get": {
-        "tags": [
-          "documents"
-        ],
-        "summary": "Get Document",
-        "description": "Return a Document with its text and the number of Answers that cite it.",
         "operationId": "get_document",
+        "summary": "Get Document",
         "parameters": [
           {
-            "name": "document_id",
             "in": "path",
-            "required": true,
+            "name": "document_id",
             "schema": {
-              "type": "string",
               "format": "uuid",
-              "title": "Document Id"
-            }
+              "title": "Document Id",
+              "type": "string"
+            },
+            "required": true
           }
         ],
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -162,323 +178,53 @@
               }
             }
           },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Too Many Requests"
-          },
           "404": {
+            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "documents"
-        ],
-        "summary": "Delete Document",
-        "description": "Delete a Document, its Chunks and the excerpts cited by past Answers.",
-        "operationId": "delete_document",
-        "parameters": [
-          {
-            "name": "document_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Document Id"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Too Many Requests"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Service Unavailable"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/documents/{document_id}/replace": {
-      "post": {
-        "tags": [
-          "documents"
-        ],
-        "summary": "Replace Document",
-        "description": "Delete the Document and upload the file in its place, in one transaction.",
-        "operationId": "replace_document",
-        "parameters": [
-          {
-            "name": "document_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Document Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "$ref": "#/components/schemas/Body_replace_document"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentSummary"
-                }
-              }
-            }
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Too Many Requests"
-          },
-          "202": {
-            "description": "The file has `<script>` elements: confirm or cancel the Pending Upload",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PendingUploadOut"
-                }
-              }
-            }
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Content Too Large"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Unprocessable Content"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Service Unavailable"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Not Found"
-          }
-        }
-      }
-    },
-    "/api/documents/{document_id}/retry": {
-      "post": {
-        "tags": [
-          "documents"
-        ],
-        "summary": "Retry Document",
-        "description": "Queue a failed or stuck Document for ingestion again.",
-        "operationId": "retry_document",
-        "parameters": [
-          {
-            "name": "document_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Document Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentSummary"
-                }
-              }
-            }
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Too Many Requests"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Service Unavailable"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/documents/retry-failed": {
-      "post": {
-        "tags": [
-          "documents"
-        ],
-        "summary": "Retry Failed Documents",
-        "description": "Queue every failed Document for ingestion again.",
-        "operationId": "retry_failed_documents",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RetriedDocuments"
                 }
               }
             }
           },
           "429": {
             "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "description": "Return a Document with its text and the number of Answers that cite it.",
+        "tags": [
+          "documents"
+        ]
+      },
+      "delete": {
+        "operationId": "delete_document",
+        "summary": "Delete Document",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
@@ -496,33 +242,43 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
-        }
+        },
+        "description": "Delete a Document, its Chunks and the excerpts cited by past Answers.",
+        "tags": [
+          "documents"
+        ]
       }
     },
-    "/api/pending-uploads/{pending_upload_id}/confirm": {
+    "/api/documents/{document_id}/replace": {
       "post": {
-        "tags": [
-          "pending uploads"
-        ],
-        "summary": "Confirm Pending Upload",
-        "description": "Remove the `<script>` elements and add the file to the Library.",
-        "operationId": "confirm_pending_upload",
+        "operationId": "replace_document",
+        "summary": "Replace Document",
         "parameters": [
           {
-            "name": "pending_upload_id",
             "in": "path",
-            "required": true,
+            "name": "document_id",
             "schema": {
-              "type": "string",
               "format": "uuid",
-              "title": "Pending Upload Id"
-            }
+              "title": "Document Id",
+              "type": "string"
+            },
+            "required": true
           }
         ],
         "responses": {
           "201": {
-            "description": "Successful Response",
+            "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
@@ -531,219 +287,158 @@
               }
             }
           },
-          "429": {
+          "202": {
+            "description": "Accepted",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
+                  "$ref": "#/components/schemas/PendingUploadOut"
                 }
               }
-            },
-            "description": "Too Many Requests"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Not Found"
+            }
           },
           "409": {
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
               }
-            },
-            "description": "Conflict"
+            }
           },
-          "410": {
+          "413": {
+            "description": "Content Too Large",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
               }
-            },
-            "description": "Gone"
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
               }
-            },
-            "description": "Service Unavailable"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
             }
-          }
-        }
-      }
-    },
-    "/api/pending-uploads/{pending_upload_id}": {
-      "delete": {
-        "tags": [
-          "pending uploads"
-        ],
-        "summary": "Cancel Pending Upload",
-        "description": "Discard the upload.",
-        "operationId": "cancel_pending_upload",
-        "parameters": [
-          {
-            "name": "pending_upload_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Pending Upload Id"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
           },
           "429": {
+            "description": "Too Many Requests",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
               }
-            },
-            "description": "Too Many Requests"
+            }
           },
           "404": {
+            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
           }
-        }
-      }
-    },
-    "/api/documents/{document_id}/passages/{chunk_id}": {
-      "get": {
+        },
+        "description": "Delete the Document and upload the file in its place, in one transaction.",
         "tags": [
           "documents"
         ],
-        "summary": "Get Passage",
-        "description": "Return where a Chunk of the Document lies in its text, such as a cited passage.",
-        "operationId": "get_passage",
-        "parameters": [
-          {
-            "name": "document_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Document Id"
-            }
-          },
-          {
-            "name": "chunk_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Chunk Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Passage"
-                }
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "description": "A Markdown file of at most 5 MB",
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "title": "FileParams",
+                "type": "object"
               }
             }
           },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Too Many Requests"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
+          "required": true
         }
       }
     },
-    "/api/conversations": {
-      "get": {
-        "tags": [
-          "conversations"
+    "/api/documents/{document_id}/retry": {
+      "post": {
+        "operationId": "retry_document",
+        "summary": "Retry Document",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            },
+            "required": true
+          }
         ],
-        "summary": "List Conversations",
-        "description": "Return the most recently active Conversations with an answered Question.",
-        "operationId": "list_conversations",
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ConversationSummary"
-                  },
-                  "type": "array",
-                  "title": "Response List Conversations"
+                  "$ref": "#/components/schemas/DocumentSummary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -758,32 +453,307 @@
               }
             }
           }
-        }
+        },
+        "description": "Queue a failed or stuck Document for ingestion again.",
+        "tags": [
+          "documents"
+        ]
       }
     },
-    "/api/conversations/{conversation_id}": {
-      "get": {
+    "/api/documents/retry-failed": {
+      "post": {
+        "operationId": "retry_failed_documents",
+        "summary": "Retry Failed Documents",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetriedDocuments"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "description": "Queue every failed Document for ingestion again.",
         "tags": [
-          "conversations"
-        ],
-        "summary": "Get Conversation",
-        "description": "Return a Conversation's title and dates; it exists once its first Question is asked.",
-        "operationId": "get_conversation",
+          "documents"
+        ]
+      }
+    },
+    "/api/pending-uploads/{pending_upload_id}/confirm": {
+      "post": {
+        "operationId": "confirm_pending_upload",
+        "summary": "Confirm Pending Upload",
         "parameters": [
           {
-            "name": "conversation_id",
             "in": "path",
-            "required": true,
+            "name": "pending_upload_id",
             "schema": {
-              "type": "string",
               "format": "uuid",
-              "title": "Conversation Id"
+              "title": "Pending Upload Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentSummary"
+                }
+              }
             }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Gone",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "description": "Remove the `<script>` elements and add the file to the Library.",
+        "tags": [
+          "pending uploads"
+        ]
+      }
+    },
+    "/api/pending-uploads/{pending_upload_id}": {
+      "delete": {
+        "operationId": "cancel_pending_upload",
+        "summary": "Cancel Pending Upload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pending_upload_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Pending Upload Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "description": "Discard the upload.",
+        "tags": [
+          "pending uploads"
+        ]
+      }
+    },
+    "/api/documents/{document_id}/passages/{chunk_id}": {
+      "get": {
+        "operationId": "get_passage",
+        "summary": "Get Passage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "chunk_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Chunk Id",
+              "type": "string"
+            },
+            "required": true
           }
         ],
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Passage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "description": "Return where a Chunk of the Document lies in its text, such as a cited passage.",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/conversations": {
+      "get": {
+        "operationId": "list_conversations",
+        "summary": "List Conversations",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConversationSummary"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "description": "Return the most recently active Conversations with an answered Question.",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/conversations/{conversation_id}": {
+      "get": {
+        "operationId": "get_conversation",
+        "summary": "Get Conversation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -792,127 +762,97 @@
               }
             }
           },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Too Many Requests"
-          },
           "404": {
+            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
               }
-            },
-            "description": "Not Found"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
             }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "conversations"
-        ],
-        "summary": "Delete Conversation",
-        "description": "Delete a Conversation's Questions, Answers, Citations and runs, in one transaction.\n\nA Question being answered is stopped first. Only the id stays, marked as deleted.",
-        "operationId": "delete_conversation",
-        "parameters": [
-          {
-            "name": "conversation_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Conversation Id"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
           },
           "429": {
+            "description": "Too Many Requests",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
                 }
-              }
-            },
-            "description": "Too Many Requests"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/threads/{thread_id}/commands": {
-      "post": {
-        "tags": [
-          "threads"
-        ],
-        "summary": "Run Command",
-        "description": "Carry out a command: `run.start` with a human message asks a Question.",
-        "operationId": "run_command",
-        "parameters": [
-          {
-            "name": "thread_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Thread Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ProtocolCommand"
               }
             }
           }
         },
+        "description": "Return a Conversation's title and dates; it exists once its first Question is asked.",
+        "tags": [
+          "conversations"
+        ]
+      },
+      "delete": {
+        "operationId": "delete_conversation",
+        "summary": "Delete Conversation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "description": "Delete a Conversation's Questions, Answers, Citations and runs, in one transaction.\n\nA Question being answered is stopped first. Only the id stays, marked as deleted.",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/threads/{thread_id}/commands": {
+      "post": {
+        "operationId": "run_command",
+        "summary": "Run Command",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thread_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Thread Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -924,158 +864,204 @@
                       "$ref": "#/components/schemas/CommandError"
                     }
                   ],
-                  "title": "Response Run Command"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "title": "Response"
                 }
               }
             }
           }
+        },
+        "description": "Carry out a command: `run.start` with a human message asks a Question.",
+        "tags": [
+          "threads"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProtocolCommand"
+              }
+            }
+          },
+          "required": true
         }
       }
     },
     "/api/threads/{thread_id}/stream/events": {
       "post": {
+        "operationId": "stream_events",
+        "summary": "Stream Events",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thread_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Thread Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "The thread's events as server-sent events",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "description": "Stream the thread's events after `since`, then the new ones, until the client leaves.\n\nA thread that does not exist yet streams the events of its first run once it starts. The\nstream ends when the thread is deleted.",
         "tags": [
           "threads"
         ],
-        "summary": "Stream Events",
-        "description": "Stream the thread's events after `since`, then the new ones, until the client leaves.\n\nA thread that does not exist yet streams the events of its first run once it starts. The\nstream ends when the thread is deleted.",
-        "operationId": "stream_events",
-        "parameters": [
-          {
-            "name": "thread_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Thread Id"
-            }
-          }
-        ],
         "requestBody": {
-          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/EventStreamRequest"
               }
             }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "text/event-stream": {
-                "itemSchema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "string"
-                    },
-                    "event": {
-                      "type": "string"
-                    },
-                    "id": {
-                      "type": "string"
-                    },
-                    "retry": {
-                      "type": "integer",
-                      "minimum": 0
-                    }
-                  }
-                }
-              }
-            }
           },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
+          "required": true
         }
       }
     },
     "/api/threads/{thread_id}/state": {
       "get": {
-        "tags": [
-          "threads"
-        ],
-        "summary": "Get State",
-        "description": "Return the thread's messages and Answers, and whether a Question is being answered.",
         "operationId": "get_state",
+        "summary": "Get State",
         "parameters": [
           {
-            "name": "thread_id",
             "in": "path",
-            "required": true,
+            "name": "thread_id",
             "schema": {
-              "type": "string",
               "format": "uuid",
-              "title": "Thread Id"
-            }
+              "title": "Thread Id",
+              "type": "string"
+            },
+            "required": true
           }
         ],
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
                   "additionalProperties": true,
-                  "title": "Response Get State"
+                  "title": "Response",
+                  "type": "object"
                 }
               }
             }
           },
-          "422": {
-            "description": "Validation Error",
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           }
-        }
+        },
+        "description": "Return the thread's messages and Answers, and whether a Question is being answered.",
+        "tags": [
+          "threads"
+        ]
       }
     },
     "/api/threads/{thread_id}/history": {
       "post": {
-        "tags": [
-          "threads"
-        ],
-        "summary": "Get History",
-        "description": "Return past thread states: only the current one is kept.",
         "operationId": "get_history",
+        "summary": "Get History",
         "parameters": [
           {
-            "name": "thread_id",
             "in": "path",
-            "required": true,
+            "name": "thread_id",
             "schema": {
-              "type": "string",
               "format": "uuid",
-              "title": "Thread Id"
+              "title": "Thread Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
             }
           }
+        },
+        "description": "Return past thread states: only the current one is kept.",
+        "tags": [
+          "threads"
         ],
         "requestBody": {
           "content": {
@@ -1088,204 +1074,43 @@
                   {
                     "type": "null"
                   }
-                ],
-                "title": "Request"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "additionalProperties": true
-                  },
-                  "title": "Response Get History"
-                }
+                ]
               }
             }
           },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
+          "required": false
         }
       }
     }
   },
   "components": {
     "schemas": {
-      "Body_replace_document": {
-        "properties": {
-          "file": {
-            "type": "string",
-            "format": "binary",
-            "contentMediaType": "application/octet-stream",
-            "title": "File",
-            "description": "A Markdown file of at most 5 MB"
-          }
-        },
-        "type": "object",
-        "required": [
-          "file"
+      "DocumentStatus": {
+        "description": "Where a Document is in its life (glossary: Document Status).",
+        "enum": [
+          "pending",
+          "processing",
+          "indexed",
+          "failed"
         ],
-        "title": "Body_replace_document"
+        "title": "DocumentStatus",
+        "type": "string"
       },
-      "Body_upload_document": {
-        "properties": {
-          "file": {
-            "type": "string",
-            "format": "binary",
-            "contentMediaType": "application/octet-stream",
-            "title": "File",
-            "description": "A Markdown file of at most 5 MB"
-          },
-          "keep_both": {
-            "type": "boolean",
-            "title": "Keep Both",
-            "default": false
-          }
-        },
-        "type": "object",
-        "required": [
-          "file"
-        ],
-        "title": "Body_upload_document"
-      },
-      "CommandError": {
-        "properties": {
-          "type": {
-            "type": "string",
-            "const": "error",
-            "title": "Type",
-            "default": "error"
-          },
-          "id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Id"
-          },
-          "error": {
-            "type": "string",
-            "enum": [
-              "invalid_argument",
-              "unknown_command",
-              "not_supported"
-            ],
-            "title": "Error"
-          },
-          "message": {
-            "type": "string",
-            "title": "Message"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "error",
-          "message"
-        ],
-        "title": "CommandError",
-        "description": "A command that was refused, with a message for the user."
-      },
-      "CommandSuccess": {
-        "properties": {
-          "type": {
-            "type": "string",
-            "const": "success",
-            "title": "Type",
-            "default": "success"
-          },
-          "id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Id"
-          },
-          "result": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/JsonValue"
-            },
-            "type": "object",
-            "title": "Result"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "result"
-        ],
-        "title": "CommandSuccess",
-        "description": "A command that was carried out."
-      },
-      "ConversationSummary": {
+      "DocumentSummary": {
+        "description": "A Document as the Documents page lists it.",
         "properties": {
           "id": {
-            "type": "string",
             "format": "uuid",
-            "title": "Id"
-          },
-          "title": {
-            "type": "string",
-            "title": "Title"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Updated At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "title",
-          "created_at",
-          "updated_at"
-        ],
-        "title": "ConversationSummary",
-        "description": "A Conversation as the conversation list shows it."
-      },
-      "DocumentDetails": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
+            "title": "Id",
+            "type": "string"
           },
           "file_name": {
-            "type": "string",
-            "title": "File Name"
+            "title": "File Name",
+            "type": "string"
           },
           "title": {
-            "type": "string",
-            "title": "Title"
+            "title": "Title",
+            "type": "string"
           },
           "status": {
             "$ref": "#/components/schemas/DocumentStatus"
@@ -1302,26 +1127,220 @@
             "title": "Failure Reason"
           },
           "size_bytes": {
-            "type": "integer",
-            "title": "Size Bytes"
+            "title": "Size Bytes",
+            "type": "integer"
           },
           "created_at": {
-            "type": "string",
             "format": "date-time",
-            "title": "Created At"
+            "title": "Created At",
+            "type": "string"
           },
           "status_changed_at": {
-            "type": "string",
             "format": "date-time",
-            "title": "Status Changed At"
+            "title": "Status Changed At",
+            "type": "string"
           },
           "retryable": {
-            "type": "boolean",
-            "title": "Retryable"
+            "title": "Retryable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "file_name",
+          "title",
+          "status",
+          "failure_reason",
+          "size_bytes",
+          "created_at",
+          "status_changed_at",
+          "retryable"
+        ],
+        "title": "DocumentSummary",
+        "type": "object"
+      },
+      "ErrorBody": {
+        "description": "Why a request was refused.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "document": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExistingDocument"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorBody",
+        "type": "object"
+      },
+      "ExistingDocument": {
+        "description": "The Document that caused a refusal.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "uploaded_at": {
+            "format": "date-time",
+            "title": "Uploaded At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "uploaded_at"
+        ],
+        "title": "ExistingDocument",
+        "type": "object"
+      },
+      "PendingUploadOut": {
+        "description": "An upload waiting for the user to confirm the removal of its `<script>` elements.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "replaces_document_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces Document Id"
+          },
+          "scripts": {
+            "items": {
+              "$ref": "#/components/schemas/ScriptElementOut"
+            },
+            "title": "Scripts",
+            "type": "array"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "file_name",
+          "expires_at",
+          "replaces_document_id",
+          "scripts",
+          "message"
+        ],
+        "title": "PendingUploadOut",
+        "type": "object"
+      },
+      "ScriptElementOut": {
+        "description": "A `<script>` element that confirming removes.",
+        "properties": {
+          "start_line": {
+            "title": "Start Line",
+            "type": "integer"
+          },
+          "end_line": {
+            "title": "End Line",
+            "type": "integer"
+          },
+          "closed": {
+            "title": "Closed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "start_line",
+          "end_line",
+          "closed"
+        ],
+        "title": "ScriptElementOut",
+        "type": "object"
+      },
+      "DocumentDetails": {
+        "description": "A Document with its text, its front matter and the number of Answers citing it.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DocumentStatus"
+          },
+          "failure_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Reason"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "status_changed_at": {
+            "format": "date-time",
+            "title": "Status Changed At",
+            "type": "string"
+          },
+          "retryable": {
+            "title": "Retryable",
+            "type": "boolean"
           },
           "content": {
-            "type": "string",
-            "title": "Content"
+            "title": "Content",
+            "type": "string"
           },
           "front_matter": {
             "anyOf": [
@@ -1338,11 +1357,10 @@
             "title": "Front Matter"
           },
           "citing_answers": {
-            "type": "integer",
-            "title": "Citing Answers"
+            "title": "Citing Answers",
+            "type": "integer"
           }
         },
-        "type": "object",
         "required": [
           "id",
           "file_name",
@@ -1358,119 +1376,207 @@
           "citing_answers"
         ],
         "title": "DocumentDetails",
-        "description": "A Document with its text, its front matter and the number of Answers citing it."
+        "type": "object"
       },
-      "DocumentStatus": {
-        "type": "string",
-        "enum": [
-          "pending",
-          "processing",
-          "indexed",
-          "failed"
+      "JsonValue": {},
+      "RetriedDocuments": {
+        "description": "The Documents queued again by Retry all failed.",
+        "properties": {
+          "document_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Document Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "document_ids"
         ],
-        "title": "DocumentStatus",
-        "description": "Where a Document is in its life (glossary: Document Status)."
+        "title": "RetriedDocuments",
+        "type": "object"
       },
-      "DocumentSummary": {
+      "Passage": {
+        "description": "Where a cited Chunk lies in its Document's text, to highlight it.\n\n`start` and `end` count Unicode code points of `content`: the passage is `content[start:end]`.",
+        "properties": {
+          "chunk_id": {
+            "format": "uuid",
+            "title": "Chunk Id",
+            "type": "string"
+          },
+          "heading_path": {
+            "title": "Heading Path",
+            "type": "string"
+          },
+          "start": {
+            "title": "Start",
+            "type": "integer"
+          },
+          "end": {
+            "title": "End",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "chunk_id",
+          "heading_path",
+          "start",
+          "end"
+        ],
+        "title": "Passage",
+        "type": "object"
+      },
+      "ConversationSummary": {
+        "description": "A Conversation as the conversation list shows it.",
         "properties": {
           "id": {
-            "type": "string",
             "format": "uuid",
-            "title": "Id"
-          },
-          "file_name": {
-            "type": "string",
-            "title": "File Name"
+            "title": "Id",
+            "type": "string"
           },
           "title": {
-            "type": "string",
-            "title": "Title"
+            "title": "Title",
+            "type": "string"
           },
-          "status": {
-            "$ref": "#/components/schemas/DocumentStatus"
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
           },
-          "failure_reason": {
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ConversationSummary",
+        "type": "object"
+      },
+      "CommandError": {
+        "description": "A command that was refused, with a message for the user.",
+        "properties": {
+          "type": {
+            "const": "error",
+            "default": "error",
+            "title": "Type",
+            "type": "string"
+          },
+          "id": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "integer"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Failure Reason"
+            "title": "Id"
           },
-          "size_bytes": {
-            "type": "integer",
-            "title": "Size Bytes"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          },
-          "status_changed_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Status Changed At"
-          },
-          "retryable": {
-            "type": "boolean",
-            "title": "Retryable"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "file_name",
-          "title",
-          "status",
-          "failure_reason",
-          "size_bytes",
-          "created_at",
-          "status_changed_at",
-          "retryable"
-        ],
-        "title": "DocumentSummary",
-        "description": "A Document as the Documents page lists it."
-      },
-      "ErrorBody": {
-        "properties": {
-          "code": {
-            "type": "string",
-            "title": "Code"
+          "error": {
+            "enum": [
+              "invalid_argument",
+              "unknown_command",
+              "not_supported"
+            ],
+            "title": "Error",
+            "type": "string"
           },
           "message": {
-            "type": "string",
-            "title": "Message"
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "error",
+          "message"
+        ],
+        "title": "CommandError",
+        "type": "object"
+      },
+      "CommandSuccess": {
+        "description": "A command that was carried out.",
+        "properties": {
+          "type": {
+            "const": "success",
+            "default": "success",
+            "title": "Type",
+            "type": "string"
           },
-          "document": {
+          "id": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ExistingDocument"
+                "type": "integer"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Id"
+          },
+          "result": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Result",
+            "type": "object"
           }
         },
-        "type": "object",
         "required": [
-          "code",
-          "message"
+          "id",
+          "result"
         ],
-        "title": "ErrorBody",
-        "description": "Why a request was refused."
+        "title": "CommandSuccess",
+        "type": "object"
+      },
+      "ProtocolCommand": {
+        "description": "A command sent to a thread.",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "method"
+        ],
+        "title": "ProtocolCommand",
+        "type": "object"
       },
       "EventStreamRequest": {
+        "description": "Which events of the thread to stream: no channels means all of them.",
         "properties": {
           "channels": {
             "items": {
               "type": "string"
             },
-            "type": "array",
-            "title": "Channels"
+            "title": "Channels",
+            "type": "array"
           },
           "namespaces": {
             "anyOf": [
@@ -1492,8 +1598,8 @@
           "depth": {
             "anyOf": [
               {
-                "type": "integer",
-                "minimum": 0.0
+                "minimum": 0,
+                "type": "integer"
               },
               {
                 "type": "null"
@@ -1504,8 +1610,8 @@
           "since": {
             "anyOf": [
               {
-                "type": "integer",
-                "minimum": 0.0
+                "minimum": 0,
+                "type": "integer"
               },
               {
                 "type": "null"
@@ -1514,262 +1620,30 @@
             "title": "Since"
           }
         },
-        "type": "object",
         "title": "EventStreamRequest",
-        "description": "Which events of the thread to stream: no channels means all of them."
-      },
-      "ExistingDocument": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "title": {
-            "type": "string",
-            "title": "Title"
-          },
-          "uploaded_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Uploaded At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "title",
-          "uploaded_at"
-        ],
-        "title": "ExistingDocument",
-        "description": "The Document that caused a refusal."
-      },
-      "HTTPValidationError": {
-        "properties": {
-          "detail": {
-            "items": {
-              "$ref": "#/components/schemas/ValidationError"
-            },
-            "type": "array",
-            "title": "Detail"
-          }
-        },
-        "type": "object",
-        "title": "HTTPValidationError"
+        "type": "object"
       },
       "HistoryRequest": {
+        "description": "A page of past thread states; only the latest state is kept.",
         "properties": {
           "limit": {
-            "type": "integer",
-            "minimum": 1.0,
+            "default": 10,
+            "minimum": 1,
             "title": "Limit",
-            "default": 10
+            "type": "integer"
           },
           "before": {
-            "$ref": "#/components/schemas/JsonValue"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JsonValue"
+              }
+            ]
           }
         },
-        "type": "object",
         "title": "HistoryRequest",
-        "description": "A page of past thread states; only the latest state is kept."
-      },
-      "JsonValue": {},
-      "Passage": {
-        "properties": {
-          "chunk_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Chunk Id"
-          },
-          "heading_path": {
-            "type": "string",
-            "title": "Heading Path"
-          },
-          "start": {
-            "type": "integer",
-            "title": "Start"
-          },
-          "end": {
-            "type": "integer",
-            "title": "End"
-          }
-        },
-        "type": "object",
-        "required": [
-          "chunk_id",
-          "heading_path",
-          "start",
-          "end"
-        ],
-        "title": "Passage",
-        "description": "Where a cited Chunk lies in its Document's text, to highlight it.\n\n`start` and `end` count Unicode code points of `content`: the passage is `content[start:end]`."
-      },
-      "PendingUploadOut": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "file_name": {
-            "type": "string",
-            "title": "File Name"
-          },
-          "expires_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Expires At"
-          },
-          "replaces_document_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Replaces Document Id"
-          },
-          "scripts": {
-            "items": {
-              "$ref": "#/components/schemas/ScriptElementOut"
-            },
-            "type": "array",
-            "title": "Scripts"
-          },
-          "message": {
-            "type": "string",
-            "title": "Message"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "file_name",
-          "expires_at",
-          "replaces_document_id",
-          "scripts",
-          "message"
-        ],
-        "title": "PendingUploadOut",
-        "description": "An upload waiting for the user to confirm the removal of its `<script>` elements."
-      },
-      "ProtocolCommand": {
-        "properties": {
-          "id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Id"
-          },
-          "method": {
-            "type": "string",
-            "title": "Method"
-          },
-          "params": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/JsonValue"
-            },
-            "type": "object",
-            "title": "Params"
-          }
-        },
-        "type": "object",
-        "required": [
-          "method"
-        ],
-        "title": "ProtocolCommand",
-        "description": "A command sent to a thread."
-      },
-      "RetriedDocuments": {
-        "properties": {
-          "document_ids": {
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "type": "array",
-            "title": "Document Ids"
-          }
-        },
-        "type": "object",
-        "required": [
-          "document_ids"
-        ],
-        "title": "RetriedDocuments",
-        "description": "The Documents queued again by Retry all failed."
-      },
-      "ScriptElementOut": {
-        "properties": {
-          "start_line": {
-            "type": "integer",
-            "title": "Start Line"
-          },
-          "end_line": {
-            "type": "integer",
-            "title": "End Line"
-          },
-          "closed": {
-            "type": "boolean",
-            "title": "Closed"
-          }
-        },
-        "type": "object",
-        "required": [
-          "start_line",
-          "end_line",
-          "closed"
-        ],
-        "title": "ScriptElementOut",
-        "description": "A `<script>` element that confirming removes."
-      },
-      "ValidationError": {
-        "properties": {
-          "loc": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "integer"
-                }
-              ]
-            },
-            "type": "array",
-            "title": "Location"
-          },
-          "msg": {
-            "type": "string",
-            "title": "Message"
-          },
-          "type": {
-            "type": "string",
-            "title": "Error Type"
-          },
-          "input": {
-            "title": "Input"
-          },
-          "ctx": {
-            "type": "object",
-            "title": "Context"
-          }
-        },
-        "type": "object",
-        "required": [
-          "loc",
-          "msg",
-          "type"
-        ],
-        "title": "ValidationError"
+        "type": "object"
       }
     }
-  }
+  },
+  "servers": []
 }

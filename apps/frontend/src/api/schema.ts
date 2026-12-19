@@ -308,131 +308,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** Body_replace_document */
-        Body_replace_document: {
-            /**
-             * File
-             * Format: binary
-             * @description A Markdown file of at most 5 MB
-             */
-            file: Blob;
-        };
-        /** Body_upload_document */
-        Body_upload_document: {
-            /**
-             * File
-             * Format: binary
-             * @description A Markdown file of at most 5 MB
-             */
-            file: Blob;
-            /**
-             * Keep Both
-             * @default false
-             */
-            keep_both: boolean;
-        };
-        /**
-         * CommandError
-         * @description A command that was refused, with a message for the user.
-         */
-        CommandError: {
-            /**
-             * Type
-             * @default error
-             * @constant
-             */
-            type: "error";
-            /** Id */
-            id: number | null;
-            /**
-             * Error
-             * @enum {string}
-             */
-            error: "invalid_argument" | "unknown_command" | "not_supported";
-            /** Message */
-            message: string;
-        };
-        /**
-         * CommandSuccess
-         * @description A command that was carried out.
-         */
-        CommandSuccess: {
-            /**
-             * Type
-             * @default success
-             * @constant
-             */
-            type: "success";
-            /** Id */
-            id: number | null;
-            /** Result */
-            result: {
-                [key: string]: components["schemas"]["JsonValue"];
-            };
-        };
-        /**
-         * ConversationSummary
-         * @description A Conversation as the conversation list shows it.
-         */
-        ConversationSummary: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Title */
-            title: string;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /**
-             * Updated At
-             * Format: date-time
-             */
-            updated_at: string;
-        };
-        /**
-         * DocumentDetails
-         * @description A Document with its text, its front matter and the number of Answers citing it.
-         */
-        DocumentDetails: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** File Name */
-            file_name: string;
-            /** Title */
-            title: string;
-            status: components["schemas"]["DocumentStatus"];
-            /** Failure Reason */
-            failure_reason: string | null;
-            /** Size Bytes */
-            size_bytes: number;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /**
-             * Status Changed At
-             * Format: date-time
-             */
-            status_changed_at: string;
-            /** Retryable */
-            retryable: boolean;
-            /** Content */
-            content: string;
-            /** Front Matter */
-            front_matter: {
-                [key: string]: components["schemas"]["JsonValue"];
-            } | null;
-            /** Citing Answers */
-            citing_answers: number;
-        };
         /**
          * DocumentStatus
          * @description Where a Document is in its life (glossary: Document Status).
@@ -483,20 +358,6 @@ export interface components {
             document?: components["schemas"]["ExistingDocument"] | null;
         };
         /**
-         * EventStreamRequest
-         * @description Which events of the thread to stream: no channels means all of them.
-         */
-        EventStreamRequest: {
-            /** Channels */
-            channels?: string[];
-            /** Namespaces */
-            namespaces?: string[][] | null;
-            /** Depth */
-            depth?: number | null;
-            /** Since */
-            since?: number | null;
-        };
-        /**
          * ExistingDocument
          * @description The Document that caused a refusal.
          */
@@ -513,43 +374,6 @@ export interface components {
              * Format: date-time
              */
             uploaded_at: string;
-        };
-        /** HTTPValidationError */
-        HTTPValidationError: {
-            /** Detail */
-            detail?: components["schemas"]["ValidationError"][];
-        };
-        /**
-         * HistoryRequest
-         * @description A page of past thread states; only the latest state is kept.
-         */
-        HistoryRequest: {
-            /**
-             * Limit
-             * @default 10
-             */
-            limit: number;
-            before?: components["schemas"]["JsonValue"];
-        };
-        JsonValue: unknown;
-        /**
-         * Passage
-         * @description Where a cited Chunk lies in its Document's text, to highlight it.
-         *
-         *     `start` and `end` count Unicode code points of `content`: the passage is `content[start:end]`.
-         */
-        Passage: {
-            /**
-             * Chunk Id
-             * Format: uuid
-             */
-            chunk_id: string;
-            /** Heading Path */
-            heading_path: string;
-            /** Start */
-            start: number;
-            /** End */
-            end: number;
         };
         /**
          * PendingUploadOut
@@ -576,6 +400,148 @@ export interface components {
             message: string;
         };
         /**
+         * ScriptElementOut
+         * @description A `<script>` element that confirming removes.
+         */
+        ScriptElementOut: {
+            /** Start Line */
+            start_line: number;
+            /** End Line */
+            end_line: number;
+            /** Closed */
+            closed: boolean;
+        };
+        /**
+         * DocumentDetails
+         * @description A Document with its text, its front matter and the number of Answers citing it.
+         */
+        DocumentDetails: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** File Name */
+            file_name: string;
+            /** Title */
+            title: string;
+            status: components["schemas"]["DocumentStatus"];
+            /** Failure Reason */
+            failure_reason: string | null;
+            /** Size Bytes */
+            size_bytes: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Status Changed At
+             * Format: date-time
+             */
+            status_changed_at: string;
+            /** Retryable */
+            retryable: boolean;
+            /** Content */
+            content: string;
+            /** Front Matter */
+            front_matter: {
+                [key: string]: components["schemas"]["JsonValue"];
+            } | null;
+            /** Citing Answers */
+            citing_answers: number;
+        };
+        JsonValue: unknown;
+        /**
+         * RetriedDocuments
+         * @description The Documents queued again by Retry all failed.
+         */
+        RetriedDocuments: {
+            /** Document Ids */
+            document_ids: string[];
+        };
+        /**
+         * Passage
+         * @description Where a cited Chunk lies in its Document's text, to highlight it.
+         *
+         *     `start` and `end` count Unicode code points of `content`: the passage is `content[start:end]`.
+         */
+        Passage: {
+            /**
+             * Chunk Id
+             * Format: uuid
+             */
+            chunk_id: string;
+            /** Heading Path */
+            heading_path: string;
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+        };
+        /**
+         * ConversationSummary
+         * @description A Conversation as the conversation list shows it.
+         */
+        ConversationSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * CommandError
+         * @description A command that was refused, with a message for the user.
+         */
+        CommandError: {
+            /**
+             * Type
+             * @default error
+             * @constant
+             */
+            type: "error";
+            /** Id */
+            id: number | null;
+            /**
+             * Error
+             * @enum {string}
+             */
+            error: "invalid_argument" | "unknown_command" | "not_supported";
+            /** Message */
+            message: string;
+        };
+        /**
+         * CommandSuccess
+         * @description A command that was carried out.
+         */
+        CommandSuccess: {
+            /**
+             * Type
+             * @default success
+             * @constant
+             */
+            type: "success";
+            /** Id */
+            id: number | null;
+            /** Result */
+            result: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+        };
+        /**
          * ProtocolCommand
          * @description A command sent to a thread.
          */
@@ -590,37 +556,30 @@ export interface components {
             };
         };
         /**
-         * RetriedDocuments
-         * @description The Documents queued again by Retry all failed.
+         * EventStreamRequest
+         * @description Which events of the thread to stream: no channels means all of them.
          */
-        RetriedDocuments: {
-            /** Document Ids */
-            document_ids: string[];
+        EventStreamRequest: {
+            /** Channels */
+            channels?: string[];
+            /** Namespaces */
+            namespaces?: string[][] | null;
+            /** Depth */
+            depth?: number | null;
+            /** Since */
+            since?: number | null;
         };
         /**
-         * ScriptElementOut
-         * @description A `<script>` element that confirming removes.
+         * HistoryRequest
+         * @description A page of past thread states; only the latest state is kept.
          */
-        ScriptElementOut: {
-            /** Start Line */
-            start_line: number;
-            /** End Line */
-            end_line: number;
-            /** Closed */
-            closed: boolean;
-        };
-        /** ValidationError */
-        ValidationError: {
-            /** Location */
-            loc: (string | number)[];
-            /** Message */
-            msg: string;
-            /** Error Type */
-            type: string;
-            /** Input */
-            input?: unknown;
-            /** Context */
-            ctx?: Record<string, never>;
+        HistoryRequest: {
+            /**
+             * Limit
+             * @default 10
+             */
+            limit: number;
+            before?: components["schemas"]["JsonValue"];
         };
     };
     responses: never;
@@ -640,7 +599,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -669,11 +628,23 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "multipart/form-data": components["schemas"]["Body_upload_document"];
+                "multipart/form-data": {
+                    /**
+                     * File
+                     * Format: binary
+                     * @description A Markdown file of at most 5 MB
+                     */
+                    file: Blob;
+                    /**
+                     * Keep Both
+                     * @default false
+                     */
+                    keep_both?: boolean;
+                };
             };
         };
         responses: {
-            /** @description Successful Response */
+            /** @description Created */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -682,7 +653,7 @@ export interface operations {
                     "application/json": components["schemas"]["DocumentSummary"];
                 };
             };
-            /** @description The file has `<script>` elements: confirm or cancel the Pending Upload */
+            /** @description Accepted */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -749,7 +720,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -765,15 +736,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Too Many Requests */
@@ -798,7 +760,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description No Content */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -812,15 +774,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Too Many Requests */
@@ -854,11 +807,18 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "multipart/form-data": components["schemas"]["Body_replace_document"];
+                "multipart/form-data": {
+                    /**
+                     * File
+                     * Format: binary
+                     * @description A Markdown file of at most 5 MB
+                     */
+                    file: Blob;
+                };
             };
         };
         responses: {
-            /** @description Successful Response */
+            /** @description Created */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -867,7 +827,7 @@ export interface operations {
                     "application/json": components["schemas"]["DocumentSummary"];
                 };
             };
-            /** @description The file has `<script>` elements: confirm or cancel the Pending Upload */
+            /** @description Accepted */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -943,7 +903,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -968,15 +928,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Too Many Requests */
@@ -1008,7 +959,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1048,7 +999,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description Created */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -1084,15 +1035,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
             /** @description Too Many Requests */
             429: {
                 headers: {
@@ -1124,7 +1066,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description No Content */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -1138,15 +1080,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Too Many Requests */
@@ -1172,7 +1105,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1188,15 +1121,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Too Many Requests */
@@ -1219,7 +1143,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1250,7 +1174,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1266,15 +1190,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Too Many Requests */
@@ -1299,7 +1214,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description No Content */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -1313,15 +1228,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Too Many Requests */
@@ -1350,22 +1256,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["CommandSuccess"] | components["schemas"]["CommandError"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -1385,22 +1282,31 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Successful Response */
+            /** @description The thread's events as server-sent events */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/event-stream": unknown;
+                    "text/event-stream": string;
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -1416,7 +1322,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1427,13 +1333,22 @@ export interface operations {
                     };
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -1453,7 +1368,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1464,13 +1379,22 @@ export interface operations {
                     }[];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };

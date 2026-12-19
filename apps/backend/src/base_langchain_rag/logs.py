@@ -8,12 +8,14 @@ import logging
 import logging.config
 import re
 import uuid
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextvars import ContextVar
 from datetime import UTC, datetime
 from typing import Any
 
-from starlette.datastructures import MutableHeaders
-from starlette.types import ASGIApp, Message, Receive, Scope, Send
+from django.http import HttpRequest
+from django.http.response import HttpResponseBase, StreamingHttpResponse
+from django.utils.decorators import async_only_middleware
 
 REQUEST_ID_HEADER = "X-Request-ID"
 
@@ -77,34 +79,42 @@ def configure_logging() -> None:
     logging.config.dictConfig(logging_config())
 
 
-class RequestIdMiddleware:
+type GetResponse = Callable[[HttpRequest], Awaitable[HttpResponseBase]]
+
+
+async def _streamed_with_id(content: AsyncIterator[bytes], request_id: str) -> AsyncIterator[bytes]:
+    token = current_request_id.set(request_id)
+    try:
+        async for chunk in content:
+            yield chunk
+    finally:
+        current_request_id.reset(token)
+
+
+@async_only_middleware
+def request_id_middleware(
+    get_response: GetResponse,
+) -> Callable[[HttpRequest], Awaitable[HttpResponseBase]]:
     """Give each HTTP request an id, kept from a valid `X-Request-ID` header or generated.
 
-    The id is set for the logs written while the request is served and returned in the
-    response's `X-Request-ID` header.
+    The id is set for the logs written while the request is served, also while a streamed
+    response is sent, and returned in the response's `X-Request-ID` header.
     """
 
-    def __init__(self, app: ASGIApp) -> None:
-        """Wrap the application."""
-        self.app = app
-
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        """Serve the request with its id set."""
-        if scope["type"] != "http":
-            await self.app(scope, receive, send)
-            return
-        incoming = dict(scope["headers"]).get(REQUEST_ID_HEADER.lower().encode(), b"")
-        request_id = incoming.decode("latin-1")
+    async def middleware(request: HttpRequest) -> HttpResponseBase:
+        request_id = request.headers.get(REQUEST_ID_HEADER, "")
         if not _VALID_REQUEST_ID.fullmatch(request_id):
             request_id = uuid.uuid4().hex
-
-        async def send_with_id(message: Message) -> None:
-            if message["type"] == "http.response.start":
-                MutableHeaders(scope=message).append(REQUEST_ID_HEADER, request_id)
-            await send(message)
-
         token = current_request_id.set(request_id)
         try:
-            await self.app(scope, receive, send_with_id)
+            response = await get_response(request)
         finally:
             current_request_id.reset(token)
+        if isinstance(response, StreamingHttpResponse) and isinstance(
+            content := response.streaming_content, AsyncIterator
+        ):
+            response.streaming_content = _streamed_with_id(content, request_id)  # pyright: ignore[reportArgumentType, reportAttributeAccessIssue] - Django's setter takes any iterable
+        response[REQUEST_ID_HEADER] = request_id
+        return response
+
+    return middleware

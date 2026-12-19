@@ -6,18 +6,19 @@ See docs/architecture.md#observability.
 import json
 import logging
 import sys
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 
-import httpx
 import pytest
-from fastapi import FastAPI
+from django.http import HttpRequest, HttpResponse, StreamingHttpResponse
+from django.http.response import HttpResponseBase
+from django.test import AsyncRequestFactory
 
 from base_langchain_rag.logs import (
     JsonFormatter,
-    RequestIdMiddleware,
     configure_logging,
     current_request_id,
     logging_config,
+    request_id_middleware,
 )
 
 
@@ -86,15 +87,8 @@ def test_the_configuration_routes_uvicorn_loggers_to_the_root_handler() -> None:
     assert config["loggers"]["uvicorn.access"] == {"handlers": [], "propagate": True}
 
 
-def _app_reporting_the_request_id() -> FastAPI:
-    app = FastAPI()
-    app.add_middleware(RequestIdMiddleware)
-
-    @app.get("/id")
-    async def request_id() -> str | None:  # pyright: ignore[reportUnusedFunction] - registered by the decorator
-        return current_request_id.get()
-
-    return app
+async def _reporting_the_request_id(_request: HttpRequest) -> HttpResponseBase:
+    return HttpResponse(current_request_id.get())
 
 
 @pytest.mark.parametrize(
@@ -104,28 +98,31 @@ def _app_reporting_the_request_id() -> FastAPI:
 async def test_a_valid_incoming_request_id_is_kept_otherwise_one_is_generated(
     sent: str, *, kept: bool
 ) -> None:
-    transport = httpx.ASGITransport(app=_app_reporting_the_request_id())
-    async with httpx.AsyncClient(transport=transport, base_url="http://api") as client:
-        response = await client.get("/id", headers={"X-Request-ID": sent})
+    middleware = request_id_middleware(_reporting_the_request_id)
 
-    request_id = response.headers["X-Request-ID"]
-    assert response.json() == request_id
+    response = await middleware(AsyncRequestFactory().get("/id", headers={"X-Request-ID": sent}))
+
+    request_id = response["X-Request-ID"]
+    assert isinstance(response, HttpResponse)
+    assert response.content.decode() == request_id
     assert (request_id == sent) is kept
     assert current_request_id.get() is None
 
 
-async def test_other_scopes_pass_through_without_a_request_id() -> None:
-    seen: list[str | None] = []
+async def _streamed_ids() -> AsyncIterator[bytes]:
+    yield f"{current_request_id.get()}".encode()
 
-    async def app(_scope: object, _receive: object, _send: object) -> None:
-        seen.append(current_request_id.get())
 
-    async def receive() -> dict[str, str]:
-        return {"type": "lifespan.startup"}
+async def _streaming(_request: HttpRequest) -> HttpResponseBase:
+    return StreamingHttpResponse(_streamed_ids())
 
-    async def send(_message: object) -> None:
-        return None
 
-    await RequestIdMiddleware(app)({"type": "lifespan"}, receive, send)  # pyright: ignore[reportArgumentType]
+async def test_a_streamed_response_is_sent_with_the_request_id_set() -> None:
+    middleware = request_id_middleware(_streaming)
 
-    assert seen == [None]
+    response = await middleware(AsyncRequestFactory().get("/", headers={"X-Request-ID": "req-2"}))
+
+    assert isinstance(response, StreamingHttpResponse)
+    assert current_request_id.get() is None
+    assert [chunk async for chunk in response] == [b"req-2"]
+    assert current_request_id.get() is None

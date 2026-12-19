@@ -14,26 +14,34 @@ client subscribes to a new Conversation before asking its first Question. A dele
 a 404 `conversation_deleted`; deleting a thread ends its open event streams.
 """
 
+import asyncio
 import json
 import uuid
-from collections.abc import AsyncIterable
-from typing import Annotated, Any, Literal
+from collections.abc import AsyncGenerator, AsyncIterator
+from contextlib import suppress
+from typing import Any, Literal
 
-from fastapi import APIRouter, Depends
-from fastapi.sse import EventSourceResponse, ServerSentEvent
+from django.http import HttpRequest, StreamingHttpResponse
+from ninja import Router
 from pydantic import BaseModel, Field, JsonValue
 
-from base_langchain_rag.api.rate_limit import RateLimit
+from base_langchain_rag.api.errors import ErrorBody
+from base_langchain_rag.api.services import services_of
 from base_langchain_rag.rag.errors import (
     ConversationDeletedError,
     ConversationNotFoundError,
     InvalidQuestionError,
     QuestionInProgressError,
 )
-from base_langchain_rag.streaming.protocol import Subscription
+from base_langchain_rag.streaming.protocol import ProtocolEvent, Subscription
 from base_langchain_rag.streaming.threads import Threads
 
 RUN_START = "run.start"
+
+KEEP_ALIVE_SECONDS = 15.0
+"""An idle event stream sends a comment this often, so that proxies keep it open."""
+
+KEEP_ALIVE = ": ping\n\n"
 
 
 class ProtocolCommand(BaseModel):
@@ -104,57 +112,104 @@ def _subscription(request: EventStreamRequest) -> Subscription:
     )
 
 
-def threads_router(threads: Threads, *, api_limit: RateLimit) -> APIRouter:
-    """Routes of threads; every route counts against `api_limit`."""
-    router = APIRouter(dependencies=[Depends(api_limit)], tags=["threads"])
+def _frame(event: ProtocolEvent) -> str:
+    return f"event: message\nid: {event['event_id']}\ndata: {json.dumps(event)}\n\n"
 
-    async def not_deleted(thread_id: uuid.UUID) -> None:
-        if await threads.is_deleted(thread_id):
-            raise ConversationDeletedError
 
-    async def current_state(thread_id: uuid.UUID) -> dict[str, Any]:
-        state = await threads.state(thread_id)
-        if state is None:
-            raise ConversationNotFoundError
-        return state
+async def server_sent_events(
+    events: AsyncGenerator[ProtocolEvent], keep_alive_seconds: float
+) -> AsyncIterator[str]:
+    """Frame each event as SSE; while none comes for `keep_alive_seconds`, send a comment.
 
-    @router.post("/threads/{thread_id}/commands")
-    async def run_command(  # pyright: ignore[reportUnusedFunction] - registered by the decorator
-        thread_id: uuid.UUID, command: ProtocolCommand
-    ) -> CommandSuccess | CommandError:
-        """Carry out a command: `run.start` with a human message asks a Question."""
-        return await _run_command(threads, thread_id, command)
+    The next event is awaited in a task of its own, so that a keep-alive does not interrupt it.
+    When the client leaves, Django cancels the response, and `events` is closed.
+    """
+    next_event = asyncio.ensure_future(anext(events))
+    try:
+        while True:
+            done, _pending = await asyncio.wait({next_event}, timeout=keep_alive_seconds)
+            if not done:
+                yield KEEP_ALIVE
+                continue
+            try:
+                event = next_event.result()
+            except StopAsyncIteration:
+                return
+            yield _frame(event)
+            next_event = asyncio.ensure_future(anext(events))
+    finally:
+        next_event.cancel()
+        with suppress(asyncio.CancelledError, StopAsyncIteration):
+            await next_event
+        await events.aclose()
 
-    @router.post(
-        "/threads/{thread_id}/stream/events",
-        response_class=EventSourceResponse,
-        dependencies=[Depends(not_deleted)],
+
+_STREAM_RESPONSE = {
+    "200": {
+        "description": "The thread's events as server-sent events",
+        "content": {"text/event-stream": {"schema": {"type": "string"}}},
+    }
+}
+
+threads_router = Router(tags=["threads"])
+"""Routes of threads."""
+
+
+async def _current_state(threads: Threads, thread_id: uuid.UUID) -> dict[str, Any]:
+    state = await threads.state(thread_id)
+    if state is None:
+        raise ConversationNotFoundError
+    return state
+
+
+@threads_router.post("/threads/{uuid:thread_id}/commands", response=CommandSuccess | CommandError)
+async def run_command(
+    request: HttpRequest, thread_id: uuid.UUID, command: ProtocolCommand
+) -> CommandSuccess | CommandError:
+    """Carry out a command: `run.start` with a human message asks a Question."""
+    return await _run_command(services_of(request).threads, thread_id, command)
+
+
+@threads_router.post(
+    "/threads/{uuid:thread_id}/stream/events",
+    response={404: ErrorBody, 429: ErrorBody},
+    openapi_extra={"responses": _STREAM_RESPONSE},
+)
+async def stream_events(
+    request: HttpRequest, thread_id: uuid.UUID, body: EventStreamRequest
+) -> StreamingHttpResponse:
+    """Stream the thread's events after `since`, then the new ones, until the client leaves.
+
+    A thread that does not exist yet streams the events of its first run once it starts. The
+    stream ends when the thread is deleted.
+    """
+    threads = services_of(request).threads
+    if await threads.is_deleted(thread_id):
+        raise ConversationDeletedError
+    events = threads.subscribe(thread_id, _subscription(body), body.since)
+    return StreamingHttpResponse(
+        server_sent_events(events, KEEP_ALIVE_SECONDS),
+        content_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
-    async def stream_events(  # pyright: ignore[reportUnusedFunction] - registered by the decorator
-        thread_id: uuid.UUID, request: EventStreamRequest
-    ) -> AsyncIterable[ServerSentEvent]:
-        """Stream the thread's events after `since`, then the new ones, until the client leaves.
 
-        A thread that does not exist yet streams the events of its first run once it starts. The
-        stream ends when the thread is deleted.
-        """
-        subscription = _subscription(request)
-        async for event in threads.subscribe(thread_id, subscription, request.since):
-            yield ServerSentEvent(raw_data=json.dumps(event), event="message", id=event["event_id"])
 
-    @router.get("/threads/{thread_id}/state")
-    async def get_state(  # pyright: ignore[reportUnusedFunction] - registered by the decorator
-        state: Annotated[dict[str, Any], Depends(current_state)],
-    ) -> dict[str, Any]:
-        """Return the thread's messages and Answers, and whether a Question is being answered."""
-        return state
+@threads_router.get(
+    "/threads/{uuid:thread_id}/state",
+    response={200: dict[str, Any], 404: ErrorBody, 429: ErrorBody},
+)
+async def get_state(request: HttpRequest, thread_id: uuid.UUID) -> dict[str, Any]:
+    """Return the thread's messages and Answers, and whether a Question is being answered."""
+    return await _current_state(services_of(request).threads, thread_id)
 
-    @router.post("/threads/{thread_id}/history")
-    async def get_history(  # pyright: ignore[reportUnusedFunction] - registered by the decorator
-        state: Annotated[dict[str, Any], Depends(current_state)],
-        request: HistoryRequest | None = None,
-    ) -> list[dict[str, Any]]:
-        """Return past thread states: only the current one is kept."""
-        return [state] if request is None or request.before is None else []
 
-    return router
+@threads_router.post(
+    "/threads/{uuid:thread_id}/history",
+    response={200: list[dict[str, Any]], 404: ErrorBody, 429: ErrorBody},
+)
+async def get_history(
+    request: HttpRequest, thread_id: uuid.UUID, body: HistoryRequest | None = None
+) -> list[dict[str, Any]]:
+    """Return past thread states: only the current one is kept."""
+    state = await _current_state(services_of(request).threads, thread_id)
+    return [state] if body is None or body.before is None else []

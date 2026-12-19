@@ -43,7 +43,7 @@ docs/         Documentation
 
 The root holds only repository-wide configuration: the compose files, `.env.example`, the repository tooling (`pyproject.toml`, `.pre-commit-config.yaml`) and `.github/`.
 
-* Backend: Python 3.13 with uv (dependencies and environments), ruff (lint and format), pyright in strict mode.
+* Backend: Python 3.13 with uv (dependencies and environments), ruff (lint and format), pyright in strict mode, with `django-types` for Django's types.
 * Frontend: Vite, React and TypeScript in strict mode.
 * The frontend's API types are generated from the api's OpenAPI document and never edited by hand ([API client](architecture.md#api-client)).
 
@@ -54,7 +54,7 @@ Why: one pull request can change the api and its client together, so they cannot
 * **Coverage.** 100% of lines and branches, backend and frontend: pytest with `--cov-branch --cov-fail-under=100`; Vitest with 100% thresholds for lines, branches, functions and statements.
 * **Failure modes.** [`failure-modes.md`](failure-modes.md) lists every failure mode with the test that covers it, under `apps/backend/tests/failure_modes/` (frontend equivalents under `apps/frontend/tests/`). A new failure mode gets a row and a test in the same change.
 * **Unit tests** are deterministic: `GenericFakeChatModel`, `DeterministicFakeEmbedding` and an in-memory message publisher in the backend; in the frontend, in-memory fakes of the api's routes (`FakeApi`, `FakeThreads`) at the `fetch` boundary, so the whole application code runs. No test calls a real model.
-* **Integration tests** use testcontainers (PostgreSQL with pgvector, RabbitMQ).
+* **Integration tests** use testcontainers (PostgreSQL with pgvector, RabbitMQ). Api tests call the ASGI application in process through `httpx.ASGITransport`, after running its lifespan (`tests/conftest.py`), or through uvicorn on a local port when a response must stream; importing `base_langchain_rag.api` configures Django, so no pytest plugin is needed. Routes, exception handlers and middleware that need no database are called directly with Django's `AsyncRequestFactory`.
 * **End-to-end tests** run Playwright in Chromium against the docker compose stack built from the release images, with [fake models](architecture.md#fake-models), locally and in CI.
 
 Why: "fully tested" must be checkable, not a matter of judgement, and a test that depends on a model, a network or a clock fails for reasons that are not in the change.

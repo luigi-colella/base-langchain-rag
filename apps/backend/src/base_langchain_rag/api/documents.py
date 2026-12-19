@@ -1,4 +1,4 @@
-"""Routes of the Library: Documents and Pending Uploads.
+"""Routes of the Library: Documents, their passages and Pending Uploads.
 
 See docs/architecture.md#validation, docs/architecture.md#document-lifecycle and
 docs/architecture.md#scripts.
@@ -6,14 +6,17 @@ docs/architecture.md#scripts.
 
 import uuid
 from datetime import datetime
-from typing import Annotated, Any
+from http import HTTPStatus
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, Response, UploadFile, status
-from fastapi.responses import JSONResponse
+from django.http import HttpRequest
+from ninja import Router, Status, UploadedFile
+from ninja.params.functions import File, Form
 from pydantic import BaseModel, JsonValue
 
 from base_langchain_rag.api.errors import ErrorBody
-from base_langchain_rag.api.rate_limit import RateLimit
+from base_langchain_rag.api.rate_limit import UPLOAD_LIMIT
+from base_langchain_rag.api.services import services_of
 from base_langchain_rag.db.models import Document, DocumentStatus
 from base_langchain_rag.library.service import ConfirmationRequired, Library
 from base_langchain_rag.library.validation import MAX_FILE_BYTES, file_name_of
@@ -78,24 +81,24 @@ class RetriedDocuments(BaseModel):
     document_ids: list[uuid.UUID]
 
 
-def _errors(*codes: int) -> dict[int | str, dict[str, Any]]:
-    return {code: {"model": ErrorBody} for code in codes}
+def _errors(*codes: int) -> dict[int, type[ErrorBody]]:
+    return dict.fromkeys((*codes, HTTPStatus.TOO_MANY_REQUESTS), ErrorBody)
 
 
 _UPLOAD_RESPONSES = {
-    status.HTTP_202_ACCEPTED: {
-        "model": PendingUploadOut,
-        "description": "The file has `<script>` elements: confirm or cancel the Pending Upload",
-    },
+    HTTPStatus.CREATED: DocumentSummary,
+    HTTPStatus.ACCEPTED: PendingUploadOut,
     **_errors(
-        status.HTTP_409_CONFLICT,
-        status.HTTP_413_CONTENT_TOO_LARGE,
-        status.HTTP_422_UNPROCESSABLE_CONTENT,
-        status.HTTP_503_SERVICE_UNAVAILABLE,
+        HTTPStatus.CONFLICT,
+        HTTPStatus.CONTENT_TOO_LARGE,
+        HTTPStatus.UNPROCESSABLE_CONTENT,
+        HTTPStatus.SERVICE_UNAVAILABLE,
     ),
 }
+"""201 with the new Document, or 202 with the Pending Upload when the file has `<script>`
+elements: confirm or cancel it."""
 
-type UploadedFile = Annotated[UploadFile, File(description="A Markdown file of at most 5 MB")]
+UploadedMarkdown = Annotated[UploadedFile, File(description="A Markdown file of at most 5 MB")]
 
 
 def _summary(library: Library, document: Document) -> DocumentSummary:
@@ -114,12 +117,12 @@ def _summary(library: Library, document: Document) -> DocumentSummary:
 
 def _created_or_held(
     library: Library, outcome: Document | ConfirmationRequired
-) -> DocumentSummary | Response:
+) -> Status[DocumentSummary | PendingUploadOut]:
     """Answer 201 with the new Document, or 202 with the Pending Upload to confirm."""
     if isinstance(outcome, Document):
-        return _summary(library, outcome)
+        return Status(HTTPStatus.CREATED, _summary(library, outcome))
     pending = outcome.pending_upload
-    body = PendingUploadOut(
+    held = PendingUploadOut(
         id=pending.id,
         file_name=pending.file_name,
         expires_at=pending.expires_at,
@@ -132,157 +135,159 @@ def _created_or_held(
         ],
         message=outcome.message,
     )
-    return JSONResponse(body.model_dump(mode="json"), status_code=status.HTTP_202_ACCEPTED)
+    return Status(HTTPStatus.ACCEPTED, held)
 
 
-def library_router(library: Library, *, api_limit: RateLimit, upload_limit: RateLimit) -> APIRouter:
-    """Routes for Documents and Pending Uploads; every route counts against `api_limit`."""
-    router = APIRouter(
-        dependencies=[Depends(api_limit)],
-        responses=_errors(status.HTTP_429_TOO_MANY_REQUESTS),
+documents_router = Router()
+"""Routes for Documents, their passages and Pending Uploads."""
+
+
+@documents_router.get(
+    "/documents", tags=["documents"], response={HTTPStatus.OK: list[DocumentSummary], **_errors()}
+)
+async def list_documents(request: HttpRequest) -> list[DocumentSummary]:
+    """Every Document with its status, newest first."""
+    library = services_of(request).library
+    return [_summary(library, document) for document in await library.list_documents()]
+
+
+@documents_router.post(
+    "/documents", tags=["documents"], response=_UPLOAD_RESPONSES, throttle=UPLOAD_LIMIT
+)
+async def upload_document(
+    request: HttpRequest, file: UploadedMarkdown, *, keep_both: Annotated[bool, Form()] = False
+) -> Status[DocumentSummary | PendingUploadOut]:
+    """Upload a Markdown file.
+
+    A file with the name of an existing Document is refused with `name_conflict`, unless
+    `keep_both` is set; to replace that Document, use its replace route instead.
+    """
+    library = services_of(request).library
+    data = file.read(MAX_FILE_BYTES + 1)
+    return _created_or_held(
+        library, await library.upload(file_name_of(file.name), data, keep_both=keep_both)
     )
-    limited = [Depends(upload_limit)]
 
-    @router.get("/documents", tags=["documents"])
-    async def list_documents() -> list[DocumentSummary]:  # pyright: ignore[reportUnusedFunction] - registered by the decorator
-        """Every Document with its status, newest first."""
-        return [_summary(library, document) for document in await library.list_documents()]
 
-    @router.post(
-        "/documents",
-        tags=["documents"],
-        status_code=status.HTTP_201_CREATED,
-        response_model=DocumentSummary,
-        responses=_UPLOAD_RESPONSES,
-        dependencies=limited,
+@documents_router.get(
+    "/documents/{uuid:document_id}",
+    tags=["documents"],
+    response={HTTPStatus.OK: DocumentDetails, **_errors(HTTPStatus.NOT_FOUND)},
+)
+async def get_document(request: HttpRequest, document_id: uuid.UUID) -> DocumentDetails:
+    """Return a Document with its text and the number of Answers that cite it."""
+    library = services_of(request).library
+    details = await library.get_document(document_id)
+    document = details.document
+    return DocumentDetails(
+        **_summary(library, document).model_dump(),
+        content=document.content,
+        front_matter=document.front_matter,
+        citing_answers=details.citing_answers,
     )
-    async def upload_document(  # pyright: ignore[reportUnusedFunction] - registered by the decorator
-        *, file: UploadedFile, keep_both: Annotated[bool, Form()] = False
-    ) -> DocumentSummary | Response:
-        """Upload a Markdown file.
 
-        A file with the name of an existing Document is refused with `name_conflict`, unless
-        `keep_both` is set; to replace that Document, use its replace route instead.
-        """
-        data = await file.read(MAX_FILE_BYTES + 1)
-        return _created_or_held(
-            library, await library.upload(file_name_of(file.filename), data, keep_both=keep_both)
-        )
 
-    @router.get(
-        "/documents/{document_id}",
-        tags=["documents"],
-        responses=_errors(status.HTTP_404_NOT_FOUND),
+@documents_router.delete(
+    "/documents/{uuid:document_id}",
+    tags=["documents"],
+    response={
+        HTTPStatus.NO_CONTENT: None,
+        **_errors(HTTPStatus.NOT_FOUND, HTTPStatus.SERVICE_UNAVAILABLE),
+    },
+)
+async def delete_document(request: HttpRequest, document_id: uuid.UUID) -> Status[None]:
+    """Delete a Document, its Chunks and the excerpts cited by past Answers."""
+    await services_of(request).library.delete(document_id)
+    return Status(HTTPStatus.NO_CONTENT, None)
+
+
+@documents_router.post(
+    "/documents/{uuid:document_id}/replace",
+    tags=["documents"],
+    response={**_UPLOAD_RESPONSES, **_errors(HTTPStatus.NOT_FOUND)},
+    throttle=UPLOAD_LIMIT,
+)
+async def replace_document(
+    request: HttpRequest, document_id: uuid.UUID, file: UploadedMarkdown
+) -> Status[DocumentSummary | PendingUploadOut]:
+    """Delete the Document and upload the file in its place, in one transaction."""
+    library = services_of(request).library
+    data = file.read(MAX_FILE_BYTES + 1)
+    return _created_or_held(
+        library, await library.replace(document_id, file_name_of(file.name), data)
     )
-    async def get_document(document_id: uuid.UUID) -> DocumentDetails:  # pyright: ignore[reportUnusedFunction] - registered by the decorator
-        """Return a Document with its text and the number of Answers that cite it."""
-        details = await library.get_document(document_id)
-        document = details.document
-        return DocumentDetails(
-            **_summary(library, document).model_dump(),
-            content=document.content,
-            front_matter=document.front_matter,
-            citing_answers=details.citing_answers,
-        )
 
-    @router.delete(
-        "/documents/{document_id}",
-        tags=["documents"],
-        status_code=status.HTTP_204_NO_CONTENT,
-        responses=_errors(status.HTTP_404_NOT_FOUND, status.HTTP_503_SERVICE_UNAVAILABLE),
-    )
-    async def delete_document(document_id: uuid.UUID) -> None:  # pyright: ignore[reportUnusedFunction] - registered by the decorator
-        """Delete a Document, its Chunks and the excerpts cited by past Answers."""
-        await library.delete(document_id)
 
-    @router.post(
-        "/documents/{document_id}/replace",
-        tags=["documents"],
-        status_code=status.HTTP_201_CREATED,
-        response_model=DocumentSummary,
-        responses={**_UPLOAD_RESPONSES, **_errors(status.HTTP_404_NOT_FOUND)},
-        dependencies=limited,
-    )
-    async def replace_document(  # pyright: ignore[reportUnusedFunction] - registered by the decorator
-        document_id: uuid.UUID, file: UploadedFile
-    ) -> DocumentSummary | Response:
-        """Delete the Document and upload the file in its place, in one transaction."""
-        data = await file.read(MAX_FILE_BYTES + 1)
-        return _created_or_held(
-            library, await library.replace(document_id, file_name_of(file.filename), data)
-        )
+@documents_router.post(
+    "/documents/{uuid:document_id}/retry",
+    tags=["documents"],
+    response={
+        HTTPStatus.OK: DocumentSummary,
+        **_errors(HTTPStatus.NOT_FOUND, HTTPStatus.CONFLICT, HTTPStatus.SERVICE_UNAVAILABLE),
+    },
+    throttle=UPLOAD_LIMIT,
+)
+async def retry_document(request: HttpRequest, document_id: uuid.UUID) -> DocumentSummary:
+    """Queue a failed or stuck Document for ingestion again."""
+    library = services_of(request).library
+    return _summary(library, await library.retry(document_id))
 
-    @router.post(
-        "/documents/{document_id}/retry",
-        tags=["documents"],
-        responses=_errors(
-            status.HTTP_404_NOT_FOUND, status.HTTP_409_CONFLICT, status.HTTP_503_SERVICE_UNAVAILABLE
+
+@documents_router.post(
+    "/documents/retry-failed",
+    tags=["documents"],
+    response={HTTPStatus.OK: RetriedDocuments, **_errors(HTTPStatus.SERVICE_UNAVAILABLE)},
+    throttle=UPLOAD_LIMIT,
+)
+async def retry_failed_documents(request: HttpRequest) -> RetriedDocuments:
+    """Queue every failed Document for ingestion again."""
+    return RetriedDocuments(document_ids=await services_of(request).library.retry_all_failed())
+
+
+@documents_router.post(
+    "/pending-uploads/{uuid:pending_upload_id}/confirm",
+    tags=["pending uploads"],
+    response={
+        HTTPStatus.CREATED: DocumentSummary,
+        **_errors(
+            HTTPStatus.NOT_FOUND,
+            HTTPStatus.CONFLICT,
+            HTTPStatus.GONE,
+            HTTPStatus.SERVICE_UNAVAILABLE,
         ),
-        dependencies=limited,
+    },
+    throttle=UPLOAD_LIMIT,
+)
+async def confirm_pending_upload(
+    request: HttpRequest, pending_upload_id: uuid.UUID
+) -> Status[DocumentSummary]:
+    """Remove the `<script>` elements and add the file to the Library."""
+    library = services_of(request).library
+    return Status(HTTPStatus.CREATED, _summary(library, await library.confirm(pending_upload_id)))
+
+
+@documents_router.delete(
+    "/pending-uploads/{uuid:pending_upload_id}",
+    tags=["pending uploads"],
+    response={HTTPStatus.NO_CONTENT: None, **_errors(HTTPStatus.NOT_FOUND)},
+)
+async def cancel_pending_upload(request: HttpRequest, pending_upload_id: uuid.UUID) -> Status[None]:
+    """Discard the upload."""
+    await services_of(request).library.cancel(pending_upload_id)
+    return Status(HTTPStatus.NO_CONTENT, None)
+
+
+@documents_router.get(
+    "/documents/{uuid:document_id}/passages/{uuid:chunk_id}",
+    tags=["documents"],
+    response={HTTPStatus.OK: Passage, **_errors(HTTPStatus.NOT_FOUND)},
+)
+async def get_passage(request: HttpRequest, document_id: uuid.UUID, chunk_id: uuid.UUID) -> Passage:
+    """Return where a Chunk of the Document lies in its text, such as a cited passage."""
+    passage = await services_of(request).library.passage(document_id, chunk_id)
+    return Passage(
+        chunk_id=passage.chunk_id,
+        heading_path=passage.heading_path,
+        start=passage.span.start,
+        end=passage.span.end,
     )
-    async def retry_document(document_id: uuid.UUID) -> DocumentSummary:  # pyright: ignore[reportUnusedFunction] - registered by the decorator
-        """Queue a failed or stuck Document for ingestion again."""
-        return _summary(library, await library.retry(document_id))
-
-    @router.post(
-        "/documents/retry-failed",
-        tags=["documents"],
-        responses=_errors(status.HTTP_503_SERVICE_UNAVAILABLE),
-        dependencies=limited,
-    )
-    async def retry_failed_documents() -> RetriedDocuments:  # pyright: ignore[reportUnusedFunction] - registered by the decorator
-        """Queue every failed Document for ingestion again."""
-        return RetriedDocuments(document_ids=await library.retry_all_failed())
-
-    @router.post(
-        "/pending-uploads/{pending_upload_id}/confirm",
-        tags=["pending uploads"],
-        status_code=status.HTTP_201_CREATED,
-        responses=_errors(
-            status.HTTP_404_NOT_FOUND,
-            status.HTTP_409_CONFLICT,
-            status.HTTP_410_GONE,
-            status.HTTP_503_SERVICE_UNAVAILABLE,
-        ),
-        dependencies=limited,
-    )
-    async def confirm_pending_upload(pending_upload_id: uuid.UUID) -> DocumentSummary:  # pyright: ignore[reportUnusedFunction] - registered by the decorator
-        """Remove the `<script>` elements and add the file to the Library."""
-        return _summary(library, await library.confirm(pending_upload_id))
-
-    @router.delete(
-        "/pending-uploads/{pending_upload_id}",
-        tags=["pending uploads"],
-        status_code=status.HTTP_204_NO_CONTENT,
-        responses=_errors(status.HTTP_404_NOT_FOUND),
-    )
-    async def cancel_pending_upload(pending_upload_id: uuid.UUID) -> None:  # pyright: ignore[reportUnusedFunction] - registered by the decorator
-        """Discard the upload."""
-        await library.cancel(pending_upload_id)
-
-    return router
-
-
-def passages_router(library: Library, *, api_limit: RateLimit) -> APIRouter:
-    """Route that finds cited passages in Documents; it counts against `api_limit`."""
-    router = APIRouter(
-        dependencies=[Depends(api_limit)],
-        responses=_errors(status.HTTP_429_TOO_MANY_REQUESTS),
-    )
-
-    @router.get(
-        "/documents/{document_id}/passages/{chunk_id}",
-        tags=["documents"],
-        responses=_errors(status.HTTP_404_NOT_FOUND),
-    )
-    async def get_passage(document_id: uuid.UUID, chunk_id: uuid.UUID) -> Passage:  # pyright: ignore[reportUnusedFunction] - registered by the decorator
-        """Return where a Chunk of the Document lies in its text, such as a cited passage."""
-        passage = await library.passage(document_id, chunk_id)
-        return Passage(
-            chunk_id=passage.chunk_id,
-            heading_path=passage.heading_path,
-            start=passage.span.start,
-            end=passage.span.end,
-        )
-
-    return router

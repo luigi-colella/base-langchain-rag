@@ -1,8 +1,8 @@
 """Write the api's OpenAPI document: `python -m base_langchain_rag.api.openapi PATH`.
 
-The frontend's API client is generated from this document (docs/architecture.md#api-client). The app
-is built with placeholder settings and fake models, so writing the document needs no service,
-credential or network access.
+The frontend's API client is generated from this document (docs/architecture.md#api-client). The
+routes are declared at import, so writing the document needs no service, credential or network
+access.
 """
 
 import json
@@ -10,29 +10,12 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from langchain_core.embeddings import DeterministicFakeEmbedding
-from langchain_core.language_models import GenericFakeChatModel
-from pydantic import SecretStr
-
-from base_langchain_rag.api.app import create_app
-from base_langchain_rag.settings import ApiSettings
-
-_PLACEHOLDER = SecretStr("unused")
+from base_langchain_rag.api.routes import api
 
 
 def openapi_document() -> dict[str, Any]:
-    """Return the OpenAPI document of the api's routes."""
-    settings = ApiSettings(
-        postgres_password=_PLACEHOLDER,
-        rabbitmq_password=_PLACEHOLDER,
-        google_api_key=_PLACEHOLDER,
-    )
-    app = create_app(
-        settings,
-        chat_model=GenericFakeChatModel(messages=iter(())),
-        embeddings=DeterministicFakeEmbedding(size=1),
-    )
-    return app.openapi()
+    """Return the OpenAPI document of the api's routes, as JSON values (string status codes)."""
+    return json.loads(json.dumps(api.get_openapi_schema(path_prefix="/api")))
 
 
 def write_openapi_document(path: Path) -> None:

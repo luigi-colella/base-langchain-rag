@@ -8,15 +8,15 @@ run is stopped and its event streams end.
 
 import uuid
 from datetime import datetime
+from http import HTTPStatus
 
-from fastapi import APIRouter, Depends, status
+from django.http import HttpRequest
+from ninja import Router, Status
 from pydantic import BaseModel
 
 from base_langchain_rag.api.errors import ErrorBody
-from base_langchain_rag.api.rate_limit import RateLimit
-from base_langchain_rag.rag.conversations import Conversations
+from base_langchain_rag.api.services import services_of
 from base_langchain_rag.rag.conversations import ConversationSummary as StoredSummary
-from base_langchain_rag.streaming.threads import Threads
 
 
 class ConversationSummary(BaseModel):
@@ -37,40 +37,38 @@ def _summary(summary: StoredSummary) -> ConversationSummary:
     )
 
 
-_NOT_FOUND: dict[int | str, dict[str, object]] = {status.HTTP_404_NOT_FOUND: {"model": ErrorBody}}
-"""`conversation_not_found`, or `conversation_deleted` once the Conversation is deleted."""
+_ERRORS = {HTTPStatus.NOT_FOUND: ErrorBody, HTTPStatus.TOO_MANY_REQUESTS: ErrorBody}
+"""404 is `conversation_not_found`, or `conversation_deleted` once the Conversation is deleted."""
+
+conversations_router = Router(tags=["conversations"])
+"""Routes of Conversations."""
 
 
-def conversations_router(
-    conversations: Conversations, threads: Threads, *, api_limit: RateLimit
-) -> APIRouter:
-    """Routes of Conversations; every route counts against `api_limit`."""
-    router = APIRouter(
-        dependencies=[Depends(api_limit)],
-        responses={status.HTTP_429_TOO_MANY_REQUESTS: {"model": ErrorBody}},
-        tags=["conversations"],
-    )
+@conversations_router.get(
+    "/conversations",
+    response={HTTPStatus.OK: list[ConversationSummary], HTTPStatus.TOO_MANY_REQUESTS: ErrorBody},
+)
+async def list_conversations(request: HttpRequest) -> list[ConversationSummary]:
+    """Return the most recently active Conversations with an answered Question."""
+    return [_summary(summary) for summary in await services_of(request).conversations.recent()]
 
-    @router.get("/conversations")
-    async def list_conversations() -> list[ConversationSummary]:  # pyright: ignore[reportUnusedFunction] - registered by the decorator
-        """Return the most recently active Conversations with an answered Question."""
-        return [_summary(summary) for summary in await conversations.recent()]
 
-    @router.get("/conversations/{conversation_id}", responses=_NOT_FOUND)
-    async def get_conversation(conversation_id: uuid.UUID) -> ConversationSummary:  # pyright: ignore[reportUnusedFunction] - registered by the decorator
-        """Return a Conversation's title and dates; it exists once its first Question is asked."""
-        return _summary(await conversations.summary(conversation_id))
+@conversations_router.get(
+    "/conversations/{uuid:conversation_id}",
+    response={HTTPStatus.OK: ConversationSummary, **_ERRORS},
+)
+async def get_conversation(request: HttpRequest, conversation_id: uuid.UUID) -> ConversationSummary:
+    """Return a Conversation's title and dates; it exists once its first Question is asked."""
+    return _summary(await services_of(request).conversations.summary(conversation_id))
 
-    @router.delete(
-        "/conversations/{conversation_id}",
-        status_code=status.HTTP_204_NO_CONTENT,
-        responses=_NOT_FOUND,
-    )
-    async def delete_conversation(conversation_id: uuid.UUID) -> None:  # pyright: ignore[reportUnusedFunction] - registered by the decorator
-        """Delete a Conversation's Questions, Answers, Citations and runs, in one transaction.
 
-        A Question being answered is stopped first. Only the id stays, marked as deleted.
-        """
-        await threads.delete(conversation_id)
+@conversations_router.delete(
+    "/conversations/{uuid:conversation_id}", response={HTTPStatus.NO_CONTENT: None, **_ERRORS}
+)
+async def delete_conversation(request: HttpRequest, conversation_id: uuid.UUID) -> Status[None]:
+    """Delete a Conversation's Questions, Answers, Citations and runs, in one transaction.
 
-    return router
+    A Question being answered is stopped first. Only the id stays, marked as deleted.
+    """
+    await services_of(request).threads.delete(conversation_id)
+    return Status(HTTPStatus.NO_CONTENT, None)

@@ -1,15 +1,18 @@
 """Error responses: every refusal is a JSON body with a `code` and a message for the user."""
 
 import logging
+import math
 import uuid
+from collections.abc import Callable
 from datetime import datetime
+from http import HTTPStatus
 
-from fastapi import FastAPI, Request, status
-from fastapi.responses import JSONResponse
+from django.http import HttpRequest, HttpResponse
+from ninja import NinjaAPI
+from ninja.errors import Throttled
 from pydantic import BaseModel
 from sqlalchemy.exc import DBAPIError
 
-from base_langchain_rag.api.rate_limit import RateLimitExceededError
 from base_langchain_rag.library.errors import (
     DocumentNotFoundError,
     ExistingDocumentError,
@@ -49,83 +52,80 @@ class ErrorBody(BaseModel):
 
 
 _LIBRARY_STATUS: dict[type[LibraryError], int] = {
-    DocumentNotFoundError: status.HTTP_404_NOT_FOUND,
-    PassageNotFoundError: status.HTTP_404_NOT_FOUND,
-    PendingUploadNotFoundError: status.HTTP_404_NOT_FOUND,
-    PendingUploadExpiredError: status.HTTP_410_GONE,
-    IngestNotQueuedError: status.HTTP_503_SERVICE_UNAVAILABLE,
+    DocumentNotFoundError: HTTPStatus.NOT_FOUND,
+    PassageNotFoundError: HTTPStatus.NOT_FOUND,
+    PendingUploadNotFoundError: HTTPStatus.NOT_FOUND,
+    PendingUploadExpiredError: HTTPStatus.GONE,
+    IngestNotQueuedError: HTTPStatus.SERVICE_UNAVAILABLE,
 }
 """Status of each refusal; any other one is a conflict with the Library's state (409)."""
 
 
 _QUESTION_STATUS: dict[type[QuestionError], int] = {
-    ConversationNotFoundError: status.HTTP_404_NOT_FOUND,
-    ConversationDeletedError: status.HTTP_404_NOT_FOUND,
-    InvalidQuestionError: status.HTTP_422_UNPROCESSABLE_CONTENT,
-    QuestionInProgressError: status.HTTP_409_CONFLICT,
-    AiQuotaExhaustedError: status.HTTP_503_SERVICE_UNAVAILABLE,
+    ConversationNotFoundError: HTTPStatus.NOT_FOUND,
+    ConversationDeletedError: HTTPStatus.NOT_FOUND,
+    InvalidQuestionError: HTTPStatus.UNPROCESSABLE_CONTENT,
+    QuestionInProgressError: HTTPStatus.CONFLICT,
+    AiQuotaExhaustedError: HTTPStatus.SERVICE_UNAVAILABLE,
 }
 """Status of each Question not answered; any other one is a server error (500)."""
 
 
-def _error(
-    status_code: int, body: ErrorBody, headers: dict[str, str] | None = None
-) -> JSONResponse:
-    return JSONResponse(body.model_dump(mode="json"), status_code=status_code, headers=headers)
+def _handle[E: Exception](
+    api: NinjaAPI, error: type[E], handler: Callable[[HttpRequest, E], HttpResponse]
+) -> None:
+    api.add_exception_handler(error, handler)  # pyright: ignore[reportArgumentType] - Ninja's type also admits the class as `exc`
 
 
-async def _library_error(_request: Request, error: Exception) -> JSONResponse:
-    assert isinstance(error, LibraryError)  # noqa: S101 - registered for this type only
-    document = None
-    if isinstance(error, ExistingDocumentError):
-        document = ExistingDocument(
-            id=error.document_id, title=error.title, uploaded_at=error.uploaded_at
-        )
-    status_code = _LIBRARY_STATUS.get(type(error), status.HTTP_409_CONFLICT)
-    return _error(status_code, ErrorBody(code=error.code, message=error.message, document=document))
-
-
-async def _question_error(_request: Request, error: Exception) -> JSONResponse:
-    assert isinstance(error, QuestionError)  # noqa: S101 - registered for this type only
-    status_code = _QUESTION_STATUS.get(type(error), status.HTTP_500_INTERNAL_SERVER_ERROR)
-    return _error(status_code, ErrorBody(code=error.code, message=error.message))
-
-
-async def _upload_rejected(_request: Request, error: Exception) -> JSONResponse:
-    assert isinstance(error, UploadRejectedError)  # noqa: S101 - registered for this type only
-    status_code = (
-        status.HTTP_413_CONTENT_TOO_LARGE
-        if error.rejection is Rejection.TOO_LARGE
-        else status.HTTP_422_UNPROCESSABLE_CONTENT
-    )
-    return _error(status_code, ErrorBody(code=error.code, message=error.message))
-
-
-async def _rate_limited(_request: Request, error: Exception) -> JSONResponse:
-    assert isinstance(error, RateLimitExceededError)  # noqa: S101 - registered for this type only
-    seconds = "1 second" if error.retry_after == 1 else f"{error.retry_after} seconds"
-    body = ErrorBody(
-        code="rate_limited",
-        message=f"Too many requests. Please wait {seconds} and try again.",
-    )
-    return _error(
-        status.HTTP_429_TOO_MANY_REQUESTS, body, headers={"Retry-After": str(error.retry_after)}
-    )
-
-
-async def _database_error(_request: Request, error: Exception) -> JSONResponse:
-    logger.error("database error", exc_info=error)
-    body = ErrorBody(
-        code="database_error",
-        message="The request could not be completed and nothing was changed. Please try again.",
-    )
-    return _error(status.HTTP_503_SERVICE_UNAVAILABLE, body)
-
-
-def install_error_handlers(app: FastAPI) -> None:
+def install_error_handlers(api: NinjaAPI) -> None:
     """Answer refusals, unanswered Questions, rate limits and database errors with a body."""
-    app.add_exception_handler(LibraryError, _library_error)
-    app.add_exception_handler(QuestionError, _question_error)
-    app.add_exception_handler(UploadRejectedError, _upload_rejected)
-    app.add_exception_handler(RateLimitExceededError, _rate_limited)
-    app.add_exception_handler(DBAPIError, _database_error)
+
+    def error(status: int, body: ErrorBody, request: HttpRequest) -> HttpResponse:
+        return api.create_response(request, body.model_dump(), status=status)
+
+    def library_error(request: HttpRequest, exc: LibraryError) -> HttpResponse:
+        document = None
+        if isinstance(exc, ExistingDocumentError):
+            document = ExistingDocument(
+                id=exc.document_id, title=exc.title, uploaded_at=exc.uploaded_at
+            )
+        status = _LIBRARY_STATUS.get(type(exc), HTTPStatus.CONFLICT)
+        return error(
+            status, ErrorBody(code=exc.code, message=exc.message, document=document), request
+        )
+
+    def question_error(request: HttpRequest, exc: QuestionError) -> HttpResponse:
+        status = _QUESTION_STATUS.get(type(exc), HTTPStatus.INTERNAL_SERVER_ERROR)
+        return error(status, ErrorBody(code=exc.code, message=exc.message), request)
+
+    def upload_rejected(request: HttpRequest, exc: UploadRejectedError) -> HttpResponse:
+        status = (
+            HTTPStatus.CONTENT_TOO_LARGE
+            if exc.rejection is Rejection.TOO_LARGE
+            else HTTPStatus.UNPROCESSABLE_CONTENT
+        )
+        return error(status, ErrorBody(code=exc.code, message=exc.message), request)
+
+    def rate_limited(request: HttpRequest, exc: Throttled) -> HttpResponse:
+        # Ninja sets `Retry-After` to the same number of seconds.
+        retry_after = max(1, math.ceil(exc.wait or 1))
+        seconds = "1 second" if retry_after == 1 else f"{retry_after} seconds"
+        body = ErrorBody(
+            code="rate_limited",
+            message=f"Too many requests. Please wait {seconds} and try again.",
+        )
+        return error(HTTPStatus.TOO_MANY_REQUESTS, body, request)
+
+    def database_error(request: HttpRequest, exc: DBAPIError) -> HttpResponse:
+        logger.error("database error", exc_info=exc)
+        body = ErrorBody(
+            code="database_error",
+            message="The request could not be completed and nothing was changed. Please try again.",
+        )
+        return error(HTTPStatus.SERVICE_UNAVAILABLE, body, request)
+
+    _handle(api, LibraryError, library_error)
+    _handle(api, QuestionError, question_error)
+    _handle(api, UploadRejectedError, upload_rejected)
+    _handle(api, Throttled, rate_limited)
+    _handle(api, DBAPIError, database_error)

@@ -76,7 +76,7 @@ async def test_the_api_answers_with_the_fake_models(
 
     with caplog.at_level(logging.WARNING):
         async with serve(app):
-            conversations = app.state.conversations
+            conversations = app.services.conversations
             assert isinstance(conversations, Conversations)
             found = await conversations.ask("When does the quokka gate open?")
             follow_up = await conversations.ask("quokka gate", found.conversation_id)

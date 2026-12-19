@@ -20,7 +20,7 @@ Planned for later versions: authentication and workspaces, more input formats.
 ```mermaid
 flowchart LR
   user([Browser]) -->|HTTPS| caddy[caddy]
-  caddy -->|/api| api[api<br/>FastAPI + LangGraph]
+  caddy -->|/api| api[api<br/>Django + LangGraph]
   api --> pg[(postgres<br/>pgvector)]
   api -->|api.documents.ingest| mq{{rabbitmq}}
   scheduler[scheduler] -->|scheduler.*| mq
@@ -35,7 +35,7 @@ Details: [`docs/architecture.md`](docs/architecture.md).
 
 | Area | Technology |
 |---|---|
-| Backend | Python 3.13, FastAPI, LangChain, LangGraph, SQLAlchemy, Alembic |
+| Backend | Python 3.13, Django with Django Ninja, LangChain, LangGraph, SQLAlchemy, Alembic |
 | Retrieval | PostgreSQL 17 + pgvector, hybrid search (vector + full-text) |
 | Models | Gemini via `langchain-google-genai` |
 | Messaging | RabbitMQ 4.4 (aio-pika), APScheduler |
@@ -89,7 +89,7 @@ Every setting is an environment variable read from `.env`; [`.env.example`](.env
 | `SITE_ADDRESS` | `:80` | A domain name makes Caddy serve HTTPS with an automatic certificate. |
 | `CHAT_MODEL` | `google_genai:gemini-3.5-flash-lite` | The chat model, in LangChain's `<provider>:<model>` notation. |
 | `RETRIEVAL_MIN_SIMILARITY`, `RETRIEVAL_TOP_K` | `0.6`, `6` | The retrieval cutoff and the most Chunks given to the model. |
-| `RATE_LIMIT_API`, `RATE_LIMIT_UPLOADS` | `600/minute`, `30/minute` | Per-address rate limits. |
+| `RATE_LIMIT_API`, `RATE_LIMIT_UPLOADS` | `600/min`, `30/min` | Per-address rate limits. |
 | `LANGSMITH_TRACING`, `LANGSMITH_API_KEY` | `false` | Tracing of every Question to LangSmith. |
 
 Deploying, every variable, TLS, data use, backups, upgrades and security: [`docs/deployment.md`](docs/deployment.md).

@@ -6,7 +6,7 @@ from base_langchain_rag.settings import DatabaseSettings
 
 
 async def test_requests_over_the_api_limit_are_refused(database: DatabaseSettings) -> None:
-    async with library_api(database, rate_limit_api="2/minute") as client:
+    async with library_api(database, rate_limit_api="2/min") as client:
         allowed = [await client.get("/api/documents") for _ in range(2)]
         refused = await client.get("/api/documents")
         health = await client.get("/healthz")
@@ -21,7 +21,7 @@ async def test_requests_over_the_api_limit_are_refused(database: DatabaseSetting
 
 
 async def test_uploads_have_their_own_lower_limit(database: DatabaseSettings) -> None:
-    async with library_api(database, rate_limit_uploads="1/minute") as client:
+    async with library_api(database, rate_limit_uploads="1/min") as client:
         first = await upload(client, "one.md", "# One\n")
         second = await upload(client, "two.md", "# Two\n")
         listing = await client.get("/api/documents")

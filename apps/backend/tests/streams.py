@@ -9,10 +9,10 @@ from typing import Any
 
 import httpx
 import uvicorn
-from fastapi import FastAPI
 from langsmith import Client
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from base_langchain_rag.api.asgi import ApiApplication
 from base_langchain_rag.rag.conversations import Conversations
 from base_langchain_rag.rag.graph import RagGraph
 from base_langchain_rag.settings import DatabaseSettings
@@ -118,7 +118,7 @@ def streamed_text(events: list[ProtocolEvent]) -> str:
 
 
 @asynccontextmanager
-async def served_over_http(app: FastAPI) -> AsyncGenerator[httpx.AsyncClient]:
+async def served_over_http(app: ApiApplication) -> AsyncGenerator[httpx.AsyncClient]:
     """Serve the application with uvicorn on a free local port; yield a client of it.
 
     Unlike the in-process transport, a real server streams responses as they are written.

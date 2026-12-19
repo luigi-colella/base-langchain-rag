@@ -12,9 +12,9 @@ from typing import Any
 import pytest
 import uvicorn
 from alembic import command
-from fastapi import FastAPI
 
 from base_langchain_rag import logs
+from base_langchain_rag.api.asgi import ApiApplication
 from base_langchain_rag.db.migrate import DATABASE_URL_ATTRIBUTE
 from base_langchain_rag.scheduler import service as scheduler_service
 from base_langchain_rag.settings import SchedulerSettings, WorkerSettings
@@ -66,7 +66,7 @@ def test_api_serves_the_application_on_port_8000(
 ) -> None:
     calls: list[dict[str, Any]] = []
 
-    def fake_run(app: FastAPI, **options: Any) -> None:  # noqa: ANN401 - uvicorn's options
+    def fake_run(app: ApiApplication, **options: Any) -> None:  # noqa: ANN401 - uvicorn's options
         calls.append({"app": app, **options})
 
     monkeypatch.setattr(uvicorn, "run", fake_run)
@@ -74,7 +74,7 @@ def test_api_serves_the_application_on_port_8000(
     _run_as_main("base_langchain_rag.api")
 
     (call,) = calls
-    assert isinstance(call["app"], FastAPI)
+    assert isinstance(call["app"], ApiApplication)
     assert (call["host"], call["port"]) == ("0.0.0.0", 8000)  # noqa: S104
     assert call["log_config"] == logs.logging_config()
     assert call["forwarded_allow_ips"] == "127.0.0.1"
