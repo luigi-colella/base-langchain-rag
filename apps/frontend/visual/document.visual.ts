@@ -31,6 +31,13 @@ const EVERY_ELEMENT = [
   '',
 ].join('\n')
 
+/** Cites the paragraph under Hours. */
+function citeHours(api: FakeApi, documentId: string) {
+  const start = CONTENT.indexOf('The office')
+  const end = CONTENT.indexOf('five.') + 'five.'.length
+  api.passages.set(`${documentId}/${CHUNK}`, { chunk_id: CHUNK, heading_path: 'Guide › Hours', start, end })
+}
+
 function libraryWithGuide(api: FakeApi) {
   const document = aDocument({ title: 'Employee guide', file_name: 'guide.md' })
   api.documents = [document]
@@ -47,19 +54,21 @@ test('UI-30 a Document with its details, front matter and text formatted', async
   await screenshot(page, 'UI-30-document')
 })
 
-test('UI-35 a Document with its text as written', async ({ page, api, isMobile }) => {
+test('UI-35 a Document with its text as written, the cited passage highlighted', async ({ page, api, isMobile }) => {
   const document = libraryWithGuide(api)
-  await page.goto(`/documents/${document.id}`)
+  citeHours(api, document.id)
+  await page.goto(`/documents/${document.id}?passage=${CHUNK}`)
+  await expect(page.getByText('Cited passage')).toBeVisible()
   // In a narrow container the segmented control is a select.
   if (isMobile) {
     await page.getByRole('button', { name: 'View Formatted' }).click()
-    await page.getByRole('option', { name: 'Original' }).click()
+    await page.getByRole('option', { name: 'Raw' }).click()
   } else {
-    await page.getByRole('button', { name: 'Original' }).click()
+    await page.getByRole('button', { name: 'Raw' }).click()
   }
 
   await expect(page.getByText('## Hours')).toBeVisible()
-  await screenshot(page, 'UI-35-document-original')
+  await screenshot(page, 'UI-35-document-raw')
 })
 
 test('UI-36 a Document with every supported Markdown element formatted', async ({ page, api }) => {
@@ -71,11 +80,9 @@ test('UI-36 a Document with every supported Markdown element formatted', async (
   await screenshot(page, 'UI-36-document-every-element')
 })
 
-test('UI-31 a Document with the cited passage highlighted', async ({ page, api }) => {
+test('UI-31 a Document with the cited passage highlighted in the text formatted', async ({ page, api }) => {
   const document = libraryWithGuide(api)
-  const start = CONTENT.indexOf('The office')
-  const end = CONTENT.indexOf('five.') + 'five.'.length
-  api.passages.set(`${document.id}/${CHUNK}`, { chunk_id: CHUNK, heading_path: 'Guide › Hours', start, end })
+  citeHours(api, document.id)
   await page.goto(`/documents/${document.id}?passage=${CHUNK}`)
 
   await expect(page.getByText('Cited passage')).toBeVisible()

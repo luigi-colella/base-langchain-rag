@@ -45,17 +45,18 @@ describe('the document view', () => {
     renderApp(api, `/documents/${document.id}`)
     await screen.findByRole('heading', { level: 1, name: 'Guide' })
 
-    present(viewControl().findSegmentById('original')).click()
+    present(viewControl().findSegmentById('raw')).click()
 
-    expect(viewControl().findSelectedSegment()?.getElement()).toHaveTextContent('Original')
-    expect(screen.getByText('# Guide')).toBeInTheDocument()
-    expect(screen.getByText('Press <b>Start</b> first.')).toBeInTheDocument()
+    expect(viewControl().findSelectedSegment()?.getElement()).toHaveTextContent('Raw')
+    const raw = textContainer().findContent().getElement()
+    expect(raw.textContent).toBe(CONTENT)
+    expect(raw.querySelectorAll('br')).toHaveLength(CONTENT.split('\n').length - 1)
     expect(screen.queryByRole('heading', { level: 1, name: 'Guide' })).not.toBeInTheDocument()
 
     present(viewControl().findSegmentById('formatted')).click()
 
     expect(screen.getByRole('heading', { level: 1, name: 'Guide' })).toBeInTheDocument()
-    expect(screen.queryByText('# Guide')).not.toBeInTheDocument()
+    expect(textContainer().findContent().getElement()).not.toHaveTextContent('# Guide')
   })
 
   test('lists the front matter, values that are not text as JSON', async () => {
@@ -69,9 +70,9 @@ describe('the document view', () => {
     expect(screen.getByText('true')).toBeInTheDocument()
   })
 
-  test('highlights the cited passage under its headings and scrolls to it', async () => {
+  test('highlights the cited passage under its headings in both views and scrolls to it', async () => {
     const { api, document } = libraryWithGuide()
-    const start = CONTENT.indexOf('The office')
+    const start = CONTENT.indexOf('Hours')
     const end = CONTENT.indexOf('five.') + 'five.'.length
     api.passages.set(`${document.id}/${CHUNK}`, { chunk_id: CHUNK, heading_path: 'Guide › Hours', start, end })
     const scrolled = vi.fn()
@@ -80,15 +81,19 @@ describe('the document view', () => {
 
     expect(await screen.findByText('Cited passage')).toBeInTheDocument()
     expect(screen.getByText(/passage an answer cited, under Guide › Hours\./)).toBeInTheDocument()
-    const marks = [...textContainer().getElement().querySelectorAll('mark')].map((mark) => mark.textContent)
-    expect(marks).toEqual(['The office opens at nine.', 'It closes at five.'])
+    const marks = () => [...textContainer().getElement().querySelectorAll('mark')].map((mark) => mark.textContent)
+    await waitFor(() => {
+      expect(marks()).toEqual(['Hours', 'The office opens at nine.\nIt closes at five.'])
+    })
+    expect(viewControl().findSelectedSegment()?.getElement()).toHaveTextContent('Formatted')
+    expect(scrolled).toHaveBeenCalled()
+    expect(scrolled.mock.contexts.at(-1)).toHaveTextContent('Hours')
+
+    scrolled.mockClear()
+    present(viewControl().findSegmentById('raw')).click()
+
+    expect(marks()).toEqual(['Hours\n\nThe office opens at nine.\nIt closes at five.'])
     expect(scrolled).toHaveBeenCalledTimes(1)
-    expect(screen.getByText('# Guide')).toBeInTheDocument()
-    expect(viewControl().findSelectedSegment()?.getElement()).toHaveTextContent('Original')
-    const formatted = present(viewControl().findSegmentById('formatted'))
-    expect(formatted.getElement()).toHaveAttribute('aria-disabled', 'true')
-    formatted.click()
-    expect(viewControl().findSelectedSegment()?.getElement()).toHaveTextContent('Original')
   })
 
   test('says nothing about headings for a passage that has none', async () => {
@@ -108,7 +113,7 @@ describe('the document view', () => {
     expect(screen.getByText('The cited passage could not be found in this document.')).toBeInTheDocument()
     expect(screen.getByText('Press <b>Start</b> first.')).toBeInTheDocument()
     expect(viewControl().findSelectedSegment()?.getElement()).toHaveTextContent('Formatted')
-    expect(present(viewControl().findSegmentById('formatted')).getElement()).not.toHaveAttribute('aria-disabled')
+    expect(textContainer().getElement().querySelector('mark')).toBeNull()
   })
 
   test('explains a document that could not be loaded', async () => {

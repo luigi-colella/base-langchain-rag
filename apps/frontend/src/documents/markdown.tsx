@@ -1,134 +1,114 @@
 import Box from '@cloudscape-design/components/box'
 import Divider from '@cloudscape-design/components/divider'
 import Link from '@cloudscape-design/components/link'
-import MarkdownIt from 'markdown-it'
-import type { Token } from 'markdown-it'
-import { Fragment, type ReactNode } from 'react'
-
-/**
- * CommonMark, the dialect the api checks uploads with (markdown-it-py is a port of markdown-it).
- * `html: false` keeps raw HTML as the text it is, and markdown-it's link validation leaves a link
- * with a `javascript:`, `vbscript:`, `file:` or (non-image) `data:` URL as plain text.
- */
-const parser = new MarkdownIt('commonmark', { html: false })
-
-type Element = (token: Token, children: ReactNode[], key: number) => ReactNode
-type Leaf = (token: Token, key: number) => ReactNode
+import type { Element, ElementContent, Root, RootContent, Text } from 'hast'
+import Markdown, { type Components } from 'react-markdown'
+import { highlightRuns, type Range } from './highlight.ts'
 
 /**
  * Elements are native tags styled by Cloudscape's `TextContent` (headings, paragraphs, lists,
- * emphasis, code), or Cloudscape components where `TextContent` has no style for the tag.
+ * emphasis, code, and `<mark>` for the passage), or Cloudscape components where `TextContent` has
+ * no style for the tag.
  */
-const elements: Record<string, Element> = {
-  paragraph_open: (token, children, key) =>
-    // The paragraphs of a tight list's items are hidden: their text goes straight in the item.
-    token.hidden ? <Fragment key={key}>{children}</Fragment> : <p key={key}>{children}</p>,
-  heading_open: (token, children, key) => {
-    switch (token.tag) {
-      case 'h1':
-        return <h1 key={key}>{children}</h1>
-      case 'h2':
-        return <h2 key={key}>{children}</h2>
-      case 'h3':
-        return <h3 key={key}>{children}</h3>
-      case 'h4':
-        return <h4 key={key}>{children}</h4>
-      case 'h5':
-        return <h5 key={key}>{children}</h5>
-      default:
-        // TextContent styles headings down to h5: a sixth level looks like the fifth.
-        return (
-          <Box key={key} variant="h5" tagOverride="h6">
-            {children}
-          </Box>
-        )
-    }
-  },
-  blockquote_open: (_token, children, key) => (
-    <Box key={key} tagOverride="blockquote" color="text-body-secondary" padding={{ left: 'l' }} margin={{ horizontal: 'n', bottom: 's' }}>
+const components: Components = {
+  // TextContent styles headings down to h5: a sixth level looks like the fifth.
+  h6: ({ children }) => (
+    <Box variant="h5" tagOverride="h6">
       {children}
     </Box>
   ),
-  bullet_list_open: (_token, children, key) => <ul key={key}>{children}</ul>,
-  ordered_list_open: (token, children, key) => (
-    <ol key={key} start={Number(token.attrGet('start') ?? 1)}>
+  blockquote: ({ children }) => (
+    <Box tagOverride="blockquote" color="text-body-secondary" padding={{ left: 'l' }} margin={{ horizontal: 'n', bottom: 's' }}>
       {children}
-    </ol>
+    </Box>
   ),
-  list_item_open: (_token, children, key) => <li key={key}>{children}</li>,
-  em_open: (_token, children, key) => <em key={key}>{children}</em>,
-  strong_open: (_token, children, key) => <strong key={key}>{children}</strong>,
-  link_open: (token, children, key) => (
-    <Link key={key} href={String(token.attrGet('href'))} external>
-      {children}
-    </Link>
-  ),
-}
-
-const leaves: Record<string, Leaf> = {
-  inline: (token) => renderTokens(token.children ?? []),
-  // A line break inside a paragraph is a space when shown, as in HTML.
-  softbreak: () => '\n',
-  // Cloudscape has no component for a line break: a plain <br> is an exception to the
-  // Cloudscape-only rule, like <mark> in the original text.
-  hardbreak: (_token, key) => <br key={key} />,
-  code_inline: (token, key) => <code key={key}>{token.content}</code>,
-  code_block: (token, key) => (
-    <pre key={key}>
-      <code>{token.content}</code>
-    </pre>
-  ),
-  fence: (token, key) => (
-    <pre key={key}>
-      <code>{token.content}</code>
-    </pre>
-  ),
-  hr: (_token, key) => (
-    <Box key={key} margin={{ vertical: 'm' }}>
+  hr: () => (
+    <Box margin={{ vertical: 'm' }}>
       <Divider />
     </Box>
   ),
+  a: ({ href, children }) => (
+    <Link href={href} external>
+      {children}
+    </Link>
+  ),
   // An image is shown as a link to it, labelled with its alternative text: the page loads
   // nothing that the Document points to.
-  image: (token, key) => (
-    <Link key={key} href={String(token.attrGet('src'))} external>
-      {token.content === '' ? String(token.attrGet('src')) : token.content}
+  img: ({ src, alt }) => (
+    <Link href={String(src)} external>
+      {alt === '' ? String(src) : alt}
     </Link>
   ),
 }
 
 /**
- * React elements for markdown-it tokens. An element the renderer does not know shows its
- * children, any other token its text, so nothing of the Document is ever dropped or run.
+ * A link or image to a `javascript:`, `vbscript:`, `file:` or non-image `data:` URL, which
+ * markdown-it (and the api's markdown-it-py) leave as text.
  */
-export function renderTokens(tokens: Token[]): ReactNode[] {
-  const nodes: ReactNode[] = []
-  let next = 0
-  for (const [index, token] of tokens.entries()) {
-    if (index < next) {
-      continue
-    }
-    if (token.nesting === 1) {
-      let depth = 0
-      const close =
-        index +
-        tokens.slice(index).findIndex((candidate) => {
-          depth += candidate.nesting
-          return depth === 0
-        })
-      const children = renderTokens(tokens.slice(index + 1, close))
-      const element = elements[token.type]
-      nodes.push(element ? element(token, children, index) : <Fragment key={index}>{children}</Fragment>)
-      next = close + 1
-    } else {
-      const leaf = leaves[token.type]
-      nodes.push(leaf ? leaf(token, index) : token.content)
-    }
-  }
-  return nodes
+function unsafe(url: string): boolean {
+  const lower = url.trim().toLowerCase()
+  return /^(vbscript|javascript|file|data):/.test(lower) && !/^data:image\/(gif|png|jpeg|webp);/.test(lower)
 }
 
-/** A Document's text with its Markdown formatted: never any raw HTML, nor an unsafe link. */
-export function renderMarkdown(content: string): ReactNode[] {
-  return renderTokens(parser.parse(content, {}))
+/** A text node holding `value`, at the source position of `node`. */
+function textOf(node: Pick<Text, 'position'>, value: string): Text {
+  return { type: 'text', value, position: node.position }
+}
+
+/**
+ * The tree `react-markdown` renders, rewritten so that raw HTML is the text it is, an unsafe link
+ * is the text it was written as, and the text of the passage is in `<mark>` elements.
+ */
+function rehypeDocument({ content, range }: { content: string; range: Range | null }) {
+  const source = (node: Pick<Text, 'position'>) =>
+    content.slice(Number(node.position?.start.offset), Number(node.position?.end.offset))
+
+  function highlight(node: Text): (Text | Element)[] {
+    if (node.position === undefined) {
+      // The line breaks the parser adds between blocks.
+      return [node]
+    }
+    const offset = Number(node.position.start.offset)
+    return highlightRuns(node.value, source(node), offset, range).map(({ text, highlighted }) =>
+      highlighted
+        ? { type: 'element', tagName: 'mark', properties: {}, children: [{ type: 'text', value: text }] }
+        : { type: 'text', value: text },
+    )
+  }
+
+  function rewrite<T extends RootContent>(children: T[], block: boolean): (T | Text | Element)[] {
+    return children.flatMap((child): (T | Text | Element)[] => {
+      if (child.type === 'raw') {
+        const text = highlight(textOf(child, child.value))
+        // An HTML block is a paragraph of text, as markdown-it shows it with HTML off.
+        return block ? [{ type: 'element', tagName: 'p', properties: {}, children: text }] : text
+      }
+      if (child.type === 'text') {
+        return highlight(child)
+      }
+      // Markdown makes no comments nor doctypes: anything else is an element.
+      const element = child as Element
+      if (unsafe(String(element.properties.href ?? element.properties.src))) {
+        return highlight(textOf(element, source(element)))
+      }
+      element.children = rewrite<ElementContent>(element.children, element.tagName === 'blockquote')
+      return [child]
+    })
+  }
+
+  return (tree: Root) => {
+    tree.children = rewrite(tree.children, true)
+  }
+}
+
+/**
+ * A Document's text with its CommonMark formatted, and the passage in `range` highlighted: never
+ * any raw HTML, nor an unsafe link.
+ */
+export function FormattedText({ content, range }: { content: string; range: Range | null }) {
+  return (
+    <Markdown components={components} rehypePlugins={[[rehypeDocument, { content, range }]]} urlTransform={(url) => url}>
+      {content}
+    </Markdown>
+  )
 }

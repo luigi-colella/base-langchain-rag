@@ -1,11 +1,22 @@
 import { render, screen } from '@testing-library/react'
-import MarkdownIt from 'markdown-it'
-import type { Token } from 'markdown-it'
 import { describe, expect, test } from 'vitest'
-import { renderMarkdown, renderTokens } from '../../src/documents/markdown.tsx'
+import { passageRange } from '../../src/documents/highlight.ts'
+import { FormattedText } from '../../src/documents/markdown.tsx'
 
-function formatted(content: string) {
-  return render(<div>{renderMarkdown(content)}</div>).container.firstElementChild as HTMLElement
+function formatted(content: string, passage: { start: number; end: number } | null = null) {
+  const range = passage === null ? null : passageRange(content, passage)
+  return render(
+    <div>
+      <FormattedText content={content} range={range} />
+    </div>,
+  ).container.firstElementChild as HTMLElement
+}
+
+/** The highlighted texts when the passage runs from the code point of `from` to that of `to`, both in `content`. */
+function marks(content: string, from: string, to: string) {
+  const codePoint = (text: string) => Array.from(content.slice(0, content.indexOf(text))).length
+  const text = formatted(content, { start: codePoint(from), end: codePoint(to) })
+  return [...text.querySelectorAll('mark')].map((mark) => mark.textContent)
 }
 
 describe('the formatted text', () => {
@@ -24,7 +35,7 @@ describe('the formatted text', () => {
     const paragraphs = [...text.querySelectorAll('p')]
     expect(paragraphs.map((paragraph) => paragraph.textContent)).toEqual([
       'First line\nsame paragraph.',
-      'Secondparagraph.',
+      'Second\nparagraph.',
     ])
     expect(paragraphs[1]?.querySelector('br')).not.toBeNull()
   })
@@ -42,7 +53,7 @@ describe('the formatted text', () => {
     const [tight, loose] = [...text.querySelectorAll('ol')]
     expect(tight?.getAttribute('start')).toBe('3')
     expect([...(tight?.querySelectorAll('li') ?? [])].map((item) => item.textContent)).toEqual(['three', 'four'])
-    expect(loose?.getAttribute('start')).toBe('1')
+    expect(loose?.getAttribute('start')).toBeNull()
     expect(loose?.querySelectorAll('li > p')).toHaveLength(2)
   })
 
@@ -78,25 +89,38 @@ describe('the formatted text', () => {
     expect(screen.getByRole('link', { name: /plan\.png/ })).toHaveAttribute('href', 'https://example.com/plan.png')
   })
 
-  test('shows raw HTML as text', () => {
+  test('shows raw HTML as text, an HTML block as a paragraph', () => {
     const text = formatted(
-      'Press <b>Start</b> <img src=x onerror="alert(1)">.\n\n<iframe src="https://example.com"></iframe>\n',
+      'Press <b>Start</b> <img src=x onerror="alert(1)">.\n\n<iframe src="https://example.com"></iframe>\n\n' +
+        '> <div>Quoted</div>\n\n- <div>\n',
     )
 
-    expect(text.querySelector('b, img, iframe')).toBeNull()
+    expect(text.querySelector('b, img, iframe, div')).toBeNull()
     expect(screen.getByText('Press <b>Start</b> <img src=x onerror="alert(1)">.')).toBeInTheDocument()
-    expect(screen.getByText('<iframe src="https://example.com"></iframe>')).toBeInTheDocument()
+    expect(screen.getByText('<iframe src="https://example.com"></iframe>').tagName).toBe('P')
+    expect(screen.getByText('<div>Quoted</div>').tagName).toBe('P')
+    expect(screen.getByText('<div>').tagName).toBe('LI')
   })
 
-  test('leaves links with unsafe URLs as text', () => {
+  test('leaves links and images with unsafe URLs as the text they are written as', () => {
     const text = formatted(
-      '[run](javascript:alert(1)) [script](vbscript:msgbox) [file](file:///etc/passwd) ' +
-        '[page](data:text/html,<b>x</b>) <javascript:alert(1)>\n',
+      '[run](javascript:alert(1)) [script](VBScript:msgbox) [*file*](file:///etc/passwd) ' +
+        '[page](data:text/html,<b>x</b>) <javascript:alert(1)> ![chart](data:text/html,x)\n',
     )
 
-    expect(text.querySelector('a')).toBeNull()
-    expect(text.textContent).toContain('[run](javascript:alert(1))')
-    expect(text.textContent).toContain('<javascript:alert(1)>')
+    expect(text.querySelector('a, em, b')).toBeNull()
+    expect(text.textContent).toBe(
+      '[run](javascript:alert(1)) [script](VBScript:msgbox) [*file*](file:///etc/passwd) ' +
+        '[page](data:text/html,<b>x</b>) <javascript:alert(1)> ![chart](data:text/html,x)',
+    )
+  })
+
+  test('links to other URLs, images in data URLs included, as written', () => {
+    formatted('[call](tel:123) [next](./next.md) ![dot](data:image/png;base64,AAAA)\n')
+
+    expect(screen.getByRole('link', { name: /call/ })).toHaveAttribute('href', 'tel:123')
+    expect(screen.getByRole('link', { name: /next/ })).toHaveAttribute('href', './next.md')
+    expect(screen.getByRole('link', { name: /dot/ })).toHaveAttribute('href', 'data:image/png;base64,AAAA')
   })
 
   test('renders the elements uploads refuse: code blocks as preformatted text, setext headings', () => {
@@ -110,18 +134,63 @@ describe('the formatted text', () => {
     ])
   })
 
-  test('shows the children of an element it does not know, the text of any other token', () => {
-    // `<p>inside</p>` retyped as tokens the renderer does not know, and an inline token without children.
-    const parser = new MarkdownIt()
-    const [open, inline, close] = parser.parse('inside', {}) as [Token, Token, Token]
-    const [text] = inline.children as [Token]
-    open.type = 'custom_open'
-    text.type = 'custom'
-    close.type = 'custom_close'
-    const [, empty] = parser.parse('x', {}) as [Token, Token]
-    empty.children = null
-    const { container } = render(<div>{renderTokens([open, empty, inline, close])}</div>)
+})
 
-    expect(container.firstElementChild?.innerHTML).toBe('inside')
+describe('the passage in the formatted text', () => {
+  const CONTENT = [
+    '🙂 Intro.',
+    '',
+    '## Hours of *the office*',
+    '',
+    "It opens at *nine o'clock* and [the help desk](https://example.com/desk) at ten.",
+    '',
+    '- Bring &amp; keep your badge',
+    '- A &copy; laptop',
+    '',
+    '> Quoted line one',
+    '> quoted line two',
+    '',
+    'Escaped \\*stars\\* and <b>raw</b> HTML, [a link](javascript:alert(1)) unsafe.',
+    '',
+  ].join('\n')
+
+  test('is highlighted across a heading, emphasis, a link and a list item, after an astral character', () => {
+    expect(marks(CONTENT, 'Hours', ' badge')).toEqual([
+      'Hours of ',
+      'the office',
+      'It opens at ',
+      "nine o'clock",
+      ' and ',
+      'the help desk',
+      ' at ten.',
+      'Bring & keep your',
+    ])
+  })
+
+  test('starts and ends inside emphasis and inside link text', () => {
+    expect(marks(CONTENT, "o'clock", 'desk](')).toEqual(["o'clock", ' and ', 'the help '])
+  })
+
+  test('starting inside the heading marker, highlights the heading text', () => {
+    expect(marks(CONTENT, '# Hours', ' of')).toEqual(['Hours'])
+  })
+
+  test('starting inside the link address, highlights only what follows the link', () => {
+    expect(marks(CONTENT, 'example.com/desk', 'ten')).toEqual([' at '])
+  })
+
+  test('starting inside a character reference, starts after it; one that cannot be placed highlights its text whole', () => {
+    expect(marks(CONTENT, 'amp;', 'your')).toEqual([' keep '])
+    expect(marks(CONTENT, 'copy;', ' laptop')).toEqual(['A © laptop'])
+  })
+
+  test('skips the block quote markers and escapes the text does not show', () => {
+    expect(marks(CONTENT, 'line one', 'two')).toEqual(['line one\nquoted line '])
+    expect(marks(CONTENT, 'stars', ' and <b>')).toEqual(['stars*'])
+  })
+
+  test('is highlighted inside raw HTML and unsafe links shown as text', () => {
+    expect(marks(CONTENT, 'raw</b>', ' HTML')).toEqual(['raw', '</b>'])
+    expect(marks(CONTENT, 'link](', ' unsafe')).toEqual(['link](javascript:alert(1))'])
   })
 })
