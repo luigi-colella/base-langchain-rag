@@ -43,9 +43,10 @@ function DocumentText({ content, passage }: { content: string; passage: Passage 
   const [view, setView] = useState<View>('formatted')
   const range = useMemo(() => (passage === null ? null : passageRange(content, passage)), [content, passage])
   useEffect(() => {
-    // The page has no other <mark> than the passage's.
+    // The first <mark> of the page, the passage's while it has no other (FM-68); only when the
+    // passage is shown, not when the view changes.
     document.querySelector('mark')?.scrollIntoView({ block: 'center' })
-  }, [range, view])
+  }, [range])
   return (
     <Container
       header={

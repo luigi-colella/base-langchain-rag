@@ -70,7 +70,7 @@ describe('the document view', () => {
     expect(screen.getByText('true')).toBeInTheDocument()
   })
 
-  test('highlights the cited passage under its headings in both views and scrolls to it', async () => {
+  test('highlights the cited passage under its headings in both views and scrolls to it once', async () => {
     const { api, document } = libraryWithGuide()
     const start = CONTENT.indexOf('Hours')
     const end = CONTENT.indexOf('five.') + 'five.'.length
@@ -93,7 +93,8 @@ describe('the document view', () => {
     present(viewControl().findSegmentById('raw')).click()
 
     expect(marks()).toEqual(['Hours\n\nThe office opens at nine.\nIt closes at five.'])
-    expect(scrolled).toHaveBeenCalledTimes(1)
+    // Switching the view keeps the page where it is.
+    expect(scrolled).not.toHaveBeenCalled()
   })
 
   test('scrolls to the first <mark> of the page, when another comes before the passage (FM-68)', async () => {
