@@ -4,47 +4,80 @@ import Container from '@cloudscape-design/components/container'
 import ContentLayout from '@cloudscape-design/components/content-layout'
 import Header from '@cloudscape-design/components/header'
 import KeyValuePairs from '@cloudscape-design/components/key-value-pairs'
+import SegmentedControl from '@cloudscape-design/components/segmented-control'
 import SpaceBetween from '@cloudscape-design/components/space-between'
 import Spinner from '@cloudscape-design/components/spinner'
-import { useEffect, useRef, type ReactNode } from 'react'
+import TextContent from '@cloudscape-design/components/text-content'
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import type { DocumentDetails, Passage } from '../api/client.ts'
 import { errorMessage, formatDateTime, formatSize } from '../format.ts'
 import { Shell } from '../layout/Shell.tsx'
 import { useDocumentDetails, usePassage } from './api.ts'
-import { textLines } from './textLines.ts'
+import { highlightRuns, passageRange, type Range } from './highlight.ts'
+import { FormattedText } from './markdown.tsx'
 import { DocumentStatus } from './DocumentStatus.tsx'
 
 /** The Document's text as written: Markdown and any HTML are shown as text, never rendered. */
-function DocumentText({ content, passage }: { content: string; passage: Passage | null }) {
-  const firstHighlight = useRef<HTMLElement>(null)
-  useEffect(() => {
-    firstHighlight.current?.scrollIntoView({ block: 'center' })
-  }, [passage])
-  let marked = false
+function RawText({ content, range }: { content: string; range: Range | null }) {
   return (
     <Box>
-      {textLines(content, passage).map((segments, lineIndex) => (
-        <Box key={lineIndex} display="block">
-          {segments.length === 0
-            ? ' '
-            : segments.map((segment, index) => {
-                if (!segment.highlighted) {
-                  return segment.text
-                }
-                const ref = marked ? undefined : firstHighlight
-                marked = true
-                // Cloudscape has no component for highlighting a span of text, so a plain <mark>
-                // is the one exception to the Cloudscape-only rule.
-                return (
-                  <mark key={index} ref={ref}>
-                    {segment.text}
-                  </mark>
-                )
-              })}
-        </Box>
-      ))}
+      {highlightRuns(content, content, 0, range).map(({ text, highlighted }, index) => {
+        // The line break stays in the text, for copying, after the <br> that shows it.
+        const lines = text.split('\n').flatMap((line, lineIndex) => (lineIndex === 0 ? [line] : [<br key={lineIndex} />, `\n${line}`]))
+        // Cloudscape has no component for highlighting a span of text, so a plain <mark> is an
+        // exception to the Cloudscape-only rule, like <br> for a line break.
+        return highlighted ? <mark key={index}>{lines}</mark> : <Fragment key={index}>{lines}</Fragment>
+      })}
     </Box>
+  )
+}
+
+type View = 'formatted' | 'raw'
+
+/**
+ * The Text container: the Document formatted or as written, the cited passage highlighted in
+ * both. The choice lasts as long as the page shows this Document and passage.
+ */
+function DocumentText({ content, passage }: { content: string; passage: Passage | null }) {
+  const [view, setView] = useState<View>('formatted')
+  const range = useMemo(() => (passage === null ? null : passageRange(content, passage)), [content, passage])
+  useEffect(() => {
+    // The first <mark> of the page, the passage's while it has no other (FM-68); only when the
+    // passage is shown, not when the view changes.
+    document.querySelector('mark')?.scrollIntoView({ block: 'center' })
+  }, [range])
+  return (
+    <Container
+      header={
+        <Header
+          variant="h2"
+          actions={
+            <SegmentedControl
+              label="View"
+              selectedId={view}
+              onChange={({ detail }) => {
+                setView(detail.selectedId as View)
+              }}
+              options={[
+                { id: 'formatted', text: 'Formatted' },
+                { id: 'raw', text: 'Raw' },
+              ]}
+            />
+          }
+        >
+          Text
+        </Header>
+      }
+    >
+      {view === 'formatted' ? (
+        <TextContent>
+          <FormattedText content={content} range={range} />
+        </TextContent>
+      ) : (
+        <RawText content={content} range={range} />
+      )}
+    </Container>
   )
 }
 
@@ -123,9 +156,11 @@ export function DocumentPage() {
             {passage.data.heading_path === '' ? '.' : `, under ${passage.data.heading_path}.`}
           </Alert>
         )}
-        <Container header={<Header variant="h2">Text</Header>}>
-          <DocumentText content={document.content} passage={passage.data ?? null} />
-        </Container>
+        <DocumentText
+          key={`${documentId}/${chunkId ?? ''}`}
+          content={document.content}
+          passage={passage.data ?? null}
+        />
       </SpaceBetween>
     )
   }
