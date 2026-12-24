@@ -11,6 +11,35 @@ For the agent opening this PR:
 
 Closes #
 
+## Preview of UI changes
+
+<!--
+Only for changes to the app's UI: what the user sees or how it responds. Otherwise write "None":
+no diagrams, terminal output or images of anything else.
+- At most 3 previews, the main change first. Cover what matters, not every screenshot baseline.
+  List every UI change they leave out under "Not shown".
+- Static change: one before/after screenshot. Interaction or dynamic element: one GIF, under 15 seconds.
+- When the change is part of a larger screen, outline it and fade the rest.
+- Made-up data only: attachments of a public repository are public.
+- Attach the files to the PR (`gh pr create --attach`, or drag and drop); do not commit them.
+  If you cannot attach them, say so here and give the files to the maintainer.
+- After a later push, regenerate only the previews that no longer match the UI: those showing a screen,
+  viewport or interaction that the push changed. Examples: a fix visible only on desktop regenerates
+  only the previews that showed the bug; a refactor or code style change regenerates none.
+- One collapsed block per preview, as below. Its title says what changed.
+-->
+
+<details>
+<summary><b>1. What changed</b></summary>
+
+<!-- the image or GIF, with an alt text that says what it shows -->
+
+**Check:** <!-- what the reviewer should verify here -->
+
+</details>
+
+- **Not shown:** <!-- UI changes that no preview covers: screen or state, viewport, what changed; or None -->
+
 ## Scope
 
 - **In scope:** <!-- what the Issue asked for -->
