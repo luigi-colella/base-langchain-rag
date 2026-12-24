@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from base_langchain_rag.api.app import create_app
 from base_langchain_rag.db.models import EMBEDDING_DIMENSIONS
+from base_langchain_rag.ingestion.splitter import SPLITTER_VERSION
 from base_langchain_rag.messaging.dead_letters import DeadLetter
 from base_langchain_rag.messaging.jobs import IngestJob, ScheduledJob
 from base_langchain_rag.messaging.publisher import PublishError
@@ -281,13 +282,14 @@ async def insert_document(
     await execute(
         database,
         "INSERT INTO documents (id, file_name, title, content, size_bytes, fingerprint, "
-        "fingerprint_version, status, failure_reason) VALUES (:id, 'guide.md', 'Guide', "
-        ":content, 100, :fingerprint, 1, :status, :reason)",
+        "fingerprint_version, status, failure_reason, splitter_version) VALUES (:id, 'guide.md', "
+        "'Guide', :content, 100, :fingerprint, 1, :status, :reason, :splitter_version)",
         id=document_id,
         content=content,
         fingerprint=uuid.uuid4().hex * 2,
         status=status,
         reason="Earlier failure." if status == "failed" else None,
+        splitter_version=SPLITTER_VERSION if status == "indexed" else None,
     )
     return document_id
 

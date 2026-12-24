@@ -240,7 +240,7 @@ async def test_indexed_or_unknown_documents_cannot_be_retried(database: Database
         document_id = (await upload(client, "notes.md", "# Notes\n")).json()["id"]
         await execute(
             database,
-            "UPDATE documents SET status = 'indexed' WHERE id = :id",
+            "UPDATE documents SET status = 'indexed', splitter_version = 2 WHERE id = :id",
             id=uuid.UUID(document_id),
         )
         indexed = await client.post(f"/api/documents/{document_id}/retry")

@@ -57,7 +57,8 @@ async def test_indexing_the_redelivered_job_again_writes_nothing_new(
             # The crash came after indexing, before the status was saved and the job acked.
             await execute(
                 database,
-                "UPDATE documents SET status = 'processing' WHERE id = :id",
+                "UPDATE documents SET status = 'processing', splitter_version = NULL "
+                "WHERE id = :id",
                 id=document_id,
             )
             await handle(ingest_body(document_id))

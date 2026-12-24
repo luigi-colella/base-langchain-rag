@@ -2,13 +2,11 @@
 
 See docs/architecture.md#supported-markdown.
 
-The text is parsed as CommonMark with markdown-it-py, which gives the source lines of every
-top-level block. Each ATX heading opens a section and is recorded in the heading path, as the
-text a reader sees (without inline Markdown or a closing `#` sequence). The blocks of a section
-are grouped, in order, into Chunks of at most `chunk_size` characters, and each Chunk's text is
-the slice of the Document's text from its first block to its last one, so it is an exact passage.
-A block longer than a Chunk is cut by LangChain's `RecursiveCharacterTextSplitter`, whose pieces
-are slices of the block.
+The text is parsed as CommonMark with markdown-it-py. Each ATX heading opens a section and is
+recorded in the heading path, as the text a reader sees (without inline Markdown or a closing `#`
+sequence). The text of each section is cut by LangChain's `RecursiveCharacterTextSplitter` with
+its Markdown separators, and each Chunk's text is the slice of the Document's text at the
+piece's `start_index`, so it is an exact passage.
 
 Text with Markdown that the splitter does not handle yet is refused before splitting
 (`markdown_support`). After splitting, the Chunks must hold every character of the text that is
@@ -17,12 +15,11 @@ not whitespace and not part of a heading, in order: a split that would lose, add
 """
 
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass
 from itertools import zip_longest
 from typing import Any
 
 from langchain_core.documents import Document
-from langchain_text_splitters import RecursiveCharacterTextSplitter
+from langchain_text_splitters import Language, RecursiveCharacterTextSplitter
 from markdown_it.token import Token
 
 from base_langchain_rag.ingestion.markdown_support import (
@@ -37,17 +34,14 @@ from base_langchain_rag.ingestion.markdown_support import (
 CHUNK_SIZE = 1500
 """Characters a Chunk may hold."""
 
+SPLITTER_VERSION = 2
+"""Version of the splitting rules below; stored with every indexed Document.
+
+Version 1 was LangChain's `MarkdownHeaderTextSplitter`, whose Chunks were not exact passages.
+"""
+
 HEADING_PATH_SEPARATOR = " › "  # noqa: RUF001 - the separator of the glossary
 """Joins the headings above a Chunk, outermost first."""
-
-
-@dataclass(frozen=True)
-class Block:
-    """A top-level block that is not a heading: its span in the text, headings above it."""
-
-    start: int
-    end: int
-    heading_path: str
 
 
 def visible_text(children: Sequence[Token]) -> str:
@@ -61,25 +55,21 @@ def visible_text(children: Sequence[Token]) -> str:
     return "".join(parts)
 
 
-def blocks(text: str) -> Iterator[Block]:
-    """Yield the top-level blocks of `text` that are not headings, trimmed of whitespace."""
+def sections(text: str) -> Iterator[tuple[int, int, str]]:
+    """Yield the span of each section's text under its headings, and its heading path."""
     starts = [0, *(index + 1 for index, character in enumerate(text) if character == "\n")]
     starts.append(len(text))
     tokens = parse(text)[0]
     headings: list[tuple[int, str]] = []
+    start, path = 0, ""
     for index, token in enumerate(tokens):
-        if token.level != 0 or token.map is None:
-            continue
-        if token.type == "heading_open":
+        if token.type == "heading_open" and token.level == 0 and token.map is not None:
+            yield start, starts[token.map[0]], path
             level = int(token.tag[1])
             headings = [heading for heading in headings if heading[0] < level]
             headings.append((level, visible_text(tokens[index + 1].children or [])))
-            continue
-        first, last = token.map
-        start, end = starts[first], starts[last]
-        start += len(text[start:end]) - len(text[start:end].lstrip())
-        end = start + len(text[start:end].rstrip())
-        yield Block(start, end, HEADING_PATH_SEPARATOR.join(name for _level, name in headings))
+            start, path = starts[token.map[1]], HEADING_PATH_SEPARATOR.join(n for _, n in headings)
+    yield start, len(text), path
 
 
 def first_changed_line(text: str, chunks: Sequence[str]) -> int | None:
@@ -110,30 +100,16 @@ class MarkdownSplitter:
 
     def __init__(self, chunk_size: int = CHUNK_SIZE) -> None:
         """Make Chunks of at most `chunk_size` characters, without overlap."""
-        self._chunk_size = chunk_size
-        self._long_blocks = RecursiveCharacterTextSplitter(chunk_size=chunk_size, chunk_overlap=0)
-
-    def _flush(self, text: str, group: Sequence[Block]) -> Iterator[tuple[str, str]]:
-        """Yield the Chunks of a group of blocks: one, or the pieces of a block too long."""
-        start, end, path = group[0].start, group[-1].end, group[0].heading_path
-        if end - start <= self._chunk_size:
-            yield text[start:end], path
-        else:
-            yield from ((piece, path) for piece in self._long_blocks.split_text(text[start:end]))
+        self._splitter = RecursiveCharacterTextSplitter.from_language(
+            Language.MARKDOWN, chunk_size=chunk_size, chunk_overlap=0, add_start_index=True
+        )
 
     def chunks(self, text: str) -> Iterator[tuple[str, str]]:
         """Yield each Chunk's text and heading path, in the order of the text."""
-        group: list[Block] = []
-        for block in blocks(text):
-            if group and (
-                block.heading_path != group[0].heading_path
-                or block.end - group[0].start > self._chunk_size
-            ):
-                yield from self._flush(text, group)
-                group = []
-            group.append(block)
-        if group:
-            yield from self._flush(text, group)
+        for start, end, heading_path in sections(text):
+            for piece in self._splitter.create_documents([text[start:end]]):
+                offset = start + piece.metadata["start_index"]
+                yield text[offset : offset + len(piece.page_content)], heading_path
 
     def split(self, text: str, metadata: Mapping[str, Any] | None = None) -> list[Document]:
         """Split the text into Chunks with `metadata` and their `heading_path`.

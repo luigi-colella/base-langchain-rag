@@ -32,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from base_langchain_rag.db.models import Document, DocumentStatus
 from base_langchain_rag.ingestion.failures import EXHAUSTED_REASON, permanent_failure_reason
+from base_langchain_rag.ingestion.splitter import SPLITTER_VERSION
 from base_langchain_rag.messaging.jobs import IngestJob
 from base_langchain_rag.messaging.publisher import JobPublisher
 from base_langchain_rag.messaging.queues import Queue
@@ -164,8 +165,13 @@ class IngestHandler:
             )
 
     async def _finish(self, document_id: uuid.UUID) -> None:
-        """Mark the Document `indexed`, unless it was deleted or retried meanwhile."""
-        await self._set_status(document_id, DocumentStatus.INDEXED, (DocumentStatus.PROCESSING,))
+        """Mark the Document `indexed` by this splitter, unless deleted or retried meanwhile."""
+        await self._set_status(
+            document_id,
+            DocumentStatus.INDEXED,
+            (DocumentStatus.PROCESSING,),
+            splitter_version=SPLITTER_VERSION,
+        )
 
     async def _fail(self, document_id: uuid.UUID, reason: str) -> None:
         logger.warning("document failed: %s", reason, extra={"document_id": str(document_id)})
@@ -177,10 +183,17 @@ class IngestHandler:
         status: DocumentStatus,
         expected: tuple[DocumentStatus, ...],
         failure_reason: str | None = None,
+        *,
+        splitter_version: int | None = None,
     ) -> None:
         async with self._sessions.begin() as session:
             await session.execute(
                 update(Document)
                 .where(Document.id == document_id, Document.status.in_(expected))
-                .values(status=status, failure_reason=failure_reason, status_changed_at=func.now())
+                .values(
+                    status=status,
+                    failure_reason=failure_reason,
+                    splitter_version=splitter_version,
+                    status_changed_at=func.now(),
+                )
             )

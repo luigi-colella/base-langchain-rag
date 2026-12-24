@@ -101,3 +101,38 @@ def test_offline_mode_renders_sql_without_a_database(capsys: pytest.CaptureFixtu
     assert (
         "CREATE INDEX ix_chunks_embedding ON chunks USING hnsw (embedding vector_cosine_ops)" in sql
     )
+
+
+def _insert_documents(connection: Connection) -> None:
+    for status in ("indexed", "pending"):
+        connection.execute(
+            text(
+                "INSERT INTO documents (id, file_name, title, content, size_bytes, fingerprint, "
+                "fingerprint_version, status) VALUES (gen_random_uuid(), :name, :name, 'Text.', "
+                "5, :fingerprint, 1, :status)"
+            ),
+            {"name": f"{status}.md", "fingerprint": status.ljust(64, "0"), "status": status},
+        )
+    connection.commit()
+
+
+def _splitter_versions(connection: Connection) -> list[tuple[str, int | None]]:
+    rows = connection.execute(
+        text("SELECT status, splitter_version FROM documents ORDER BY status")
+    )
+    return [(status, version) for status, version in rows]
+
+
+def test_documents_indexed_before_the_splitter_version_get_version_1(
+    empty_database: DatabaseSettings,
+) -> None:
+    config = alembic_config(empty_database.database_url)
+    command.upgrade(config, "0004")
+    asyncio.run(_run(empty_database, _insert_documents))
+
+    command.upgrade(config, "head")
+
+    assert asyncio.run(_run(empty_database, _splitter_versions)) == [
+        ("indexed", 1),
+        ("pending", None),
+    ]

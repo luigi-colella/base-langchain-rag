@@ -16,6 +16,7 @@ from fakes import (
     insert_document,
 )
 
+from base_langchain_rag.ingestion.splitter import SPLITTER_VERSION
 from base_langchain_rag.messaging.jobs import MalformedJobError
 from base_langchain_rag.settings import DatabaseSettings
 from base_langchain_rag.worker.ingest import Backoff
@@ -88,3 +89,16 @@ def test_backoff_doubles_up_to_its_maximum_with_jitter() -> None:
     assert backoff.delay(2, jitter=0) == timedelta(seconds=10)
     assert backoff.delay(3, jitter=0.999) < timedelta(seconds=40)
     assert backoff.delay(10, jitter=0) == timedelta(seconds=30)
+
+
+async def test_an_indexed_document_records_the_splitter_version(
+    database: DatabaseSettings,
+) -> None:
+    document_id = await insert_document(database, "# Guide\n\nHow to use the guide.")
+
+    async with ingest_handler(database, indexer=FakeIndexer()) as handle:
+        await handle(ingest_body(document_id))
+
+    assert await execute(
+        database, "SELECT splitter_version FROM documents WHERE id = :id", id=document_id
+    ) == [(SPLITTER_VERSION,)]

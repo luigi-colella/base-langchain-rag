@@ -120,6 +120,10 @@ class Document(Base):
             "(status = 'failed') = (failure_reason IS NOT NULL)",
             name="failure_reason_iff_failed",
         ),
+        CheckConstraint(
+            "(status = 'indexed') = (splitter_version IS NOT NULL)",
+            name="splitter_version_iff_indexed",
+        ),
         CheckConstraint("ingest_attempts >= 0", name="ingest_attempts_not_negative"),
         CheckConstraint("size_bytes > 0", name="size_bytes_positive"),
     )
@@ -140,6 +144,9 @@ class Document(Base):
     )
     failure_reason: Mapped[str | None] = mapped_column(Text)
     ingest_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    splitter_version: Mapped[int | None] = mapped_column(
+        SmallInteger, doc="Version of the splitting rules that made the Chunks; set when indexed"
+    )
     status_changed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

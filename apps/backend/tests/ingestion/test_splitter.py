@@ -145,3 +145,12 @@ def test_a_split_that_loses_text_is_refused_at_the_line_where_it_differs() -> No
 
 def test_chunks_holding_more_text_are_refused_at_the_last_line_with_text() -> None:
     assert first_changed_line("One.\n\nTwo.\n\n", ["One.", "Two.", "Three."]) == 3
+
+
+def test_sections_with_the_same_heading_path_make_separate_chunks() -> None:
+    chunks = _split("## Same\n\nOne.\n\n## Same\n\nTwo.\n")
+
+    assert [(chunk.metadata["heading_path"], chunk.page_content) for chunk in chunks] == [
+        ("Same", "One."),
+        ("Same", "Two."),
+    ]
