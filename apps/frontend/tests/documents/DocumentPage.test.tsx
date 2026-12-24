@@ -96,6 +96,28 @@ describe('the document view', () => {
     expect(scrolled).toHaveBeenCalledTimes(1)
   })
 
+  test('scrolls to the first <mark> of the page, when another comes before the passage (FM-68)', async () => {
+    const { api, document } = libraryWithGuide()
+    api.passages.set(`${document.id}/${CHUNK}`, { chunk_id: CHUNK, heading_path: 'Guide › Hours', start: 0, end: 7 })
+    const scrolled = vi.fn()
+    Element.prototype.scrollIntoView = scrolled
+    const other = window.document.createElement('mark')
+    other.textContent = 'another mark'
+    window.document.body.prepend(other)
+    try {
+      renderApp(api, `/documents/${document.id}?passage=${CHUNK}`)
+
+      expect(await screen.findByText('Cited passage')).toBeInTheDocument()
+      await waitFor(() => {
+        expect(textContainer().getElement().querySelector('mark')).not.toBeNull()
+      })
+      expect(scrolled).toHaveBeenCalled()
+      expect(scrolled.mock.contexts.every((element) => element === other)).toBe(true)
+    } finally {
+      other.remove()
+    }
+  })
+
   test('says nothing about headings for a passage that has none', async () => {
     const { api, document } = libraryWithGuide()
     api.passages.set(`${document.id}/${CHUNK}`, { chunk_id: CHUNK, heading_path: '', start: 0, end: 7 })
