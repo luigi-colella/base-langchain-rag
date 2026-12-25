@@ -7,7 +7,9 @@
 # copy of the topology; rabbitmq.conf points load_definitions at that directory.
 set -euo pipefail
 
-: "${RABBITMQ_USER:?RABBITMQ_USER is required}"
+# The same default as the backend's (apps/backend/src/base_langchain_rag/settings.py); a test
+# compares them.
+: "${RABBITMQ_USER:=base_langchain_rag}"
 : "${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD is required}"
 
 if [[ ! "$RABBITMQ_USER" =~ ^[A-Za-z0-9._-]+$ ]]; then

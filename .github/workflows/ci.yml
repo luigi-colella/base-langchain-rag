@@ -116,8 +116,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      # compose.yaml alone: the configuration a server runs, without the development override.
-      COMPOSE_FILE: compose.yaml
+      # The configuration a server runs.
+      COMPOSE_FILE: compose.yaml:compose.production.yaml
     steps:
       - uses: actions/checkout@v7
         with:
@@ -126,10 +126,11 @@ jobs:
         # The Gemini key is a placeholder: Gemini refuses it, so the worker marks the uploaded
         # Document failed, which proves that the job went through the broker and the worker.
         run: |
-          cp .env.example .env
-          sed -i "s/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=$(openssl rand -hex 16)/" .env
-          sed -i "s/^RABBITMQ_PASSWORD=$/RABBITMQ_PASSWORD=$(openssl rand -hex 16)/" .env
-          sed -i "s/^GOOGLE_API_KEY=$/GOOGLE_API_KEY=ci-placeholder-key/" .env
+          {
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
+            echo "RABBITMQ_PASSWORD=$(openssl rand -hex 16)"
+            echo "GOOGLE_API_KEY=ci-placeholder-key"
+          } > .env
       - name: Build the images
         run: docker compose build
       - name: Start the stack and wait until every service is healthy
@@ -185,8 +186,6 @@ jobs:
     name: End-to-end tests on the compose stack
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      COMPOSE_FILE: compose.yaml
     steps:
       - uses: actions/checkout@v7
         with:
@@ -195,10 +194,11 @@ jobs:
         # Deterministic fake models replace Gemini (docs/architecture.md#fake-models), so no Gemini
         # key is needed.
         run: |
-          cp .env.example .env
-          sed -i "s/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=$(openssl rand -hex 16)/" .env
-          sed -i "s/^RABBITMQ_PASSWORD=$/RABBITMQ_PASSWORD=$(openssl rand -hex 16)/" .env
-          sed -i "s/^FAKE_AI_MODELS=$/FAKE_AI_MODELS=true/" .env
+          {
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
+            echo "RABBITMQ_PASSWORD=$(openssl rand -hex 16)"
+            echo "FAKE_AI_MODELS=true"
+          } > .env
       - name: Build the images
         run: docker compose build
       - name: Start the stack and wait until every service is healthy

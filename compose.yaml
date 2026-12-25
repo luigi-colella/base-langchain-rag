@@ -1,10 +1,24 @@
-# The base-langchain-rag stack (docs/architecture.md#services). Queues: docs/architecture.md#queues.
+# The base-langchain-rag stack (docs/architecture.md#services), configured for development.
+# Queues: docs/architecture.md#queues.
 #
-#   cp .env.example .env     # set the passwords
-#   docker compose up -d --wait
+#   docker compose up -d --wait     # needs .env, see README.md#quick-start
 #
-# compose.override.yaml adds development conveniences and is read automatically; on a server
-# run `docker compose -f compose.yaml up -d --wait` to leave it out.
+# Development: APP_ENV=development, and the api, Postgres and RabbitMQ are published on 127.0.0.1:
+#   api        http://localhost:8000/api/docs (also via Caddy: http://localhost/api/docs)
+#   postgres   localhost:5432 (for `uv run --env-file ../../.env alembic ...`)
+#   rabbitmq   localhost:5672, management UI http://localhost:15672
+# A server adds compose.production.yaml, which undoes both (docs/deployment.md#first-start).
+#
+# Variables (docs/development.md#configuration): each service declares, checks and defaults its own
+# variables; a name without a value below passes the variable on when .env sets it. What they mean:
+#   backend services   apps/backend/src/base_langchain_rag/settings.py
+#   caddy              infra/caddy/Caddyfile
+#   rabbitmq           infra/rabbitmq/entrypoint.sh
+# Only compose reads these, so their defaults are here:
+#   HTTP_PORT, HTTPS_PORT   host ports published by Caddy
+#   IMAGE_TAG               tag of the images it builds, to keep a previous build beside a new one
+#   COMPOSE_FILE            the compose files to read, separated by ":"
+# The passwords have no default: compose refuses to start any container without them.
 
 name: base-langchain-rag
 
@@ -18,24 +32,27 @@ x-backend: &backend
 x-database-environment: &database-environment
   POSTGRES_HOST: postgres
   POSTGRES_PORT: "5432"
-  POSTGRES_DB: ${POSTGRES_DB:-base_langchain_rag}
-  POSTGRES_USER: ${POSTGRES_USER:-base_langchain_rag}
+  POSTGRES_DB:
+  POSTGRES_USER:
   POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
 
 x-broker-environment: &broker-environment
   RABBITMQ_HOST: rabbitmq
   RABBITMQ_PORT: "5672"
   RABBITMQ_VHOST: /
-  RABBITMQ_USER: ${RABBITMQ_USER:-base_langchain_rag}
+  RABBITMQ_USER:
   RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
-  RABBITMQ_TIMEOUT_SECONDS: ${RABBITMQ_TIMEOUT_SECONDS:-}
+  RABBITMQ_TIMEOUT_SECONDS:
 
 x-schedule-environment: &schedule-environment
-  # Intervals of the scheduled Jobs: the scheduler publishes them, the worker skips stale ones,
-  # the api's /readyz reports Jobs that have not run for two intervals
-  # (docs/architecture.md#maintenance).
-  RECONCILE_INTERVAL_SECONDS: ${RECONCILE_INTERVAL_SECONDS:-}
-  PURGE_EXPIRED_INTERVAL_SECONDS: ${PURGE_EXPIRED_INTERVAL_SECONDS:-}
+  # The api, the worker and the scheduler must agree on these (docs/architecture.md#maintenance).
+  RECONCILE_INTERVAL_SECONDS:
+  PURGE_EXPIRED_INTERVAL_SECONDS:
+
+x-ai-environment: &ai-environment
+  APP_ENV: development
+  GOOGLE_API_KEY:
+  FAKE_AI_MODELS:
 
 x-healthcheck-timing: &healthcheck-timing
   interval: 10s
@@ -55,8 +72,11 @@ services:
       - "${HTTPS_PORT:-443}:443"
       - "${HTTPS_PORT:-443}:443/udp"
     environment:
-      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+      SITE_ADDRESS:
+    entrypoint: ["sh", "/etc/caddy/entrypoint.sh"]
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
     volumes:
+      - ./infra/caddy/entrypoint.sh:/etc/caddy/entrypoint.sh:ro
       - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
@@ -71,28 +91,22 @@ services:
     <<: *backend
     command: ["python", "-m", "base_langchain_rag.api"]
     environment:
-      <<: [*database-environment, *broker-environment, *schedule-environment]
+      <<: [*database-environment, *broker-environment, *schedule-environment, *ai-environment]
       # Only Caddy and the other services reach the api, and Caddy sets X-Forwarded-For to the
       # client's address: trust it from any peer (docs/architecture.md#rate-limits).
       FORWARDED_ALLOW_IPS: "*"
-      RATE_LIMIT_API: ${RATE_LIMIT_API:-}
-      RATE_LIMIT_UPLOADS: ${RATE_LIMIT_UPLOADS:-}
-      DOCUMENTS_STUCK_AFTER_SECONDS: ${DOCUMENTS_STUCK_AFTER_SECONDS:-}
-      # The api embeds Questions and answers them with the chat model (docs/architecture.md#models,
-      # docs/architecture.md#retrieval). The api refuses to start without GOOGLE_API_KEY unless
-      # FAKE_AI_MODELS is on (FM-65).
-      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
-      CHAT_MODEL: ${CHAT_MODEL:-}
-      # Deterministic fake models for end-to-end tests only (docs/architecture.md#fake-models).
-      FAKE_AI_MODELS: ${FAKE_AI_MODELS:-}
-      RETRIEVAL_MIN_SIMILARITY: ${RETRIEVAL_MIN_SIMILARITY:-}
-      RETRIEVAL_TOP_K: ${RETRIEVAL_TOP_K:-}
-      # LangSmith tracing, off unless enabled (docs/architecture.md#observability); the EU region
-      # by default.
-      LANGSMITH_TRACING: ${LANGSMITH_TRACING:-false}
-      LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
-      LANGSMITH_ENDPOINT: ${LANGSMITH_ENDPOINT:-https://eu.api.smith.langchain.com}
-      LANGSMITH_PROJECT: ${LANGSMITH_PROJECT:-}
+      RATE_LIMIT_API:
+      RATE_LIMIT_UPLOADS:
+      DOCUMENTS_STUCK_AFTER_SECONDS:
+      CHAT_MODEL:
+      RETRIEVAL_MIN_SIMILARITY:
+      RETRIEVAL_TOP_K:
+      LANGSMITH_TRACING:
+      LANGSMITH_API_KEY:
+      LANGSMITH_ENDPOINT:
+      LANGSMITH_PROJECT:
+    ports:
+      - "127.0.0.1:8000:8000"
     healthcheck:
       test:
         - CMD
@@ -110,15 +124,11 @@ services:
     <<: *backend
     command: ["python", "-m", "base_langchain_rag.worker"]
     environment:
-      <<: [*database-environment, *broker-environment, *schedule-environment]
-      DOCUMENTS_STUCK_AFTER_SECONDS: ${DOCUMENTS_STUCK_AFTER_SECONDS:-}
-      # The worker embeds Chunks with Gemini (docs/architecture.md#models); like the api, it needs
-      # GOOGLE_API_KEY unless FAKE_AI_MODELS is on (FM-65).
-      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
-      FAKE_AI_MODELS: ${FAKE_AI_MODELS:-}
-      INGEST_CONCURRENCY: ${INGEST_CONCURRENCY:-}
-      INGEST_MAX_ATTEMPTS: ${INGEST_MAX_ATTEMPTS:-}
-      INGEST_TIMEOUT_SECONDS: ${INGEST_TIMEOUT_SECONDS:-}
+      <<: [*database-environment, *broker-environment, *schedule-environment, *ai-environment]
+      DOCUMENTS_STUCK_AFTER_SECONDS:
+      INGEST_CONCURRENCY:
+      INGEST_MAX_ATTEMPTS:
+      INGEST_TIMEOUT_SECONDS:
     healthcheck:
       test: ["CMD", "python", "-m", "base_langchain_rag.worker.healthcheck"]
       <<: *healthcheck-timing
@@ -156,11 +166,14 @@ services:
     image: pgvector/pgvector:pg17
     restart: unless-stopped
     environment:
+      # The image has other defaults, so the backend's are repeated here; a test compares them.
       POSTGRES_DB: ${POSTGRES_DB:-base_langchain_rag}
       POSTGRES_USER: ${POSTGRES_USER:-base_langchain_rag}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       <<: *healthcheck-timing
@@ -173,13 +186,16 @@ services:
     entrypoint: ["bash", "/etc/rabbitmq/base-langchain-rag-entrypoint.sh"]
     command: ["rabbitmq-server"]
     environment:
-      RABBITMQ_USER: ${RABBITMQ_USER:-base_langchain_rag}
+      RABBITMQ_USER:
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
     volumes:
       - ./infra/rabbitmq/entrypoint.sh:/etc/rabbitmq/base-langchain-rag-entrypoint.sh:ro
       - ./infra/rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
       - ./infra/rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/20-base-langchain-rag.conf:ro
       - rabbitmq-data:/var/lib/rabbitmq
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
     healthcheck:
       test:
         - CMD-SHELL

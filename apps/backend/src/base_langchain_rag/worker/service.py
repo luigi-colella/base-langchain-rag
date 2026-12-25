@@ -15,7 +15,7 @@ from langchain_core.embeddings import Embeddings
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from base_langchain_rag.clock import Clock, utc_now
-from base_langchain_rag.fake_models import fake_embeddings
+from base_langchain_rag.fake_models import FAKE_MODELS_WARNING, fake_embeddings
 from base_langchain_rag.heartbeat import beat_until_stopped, install_stop_handlers
 from base_langchain_rag.ingestion.embeddings import gemini_embeddings
 from base_langchain_rag.ingestion.indexer import Indexer
@@ -42,11 +42,11 @@ async def run_worker(
 ) -> None:
     """Consume ingest and scheduled jobs until `stop` is set, by default on SIGTERM or SIGINT.
 
-    `embeddings` replaces the Gemini model and `clock` the current time, for tests. With
-    `FAKE_AI_MODELS` the embeddings are deterministic fakes (docs/architecture.md#fake-models).
+    `embeddings` replaces the Gemini model and `clock` the current time, for tests. Without
+    Gemini the embeddings are deterministic fakes (docs/architecture.md#fake-models).
     """
-    if settings.fake_ai_models:
-        logger.warning("FAKE_AI_MODELS is on: Documents get fake embeddings, for end-to-end tests")
+    if settings.uses_fake_models:
+        logger.warning(FAKE_MODELS_WARNING)
         embeddings = fake_embeddings()
     if stop is None:
         stop = asyncio.Event()

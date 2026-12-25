@@ -56,14 +56,26 @@ Source code lives in `apps/` and `infra/`, documentation in `docs/` ([Repository
 | [`apps/frontend/`](apps/frontend/) | Source code | React + TypeScript SPA, its unit, screenshot and end-to-end tests |
 | [`infra/`](infra/) | Source code | Caddy and RabbitMQ configuration mounted by the compose stack |
 | [`docs/`](docs/) | Documentation | Architecture, development, glossary, failure modes, UI states, deployment, evaluations (see [Documentation](#documentation)) |
-| Root | Configuration | Compose files, `.env.example`, repository tooling (pre-commit), CI (`.github/`) |
+| Root | Configuration | Compose files, repository tooling (pre-commit), CI (`.github/`) |
 
 ## Quick start
 
 Requirements: Docker Engine 25 or later with the Compose plugin, and a [Gemini API key](https://aistudio.google.com/apikey).
 
+Create `.env`, which git ignores, with random passwords (an existing `.env` is left as it is):
+
 ```bash
-cp .env.example .env              # set POSTGRES_PASSWORD, RABBITMQ_PASSWORD and GOOGLE_API_KEY
+[ -e .env ] || (umask 077 && cat > .env <<EOF
+POSTGRES_PASSWORD=$(openssl rand -hex 32)
+RABBITMQ_PASSWORD=$(openssl rand -hex 32)
+GOOGLE_API_KEY=
+EOF
+)
+```
+
+Write the Gemini key after `GOOGLE_API_KEY=`. Without it the app runs with [fake models](docs/architecture.md#fake-models), whose Answers are not real. Then start the stack:
+
+```bash
 docker compose up -d --wait       # build, start, and wait until every service is healthy
 docker compose ps --all           # every service healthy; migrate exited (0)
 docker compose logs -f api worker scheduler
@@ -73,7 +85,7 @@ docker compose down --volumes     # also delete the database and broker data
 
 The app is served on http://localhost (Caddy). `migrate` applies the database migrations and exits before the api and worker start.
 
-`compose.override.yaml` is read automatically and adds development conveniences, all bound to `127.0.0.1`: the api on port 8000 (`/api/docs`), Postgres on 5432 and RabbitMQ on 5672 with its management UI on http://localhost:15672. On a server, leave it out with `docker compose -f compose.yaml up -d --wait`.
+`compose.yaml` is the development configuration: it also publishes, on `127.0.0.1` only, the api on port 8000 (`/api/docs`), Postgres on 5432 and RabbitMQ on 5672 with its management UI on http://localhost:15672. A server adds `compose.production.yaml`: see [First start](docs/deployment.md#first-start).
 
 ### Using the app
 
@@ -86,17 +98,9 @@ Each page has a help panel, in the drawer on the right, that explains its status
 
 ### Configuration
 
-Every setting is an environment variable read from `.env`; [`.env.example`](.env.example) lists them with their defaults. Required: `POSTGRES_PASSWORD`, `RABBITMQ_PASSWORD`, `GOOGLE_API_KEY` (not needed with `FAKE_AI_MODELS=true`, which end-to-end tests use). The most useful optional ones:
+Settings are environment variables, read by compose from `.env`. The backend's are all declared, with their defaults, limits and purpose, in its configuration module: [`settings.py`](apps/backend/src/base_langchain_rag/settings.py). The header of [`compose.yaml`](compose.yaml) says where the others are ([Configuration](docs/development.md#configuration)).
 
-| Variable | Default | Purpose |
-|---|---|---|
-| `SITE_ADDRESS` | `:80` | A domain name makes Caddy serve HTTPS with an automatic certificate. |
-| `CHAT_MODEL` | `google_genai:gemini-3.5-flash-lite` | The chat model, in LangChain's `<provider>:<model>` notation. |
-| `RETRIEVAL_MIN_SIMILARITY`, `RETRIEVAL_TOP_K` | `0.6`, `6` | The retrieval cutoff and the most Chunks given to the model. |
-| `RATE_LIMIT_API`, `RATE_LIMIT_UPLOADS` | `600/minute`, `30/minute` | Per-address rate limits. |
-| `LANGSMITH_TRACING`, `LANGSMITH_API_KEY` | `false` | Tracing of every Question to LangSmith. |
-
-Deploying, every variable, TLS, data use, backups, upgrades and security: [`docs/deployment.md`](docs/deployment.md).
+Deploying, TLS, data use, backups, upgrades and security: [`docs/deployment.md`](docs/deployment.md).
 
 ## Development
 
@@ -121,7 +125,7 @@ uv run ruff format                     # format
 uv run pyright                         # type check (strict)
 ```
 
-Migrations live in `src/base_langchain_rag/db/migrations/`; the models in `src/base_langchain_rag/db/models.py` are their reference, and a test fails when the two differ. With the compose stack running (Postgres published on `localhost:5432` by the override):
+Migrations live in `src/base_langchain_rag/db/migrations/`; the models in `src/base_langchain_rag/db/models.py` are their reference, and a test fails when the two differ. With the compose stack running (it publishes Postgres on `localhost:5432`):
 
 ```bash
 uv run --env-file ../../.env alembic upgrade head                               # apply

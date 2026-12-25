@@ -1,4 +1,4 @@
-"""With `FAKE_AI_MODELS` the api answers with deterministic fakes, for end-to-end tests."""
+"""With the fake models the api answers with deterministic fakes, for end-to-end tests."""
 
 import logging
 import math
@@ -14,13 +14,14 @@ from base_langchain_rag.db.models import AnswerStatus
 from base_langchain_rag.fake_models import (
     FAKE_ANSWER,
     FAKE_CHAT_MODEL_NAME,
+    FAKE_MODELS_WARNING,
     FakeChatModel,
     fake_embeddings,
     fake_reply,
 )
 from base_langchain_rag.rag.conversations import Conversations
 from base_langchain_rag.rag.prompts import Turn, answer_prompt, rewrite_prompt
-from base_langchain_rag.settings import ApiSettings, DatabaseSettings
+from base_langchain_rag.settings import ApiSettings, AppEnv, DatabaseSettings
 
 GUIDE = """# Guide
 
@@ -65,7 +66,7 @@ def test_equal_texts_get_equal_fake_vectors_and_others_unrelated_ones() -> None:
 
 
 def _fake_settings(database: DatabaseSettings) -> ApiSettings:
-    return api_settings(database, fake_ai_models=True)
+    return api_settings(database, app_env=AppEnv.DEVELOPMENT, fake_ai_models=True)
 
 
 async def test_the_api_answers_with_the_fake_models(
@@ -82,7 +83,7 @@ async def test_the_api_answers_with_the_fake_models(
             follow_up = await conversations.ask("quokka gate", found.conversation_id)
             missing = await conversations.ask("What is the capital of Australia?")
 
-    assert "FAKE_AI_MODELS is on" in caplog.text
+    assert FAKE_MODELS_WARNING in caplog.text
     assert found.answer.status is AnswerStatus.SUPPORTED
     assert found.answer.content == FAKE_ANSWER
     assert found.answer.model_name == FAKE_CHAT_MODEL_NAME

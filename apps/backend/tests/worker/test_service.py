@@ -14,8 +14,11 @@ from pydantic import SecretStr
 
 from base_langchain_rag.api.app import create_app
 from base_langchain_rag.db.models import EMBEDDING_DIMENSIONS
-from base_langchain_rag.settings import BrokerSettings, DatabaseSettings, WorkerSettings
+from base_langchain_rag.fake_models import FAKE_MODELS_WARNING
+from base_langchain_rag.settings import AppEnv, BrokerSettings, DatabaseSettings, WorkerSettings
 from base_langchain_rag.worker.service import run_worker
+
+_KEY = SecretStr("unused")
 
 
 def _worker_settings(
@@ -23,15 +26,15 @@ def _worker_settings(
     broker: BrokerSettings,
     heartbeat: Path,
     *,
-    fake_ai_models: bool = False,
+    google_api_key: SecretStr | None = _KEY,
 ) -> WorkerSettings:
     return WorkerSettings(
         **database.model_dump(),
         **broker.model_dump(),
-        google_api_key=SecretStr("unused"),
+        app_env=AppEnv.DEVELOPMENT,
+        google_api_key=google_api_key,
         heartbeat_file=heartbeat,
         heartbeat_interval_seconds=0.1,
-        fake_ai_models=fake_ai_models,
     )
 
 
@@ -79,7 +82,7 @@ async def test_with_fake_models_a_document_is_indexed_without_gemini(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     stop = asyncio.Event()
-    settings = _worker_settings(database, broker, tmp_path / "beat", fake_ai_models=True)
+    settings = _worker_settings(database, broker, tmp_path / "beat", google_api_key=None)
     with caplog.at_level(logging.WARNING):
         worker = asyncio.create_task(run_worker(settings, stop=stop))
         app = create_app(api_settings(database, **broker.model_dump()))
@@ -91,7 +94,7 @@ async def test_with_fake_models_a_document_is_indexed_without_gemini(
             stop.set()
             await asyncio.wait_for(worker, timeout=10)
 
-    assert "FAKE_AI_MODELS is on" in caplog.text
+    assert FAKE_MODELS_WARNING in caplog.text
 
 
 @pytest.mark.usefixtures("restore_signal_handlers")

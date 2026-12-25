@@ -1,11 +1,11 @@
-"""Deterministic stand-ins for the AI models, for end-to-end tests only.
+"""Deterministic stand-ins for the AI models, for tests and for development without a Gemini key.
 
 See docs/architecture.md#fake-models.
 
-With `FAKE_AI_MODELS=true` the api and the worker embed with `fake_embeddings()` and the api
-answers with `FakeChatModel`: no network, no credentials, the same results on every run. The
-fake vectors of two different texts are nearly orthogonal, so a Chunk passes the retrieval
-cutoff only through full-text search (every word of the Question in the Chunk,
+Without Gemini (`AiModelSettings.uses_fake_models`) the api and the worker embed with
+`fake_embeddings()` and the api answers with `FakeChatModel`: no network, no credentials, the same
+results on every run. The fake vectors of two different texts are nearly orthogonal, so a Chunk
+passes the retrieval cutoff only through full-text search (every word of the Question in the Chunk,
 docs/architecture.md#retrieval): such a Question gets a Supported Answer citing `[1]`, any other one
 is Not found.
 """
@@ -25,6 +25,12 @@ from base_langchain_rag.rag.prompts import LAST_QUESTION_LABEL, REWRITE_INSTRUCT
 
 FAKE_CHAT_MODEL_NAME = "fake-chat-model"
 """The model name shown with the fake model's Answers."""
+
+FAKE_MODELS_WARNING = (
+    "Fake AI models are in use: FAKE_AI_MODELS is true or GOOGLE_API_KEY is not set. Answers are "
+    "not real, and Documents indexed now must be uploaded again to be found with Gemini."
+)
+"""Logged at start: fake vectors stay in the database when the real models are turned on."""
 
 FAKE_ANSWER = "This answer was written by the fake chat model of the end-to-end tests [1]."
 """The fake model's Answer to every Question that reaches it: it cites the first source."""

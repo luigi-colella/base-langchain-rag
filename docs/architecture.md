@@ -65,14 +65,14 @@ The stack is portable containers orchestrated with docker compose, on any Linux 
 
 ### Fake models
 
-`FAKE_AI_MODELS` (default `false`) makes the api and the worker use deterministic fake models, for the end-to-end tests ([`development.md`](development.md#tests)):
+In development, the api and the worker use deterministic fake models when `FAKE_AI_MODELS` is `true`, as in the end-to-end tests ([`development.md`](development.md#tests)), or when `GOOGLE_API_KEY` is not set. Production refuses both (FM-65, FM-70):
 
 * Both embed with LangChain's `DeterministicFakeEmbedding` (768 dimensions, vectors seeded by the text); the api answers with `FakeChatModel` (`base_langchain_rag.fake_models`): the rewrite step gets the last Question back, the answer step a fixed Answer citing `[1]`, streamed word by word. Answers show the model name `fake-chat-model`.
 * Fake vectors of different texts are nearly orthogonal, so a Chunk passes the [retrieval cutoff](#retrieval) only by full-text match: a Question whose words are all in a Chunk gets a Supported Answer, any other is Not found. Tests choose their Questions accordingly.
 * Everything else is real: the RAG graph, citation validation, storage, streaming, ingestion.
-* Each service logs a warning at start when the setting is on. Only the CI end-to-end job sets it; compose passes it through, empty by default, and `GOOGLE_API_KEY` is then not needed (FM-65).
+* Each service logs a warning at start. Documents indexed with fake vectors stay so when a key is added later: they must be uploaded again to be found with Gemini.
 
-**Why:** every chat scenario runs end to end on every push, with the real services and no AI credential or quota in CI. A deployment that sets the variable answers with fakes; the default, the warning and the visible model name guard against it.
+**Why:** every chat scenario runs end to end on every push, with the real services and no AI credential or quota in CI, and a developer can run the whole app before having a key. Answers of a deployment are never fake, because production does not start with the fakes; in development the warning and the visible model name tell.
 
 ## Queues
 
@@ -411,7 +411,7 @@ The streaming code is isolated in `base_langchain_rag.streaming`, and the LangCh
 
 ## Observability
 
-* **Tracing.** LangSmith traces every graph run when `LANGSMITH_TRACING` is `true` (with `LANGSMITH_API_KEY`; the EU endpoint is the documented default). It is off by default, and the application works the same with it off. Traces contain document text and Questions and leave the deployment ([`deployment.md`](deployment.md#tracing-with-langsmith)).
+* **Tracing.** LangSmith traces every graph run when `LANGSMITH_TRACING` is `true` (with `LANGSMITH_API_KEY`; the EU endpoint is the default). It is off by default, and the application works the same with it off. Traces contain document text and Questions and leave the deployment ([`deployment.md`](deployment.md#tracing-with-langsmith)).
 * **Logs.** Every service logs JSON to standard output; api lines carry the request id.
 * **Health.** Docker healthchecks and the api's `/healthz` and `/readyz` ([Health](#health)).
 

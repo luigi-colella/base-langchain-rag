@@ -4,7 +4,7 @@ How to run base-langchain-rag on a server and keep it running. The services and 
 
 ## Target
 
-Any Linux host with Docker Engine 25 or later and the Compose plugin ([Services](architecture.md#services)). The whole application is `compose.yaml`: Caddy, the api, the worker, the scheduler, PostgreSQL with pgvector, RabbitMQ and the one-shot `migrate`. It runs on one host; the api must stay a single container (see [Configuration](#configuration)).
+Any Linux host with Docker Engine 25 or later and the Compose plugin, 2.24 or later ([Services](architecture.md#services)). The whole application is `compose.yaml`: Caddy, the api, the worker, the scheduler, PostgreSQL with pgvector, RabbitMQ and the one-shot `migrate`. It runs on one host; the api must stay a single container (see [Configuration](#configuration)).
 
 ## Prerequisites and sizing
 
@@ -15,25 +15,23 @@ Any Linux host with Docker Engine 25 or later and the Compose plugin ([Services]
 
 ## Configuration
 
-`docker compose` reads `.env` next to `compose.yaml`; `.env.example` lists every variable with its default. Each service receives only the variables it needs: the scheduler, for example, gets no database credentials. Restrict the file to its owner (`chmod 600 .env`).
+`docker compose` reads `.env` next to the compose files. The backend's variables, with their defaults, limits and requirements, are in its configuration module, [`settings.py`](../apps/backend/src/base_langchain_rag/settings.py); the header of [`compose.yaml`](../compose.yaml) says where those of the other services are ([Configuration](development.md#configuration)). A service whose configuration is not valid does not start, and its log names each variable to correct (FM-74). Restrict `.env` to its owner (`chmod 600 .env`).
 
-- `POSTGRES_PASSWORD` and `RABBITMQ_PASSWORD` are required. Use long random values (for example `openssl rand -hex 32`).
-- `GOOGLE_API_KEY` is required: the worker embeds every Document, and the api embeds every Question and runs the Gemini chat model, through the Gemini API ([Models](architecture.md#models)).
-- `CHAT_MODEL` (default `google_genai:gemini-3.5-flash-lite`) is the model that rewrites follow-up Questions and writes the Answers, in LangChain's `<provider>:<model>` notation. The default is a light model, chosen for latency, cost and request quotas; a larger model (for example `google_genai:gemini-3.8-flash`) may cite and abstain more reliably, which LangSmith evaluations on the deployment's own Questions show ([`docs/evals.md`](evals.md)). Another provider needs its LangChain integration package in the backend image and its own credentials in the api's environment; the api refuses to start with an unknown provider or a missing package. Each Answer records the model that wrote it. The embedding model is not configurable: changing it means re-indexing every Document.
-- `RETRIEVAL_MIN_SIMILARITY` (default 0.60) and `RETRIEVAL_TOP_K` (default 6) set the retrieval cutoff ([Retrieval](architecture.md#retrieval)): raise the similarity to answer "Not found" more often, lower it to let weaker matches reach the model.
-- `RECONCILE_INTERVAL_SECONDS` and `PURGE_EXPIRED_INTERVAL_SECONDS` (default 900) are the intervals of the scheduled maintenance Jobs ([Maintenance](architecture.md#maintenance)); the api, the worker and the scheduler must agree on them, which `compose.yaml` ensures. `DOCUMENTS_STUCK_AFTER_SECONDS` (default 900) is the time after which a Document in ingestion can be retried by the user and is queued again by reconciliation; keep it above `INGEST_TIMEOUT_SECONDS` plus the longest retry backoff (80 seconds with the default `INGEST_MAX_ATTEMPTS`, never more than 10 minutes), or reconciliation may queue again a Document that is only waiting for its retry (harmless, but it counts an extra attempt).
-- `INGEST_CONCURRENCY` (default 1) is the number of Documents the worker indexes at the same time; raise it only if the Gemini quota allows. `INGEST_MAX_ATTEMPTS` (default 5) bounds the retries after rate limits and timeouts, and `INGEST_TIMEOUT_SECONDS` (default 300) the time of one try.
+A server reads two compose files: `compose.yaml`, which alone is the development configuration, and `compose.production.yaml`, which sets `APP_ENV=production` and publishes no port but Caddy's. `COMPOSE_FILE` in `.env` names them, so every plain `docker compose` command below uses both.
+
+What to know beyond the description of each variable:
+
+- `POSTGRES_PASSWORD`, `RABBITMQ_PASSWORD` and `GOOGLE_API_KEY` are required. Use long random passwords (for example `openssl rand -hex 32`).
+- Another chat model of Google (`CHAT_MODEL`) needs nothing else; LangSmith evaluations on the deployment's own Questions show whether it answers better ([`docs/evals.md`](evals.md)). Another provider needs its LangChain integration package in the backend image and its own credentials in the api's environment; the api refuses to start with an unknown provider or a missing package. Each Answer records the model that wrote it. The embedding model is not configurable: changing it means re-indexing every Document.
+- Tune the retrieval cutoff ([Retrieval](architecture.md#retrieval)) with `RETRIEVAL_MIN_SIMILARITY`: raise it to answer "Not found" more often, lower it to let weaker matches reach the model.
+- The api, the worker and the scheduler must agree on the intervals of the maintenance Jobs ([Maintenance](architecture.md#maintenance)), which `compose.yaml` ensures. The limits on the time of an ingest try are checked at start (FM-72, FM-73).
+- Raise `INGEST_CONCURRENCY` only if the Gemini quota allows.
 - `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD` take effect when the `postgres-data` volume is first created; changing them later requires changing the role in Postgres too.
 - The RabbitMQ user is written at every broker start from `RABBITMQ_USER` and `RABBITMQ_PASSWORD` (stored hashed). A node that imports definitions at boot creates no default user, and the committed `infra/rabbitmq/definitions.json` holds only the topology, never credentials; `infra/rabbitmq/entrypoint.sh` adds the user next to it.
-- `SITE_ADDRESS`, `HTTP_PORT` and `HTTPS_PORT` configure Caddy: see [TLS](#tls).
-- `IMAGE_TAG` (default `local`) tags the images `docker compose` builds, so a previous build can be kept beside a new one.
 - Rate limits are counted per client address in the api's memory ([Rate limits](architecture.md#rate-limits)): `RATE_LIMIT_API` for every `/api` route, `RATE_LIMIT_UPLOADS` for the routes that lead to embedding calls. They reset when the api restarts and assume a single api container.
 - The api learns the client's address from the `X-Forwarded-For` header set by Caddy, and `compose.yaml` trusts that header from any peer (`FORWARDED_ALLOW_IPS=*`). Never publish the api's port beyond `127.0.0.1` with that setting, or clients can choose the address they are counted under.
 - Caddy refuses request bodies over 6 MB on `/api`, so oversized uploads never reach the api.
 - Answers stream over server-sent events through Caddy, which flushes `/api` responses at once. A run that answers a Question lives in the api process, so the api runs as one process (one container, uvicorn without workers). Stopping the api fails the Questions being answered (users are asked to ask again) and closes open event streams after 5 seconds; clients reconnect and replay what they missed.
-- `FAKE_AI_MODELS` is for end-to-end tests only ([Fake models](architecture.md#fake-models)): leave it empty in a deployment, or every Answer is a fixed text.
-
-`compose.override.yaml` is for development: it publishes the api, Postgres and RabbitMQ on `127.0.0.1`. On a server, leave it out by passing `-f compose.yaml` to every command, or put `COMPOSE_FILE=compose.yaml` in `.env` so that plain `docker compose` reads only `compose.yaml`.
 
 ### Managed PostgreSQL
 
@@ -56,14 +54,25 @@ services:
     profiles: [bundled-database]   # never started
 ```
 
-Start it with `COMPOSE_FILE=compose.yaml:compose.managed-db.yaml` in `.env` (the `!reset` tag needs Docker Compose 2.24 or later). The database user needs the right to create tables and, on the first migration, the `vector` extension (or an administrator creates it first). `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD` in `.env` then name the managed database and its user.
+Start it with `COMPOSE_FILE=compose.yaml:compose.production.yaml:compose.managed-db.yaml` in `.env` (the `!reset` tag needs Docker Compose 2.24 or later). The database user needs the right to create tables and, on the first migration, the `vector` extension (or an administrator creates it first). `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD` in `.env` then name the managed database and its user.
 
 ## First start
 
 ```bash
-cp .env.example .env && chmod 600 .env        # then set the passwords and GOOGLE_API_KEY
-docker compose -f compose.yaml up -d --wait   # build, start, wait until every service is healthy
-docker compose -f compose.yaml ps --all       # every service healthy; migrate exited (0)
+[ -e .env ] || (umask 077 && cat > .env <<EOF
+COMPOSE_FILE=compose.yaml:compose.production.yaml
+POSTGRES_PASSWORD=$(openssl rand -hex 32)
+RABBITMQ_PASSWORD=$(openssl rand -hex 32)
+GOOGLE_API_KEY=
+EOF
+)
+```
+
+Write the Gemini key after `GOOGLE_API_KEY=`, then start the stack:
+
+```bash
+docker compose up -d --wait   # build, start, wait until every service is healthy
+docker compose ps --all       # every service healthy; migrate exited (0)
 ```
 
 `migrate` applies the Alembic migrations and exits with status 0; `api` and `worker` start only after it succeeds, so an upgrade runs its migrations before the new code. `--wait` returns when every service is healthy.
@@ -71,10 +80,10 @@ docker compose -f compose.yaml ps --all       # every service healthy; migrate e
 ## Operating
 
 ```bash
-docker compose -f compose.yaml logs -f api worker scheduler   # JSON logs; api lines carry the request id
-docker compose -f compose.yaml exec api python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
-docker compose -f compose.yaml restart worker                 # one service
-docker compose -f compose.yaml down                           # stop; the volumes and their data are kept
+docker compose logs -f api worker scheduler   # JSON logs; api lines carry the request id
+docker compose exec api python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/readyz').read().decode())"
+docker compose restart worker                 # one service
+docker compose down                           # stop; the volumes and their data are kept
 ```
 
 Health endpoints are served by the api and not exposed through Caddy. `/healthz` answers while the api process runs. `/readyz` answers 503 `degraded`, naming the failed checks, when the database or the broker is unreachable, while the worker is down (`consumers`) or when a scheduled Job has not run for two intervals (`scheduled_jobs`, for example while the scheduler is down). Every long-running container restarts by itself unless it was stopped (`restart: unless-stopped`).
@@ -98,11 +107,11 @@ The worker sends the text of every Document, and the api every Question, the ret
 * **Unpaid quota** (an API key of a Cloud project without an active billing account): Google uses prompts and responses to improve its products, and human reviewers may read them. Do not use it for confidential or personal data. Applications offered to users in the European Economic Area, Switzerland or the United Kingdom must use paid services.
 * **Paid services** (an API key of a Cloud project with an active Cloud Billing account): Google does not use prompts and responses to improve its products; it logs them for a limited time to detect abuse.
 
-Create a key for this deployment only and restrict it to the Gemini API. Quotas apply per Cloud project: when one is exhausted, ingestion retries with backoff and then fails the Document (FM-13), and a Question fails with "The AI service quota is exhausted, try again later" (FM-32). Rotating the key means changing `GOOGLE_API_KEY` and running `docker compose -f compose.yaml up -d` again.
+Create a key for this deployment only and restrict it to the Gemini API. Quotas apply per Cloud project: when one is exhausted, ingestion retries with backoff and then fails the Document (FM-13), and a Question fails with "The AI service quota is exhausted, try again later" (FM-32). Rotating the key means changing `GOOGLE_API_KEY` and running `docker compose up -d` again.
 
 ## Tracing with LangSmith
 
-Tracing is off by default. Set `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY` to send a trace of every Question (each graph step, its prompts, retrieved Chunks and outputs) to LangSmith ([Observability](architecture.md#observability)). `LANGSMITH_ENDPOINT` defaults to the EU region (`https://eu.api.smith.langchain.com`); `LANGSMITH_PROJECT` names the project the traces go to. Traces contain document text and Questions and leave the deployment; deleting a Conversation does not delete its traces, which LangSmith keeps until their retention ends. Online evaluations are off unless configured in LangSmith; evaluating answer quality on the traces: [`docs/evals.md`](evals.md).
+Tracing is off by default. Set `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY` to send a trace of every Question (each graph step, its prompts, retrieved Chunks and outputs) to LangSmith ([Observability](architecture.md#observability)). The api refuses to start with tracing on and no key (FM-71). Traces go to the EU region unless `LANGSMITH_ENDPOINT` says otherwise. Traces contain document text and Questions and leave the deployment; deleting a Conversation does not delete its traces, which LangSmith keeps until their retention ends. Online evaluations are off unless configured in LangSmith; evaluating answer quality on the traces: [`docs/evals.md`](evals.md).
 
 ### Retention
 
@@ -113,15 +122,15 @@ LangSmith keeps each trace for the period of its [retention tier](https://docs.l
 All application data is in PostgreSQL: Documents, Chunks with their vectors, Pending Uploads, Conversations with their Citations, answer runs and the scheduler's `job_runs`. Back it up with `pg_dump`:
 
 ```bash
-docker compose -f compose.yaml exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' > backup.dump
+docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' > backup.dump
 ```
 
 Restore into a running stack with the application stopped, so that nothing writes meanwhile:
 
 ```bash
-docker compose -f compose.yaml stop caddy api worker scheduler
-docker compose -f compose.yaml exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner' < backup.dump
-docker compose -f compose.yaml up -d --wait
+docker compose stop caddy api worker scheduler
+docker compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner' < backup.dump
+docker compose up -d --wait
 ```
 
 RabbitMQ needs no backup. Its topology is `infra/rabbitmq/definitions.json`, imported at every start, and its user is written from `.env`. The messages it holds are recoverable: a lost ingest job leaves its Document `pending` or `processing`, and reconciliation queues it again once it is stuck (FM-21); scheduled Jobs are published again at the next slot. The `caddy-data` volume holds the TLS certificates, which Caddy obtains again if it is lost.
@@ -129,19 +138,21 @@ RabbitMQ needs no backup. Its topology is `infra/rabbitmq/definitions.json`, imp
 ## Upgrades and rollbacks
 
 ```bash
-docker compose -f compose.yaml exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' > before-upgrade.dump
+docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' > before-upgrade.dump
 git pull                                                   # or check out the release to run
-docker compose -f compose.yaml up -d --build --wait
+docker compose up -d --build --wait
 ```
 
-`up --build` rebuilds the images, runs `migrate` and restarts the services whose image or configuration changed. Questions being answered while the api restarts fail and are asked again by the user (FM-56); Documents in ingestion are redelivered to the new worker (FM-19). Compare `.env.example` with `.env` after an upgrade: new variables have defaults, but may deserve a value.
+`up --build` rebuilds the images, runs `migrate` and restarts the services whose image or configuration changed. Questions being answered while the api restarts fail and are asked again by the user (FM-56); Documents in ingestion are redelivered to the new worker (FM-19). The changes of [`settings.py`](../apps/backend/src/base_langchain_rag/settings.py) show new variables: they have defaults, but may deserve a value.
+
+A `.env` written for a version without `compose.production.yaml` needs one change: `COMPOSE_FILE=compose.yaml:compose.production.yaml`, in place of `COMPOSE_FILE=compose.yaml` or of passing `-f compose.yaml`. `compose.yaml` alone now starts the development configuration. Its other lines keep working, empty ones included, unless they break one of the rules checked at start (FM-70 to FM-73).
 
 Migrations only move the database forward. To roll back, check out the previous version, set `IMAGE_TAG` to the tag of its images if they were kept (or let `--build` build them again), restore the dump taken before the upgrade as shown in [Backups](#backups), and start the stack. Data written after the upgrade is lost.
 
 ## Security
 
 * **No authentication.** Anyone who reaches the application can read, upload and delete every Document and read and delete every Conversation. Restrict who reaches ports 80 and 443: a firewall that admits known addresses, a VPN, or an authenticating reverse proxy in front of Caddy.
-* **Secrets.** `.env` holds the passwords and API keys; it is git-ignored and readable by its owner only. Postgres, RabbitMQ and the api are not published on a server (keep `compose.override.yaml` out); the RabbitMQ management UI is reachable only from the host through the development override.
+* **Secrets.** `.env` holds the passwords and API keys; it is git-ignored and readable by its owner only. Postgres, RabbitMQ and the api are not published on a server (`compose.production.yaml` unpublishes them); the RabbitMQ management UI is reachable only in development, from the host.
 * **Containers.** The backend image runs as an unprivileged user. Caddy sets `X-Content-Type-Options` and `Referrer-Policy` and drops its `Server` header.
 * **Content.** `<script>` elements are removed from uploads after the user confirms ([Scripts](architecture.md#scripts)), and the document view never renders raw HTML nor a link to an unsafe URL such as `javascript:` ([Document view](architecture.md#document-view)). Instructions written inside a Document are passed to the model as data (FM-27); whether a model follows them anyway can be checked with LangSmith evaluations.
 * **Abuse.** Per-address rate limits protect the Gemini quota ([Rate limits](architecture.md#rate-limits)); Caddy refuses bodies over 6 MB.

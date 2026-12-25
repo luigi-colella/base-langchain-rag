@@ -17,7 +17,7 @@ from fastapi import FastAPI
 from base_langchain_rag import logs
 from base_langchain_rag.db.migrate import DATABASE_URL_ATTRIBUTE
 from base_langchain_rag.scheduler import service as scheduler_service
-from base_langchain_rag.settings import SchedulerSettings, WorkerSettings
+from base_langchain_rag.settings import HeartbeatSettings, SchedulerSettings, WorkerSettings
 from base_langchain_rag.worker import service
 
 
@@ -132,7 +132,9 @@ def test_the_scheduler_publishes_jobs_with_settings_from_the_environment(
 def test_healthcheck_exits_with_the_heartbeat_status(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, package: str
 ) -> None:
-    monkeypatch.setenv("HEARTBEAT_FILE", str(tmp_path / "beat"))
+    monkeypatch.setattr(
+        HeartbeatSettings, "from_env", lambda: HeartbeatSettings(heartbeat_file=tmp_path / "beat")
+    )
 
     with pytest.raises(SystemExit) as missing:
         _run_as_main(f"base_langchain_rag.{package}.healthcheck")

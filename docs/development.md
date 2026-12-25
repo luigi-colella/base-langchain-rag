@@ -41,13 +41,25 @@ infra/        Caddy and RabbitMQ configuration
 docs/         Documentation
 ```
 
-The root holds only repository-wide configuration: the compose files, `.env.example`, the repository tooling (`pyproject.toml`, `.pre-commit-config.yaml`) and `.github/`.
+The root holds only repository-wide configuration: the compose files, the repository tooling (`pyproject.toml`, `.pre-commit-config.yaml`) and `.github/`.
 
 * Backend: Python 3.13 with uv (dependencies and environments), ruff (lint and format), pyright in strict mode.
 * Frontend: Vite, React and TypeScript in strict mode.
 * The frontend's API types are generated from the api's OpenAPI document and never edited by hand ([API client](architecture.md#api-client)).
 
 Why: one pull request can change the api and its client together, so they cannot drift apart unnoticed. The applications sit under `apps/`, so the folder names tell source code from infrastructure and documentation, and each application keeps its own toolchain, lockfile and Docker build context.
+
+## Configuration
+
+* **Each service owns its variables.** It declares, defaults and checks them itself; the infrastructure (compose, CI) only passes values. The backend's are in its configuration module, [`settings.py`](../apps/backend/src/base_langchain_rag/settings.py), Caddy's in `infra/caddy/`, the broker's in `infra/rabbitmq/entrypoint.sh`. The frontend reads none at run time.
+* **Variables are described there only.** The documentation names a variable where a rule needs it and links to the module for the rest. No example `.env` is committed.
+* **Not every value is an operator's choice.** The module declares three kinds: variables for `.env`, wiring that only the infrastructure sets (`WIRING`), and internal values that the environment cannot change (`FIXED`). A new value is `FIXED` unless deployments need to differ. A secret is always an operator's variable, required and never written in the module.
+* **Defaults stay out of compose**, except for what only compose reads (published ports, image tag) and for third-party images whose defaults differ from the backend's. The two passwords are also checked by compose, so that it stops before starting any container.
+* **Environment type.** `APP_ENV` is `development` or `production`, and `production` when unset. `compose.yaml` alone is the development configuration; `compose.production.yaml` makes it production.
+* **A service refuses to start** on a missing or invalid value or a broken rule between variables, with one message that names every variable concerned and never a secret. A new rule goes in `broken_rules` of the class that holds its variables, with a row in [`failure-modes.md`](failure-modes.md).
+* `apps/backend/tests/test_compose.py` fails when a service's `environment` in `compose.yaml` is not exactly what its settings class reads, or when a default repeated outside the module differs from it.
+
+Why: a default or a rule written once, next to the code that applies it, cannot disagree with a copy, and a wrong value stops a service at once instead of surfacing later as a failure that names no variable. An unset `APP_ENV` gets the strict rules, so forgetting it is safe. Compose without options is what a developer runs many times a day, while a server is configured once, in `.env`.
 
 ## Tests
 
@@ -80,7 +92,7 @@ Why: an error the browser logs while the UI still works is a regression nobody s
 * **pre-commit**, on every commit: ruff (lint and format), file checks, gitleaks on the staged changes.
 * **pre-push**, the blocking gate: the full deterministic suite — both linters and type checkers, both test suites with coverage, the screenshot tests and the UI catalogue check, the API client check, gitleaks over the whole history. Run it with `uv run pre-commit run --all-files --hook-stage pre-push`. Hooks are never skipped (`--no-verify` is never used).
 * **CI** (`.github/workflows/ci.yml`) runs the same checks in a clean environment, plus the image builds and the end-to-end tests, on every pull request to `main` and every push to `main`. Its jobs are the required status checks of the ruleset on `main`: a change that renames, adds or removes a job says so in its pull request, so the ruleset is updated when it is merged.
-* GitHub secret scanning push protection is the server-side gate for secrets. `.env` files are ignored; `.env.example` documents every variable without values.
+* GitHub secret scanning push protection is the server-side gate for secrets. `.env` files are ignored and none is committed.
 * Answer quality is not part of the gate: it is evaluated in LangSmith ([Evaluations](architecture.md#evaluations)).
 
 Why: a push leaves the machine only when everything that can be checked deterministically is green, and CI repeats the checks where nothing local can hide a failure.

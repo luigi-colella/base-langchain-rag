@@ -21,7 +21,13 @@ from testcontainers.core.wait_strategies import LogMessageWaitStrategy
 
 from base_langchain_rag.db.migrate import alembic_config
 from base_langchain_rag.messaging.queues import Queue
-from base_langchain_rag.settings import BrokerSettings, DatabaseSettings
+from base_langchain_rag.settings import (
+    ApiSettings,
+    BrokerSettings,
+    DatabaseSettings,
+    SchedulerSettings,
+    WorkerSettings,
+)
 
 POSTGRES_IMAGE = "pgvector/pgvector:pg17"
 """The image of the compose `postgres` service."""
@@ -33,38 +39,14 @@ RABBITMQ_CONFIGURATION = Path(__file__).parents[3] / "infra" / "rabbitmq"
 """The topology, entrypoint and configuration that compose mounts into the broker."""
 
 SETTINGS_VARIABLES = (
-    "POSTGRES_HOST",
-    "POSTGRES_PORT",
-    "POSTGRES_DB",
-    "POSTGRES_USER",
-    "POSTGRES_PASSWORD",
-    "RABBITMQ_HOST",
-    "RABBITMQ_PORT",
-    "RABBITMQ_VHOST",
-    "RABBITMQ_USER",
-    "RABBITMQ_PASSWORD",
-    "RABBITMQ_TIMEOUT_SECONDS",
-    "READINESS_TIMEOUT_SECONDS",
-    "HEARTBEAT_FILE",
-    "HEARTBEAT_INTERVAL_SECONDS",
-    "HEARTBEAT_MAX_AGE_SECONDS",
-    "FORWARDED_ALLOW_IPS",
-    "RATE_LIMIT_API",
-    "RATE_LIMIT_UPLOADS",
-    "DOCUMENTS_STUCK_AFTER_SECONDS",
-    "GOOGLE_API_KEY",
-    "INGEST_CONCURRENCY",
-    "INGEST_MAX_ATTEMPTS",
-    "INGEST_TIMEOUT_SECONDS",
-    "RECONCILE_INTERVAL_SECONDS",
-    "PURGE_EXPIRED_INTERVAL_SECONDS",
-    "CHAT_MODEL",
-    "RETRIEVAL_MIN_SIMILARITY",
-    "RETRIEVAL_TOP_K",
-    "LANGSMITH_TRACING",
+    *(
+        name.upper()
+        for service in (ApiSettings, WorkerSettings, SchedulerSettings)
+        for name in service.model_fields
+    ),
     "LANGCHAIN_TRACING_V2",
-    "LANGSMITH_API_KEY",
 )
+"""Every variable of the services, and the one that turns tracing on behind their back."""
 
 APPLICATION_TABLES = (
     "documents",

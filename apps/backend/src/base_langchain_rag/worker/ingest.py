@@ -23,7 +23,6 @@ import logging
 import random
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
 from datetime import timedelta
 from typing import Protocol
 
@@ -35,6 +34,7 @@ from base_langchain_rag.ingestion.failures import EXHAUSTED_REASON, permanent_fa
 from base_langchain_rag.messaging.jobs import IngestJob
 from base_langchain_rag.messaging.publisher import JobPublisher
 from base_langchain_rag.messaging.queues import Queue
+from base_langchain_rag.settings import ingest_backoff
 
 LOOKUP_DELAYS = (timedelta(seconds=2), timedelta(seconds=4), timedelta(seconds=8))
 """Delays before looking again for a Document that is not visible yet."""
@@ -52,17 +52,10 @@ class DocumentIndexer(Protocol):
         ...
 
 
-@dataclass(frozen=True)
-class Backoff:
-    """Exponential backoff with jitter: the delay before attempt `n + 1` after attempt `n`."""
-
-    base: timedelta = timedelta(seconds=10)
-    maximum: timedelta = timedelta(minutes=10)
-
-    def delay(self, attempt: int, jitter: float) -> timedelta:
-        """Between half and all of `base * 2^(attempt - 1)`, capped; `jitter` is in [0, 1)."""
-        ceiling = min(self.maximum, self.base * 2 ** (attempt - 1))
-        return ceiling / 2 + ceiling / 2 * jitter
+def retry_delay(attempt: int, jitter: float) -> timedelta:
+    """Return the delay after try `attempt`: half to all of the longest one, `jitter` in [0, 1)."""
+    longest = ingest_backoff(attempt)
+    return longest / 2 + longest / 2 * jitter
 
 
 class IngestHandler:
@@ -76,7 +69,6 @@ class IngestHandler:
         *,
         max_attempts: int,
         timeout_seconds: float,
-        backoff: Backoff | None = None,
         jitter: Callable[[], float] = random.random,
     ) -> None:
         """Work on the database behind `sessions`; publish follow-up jobs to `publisher`."""
@@ -85,7 +77,6 @@ class IngestHandler:
         self._publisher = publisher
         self._max_attempts = max_attempts
         self._timeout_seconds = timeout_seconds
-        self._backoff = backoff if backoff is not None else Backoff()
         self._jitter = jitter
 
     async def __call__(self, body: bytes) -> None:
@@ -153,7 +144,7 @@ class IngestHandler:
         elif job.attempt >= self._max_attempts:
             await self._fail(job.document_id, EXHAUSTED_REASON)
         else:
-            delay = self._backoff.delay(job.attempt, self._jitter())
+            delay = retry_delay(job.attempt, self._jitter())
             logger.info(
                 "ingestion retried in %s",
                 delay,
