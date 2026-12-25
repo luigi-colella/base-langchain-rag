@@ -7,6 +7,10 @@ Ask questions in natural language about your Markdown documents. Upload files, c
 >
 > If you want to use it commercially, or you need capabilities it does not offer, contact the [repository owner](https://github.com/luigi-colella).
 
+## Preview
+
+![A question about a fictional company handbook is answered with numbered citations and the Supported status; a citation opens its passage, highlighted in the document; a question the documents do not answer gets Not found.](docs/assets/demo.gif)
+
 ## Current scope
 
 - Markdown files only (`.md`, `.markdown`, UTF-8, up to 5 MB), English content and questions. Plain-text Markdown for now: files with code blocks, tables, HTML or other unsupported elements are rejected at upload ([FM-36 to FM-50](docs/failure-modes.md)).
