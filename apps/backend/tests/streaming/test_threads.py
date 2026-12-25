@@ -32,6 +32,7 @@ from streams import (
 )
 
 from base_langchain_rag.db.models import RunStatus
+from base_langchain_rag.db.settings import DatabaseSettings
 from base_langchain_rag.rag.citations import NOT_FOUND_MESSAGE
 from base_langchain_rag.rag.conversations import MAX_QUESTION_LENGTH
 from base_langchain_rag.rag.errors import (
@@ -39,7 +40,6 @@ from base_langchain_rag.rag.errors import (
     InvalidQuestionError,
     QuestionInProgressError,
 )
-from base_langchain_rag.settings import DatabaseSettings
 from base_langchain_rag.streaming.protocol import ANSWER_CHANNEL, ProtocolEvent, Subscription
 from base_langchain_rag.streaming.store import NewRun, RunStore
 from base_langchain_rag.streaming.threads import (

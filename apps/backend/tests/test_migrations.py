@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from base_langchain_rag.db.migrate import alembic_config
 from base_langchain_rag.db.models import Base
-from base_langchain_rag.settings import DatabaseSettings
+from base_langchain_rag.db.settings import DatabaseSettings
 
 APPLICATION_TABLES = {
     "documents",

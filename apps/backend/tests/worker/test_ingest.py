@@ -16,8 +16,8 @@ from fakes import (
     insert_document,
 )
 
+from base_langchain_rag.db.settings import DatabaseSettings
 from base_langchain_rag.messaging.jobs import MalformedJobError
-from base_langchain_rag.settings import DatabaseSettings
 from base_langchain_rag.worker.ingest import retry_delay
 
 

@@ -5,7 +5,7 @@ import uuid
 from rag_fakes import FakeRetriever, GatedChatModel, fake_graph, retrieved
 from streams import question_input, run_events, threads_on
 
-from base_langchain_rag.settings import DatabaseSettings
+from base_langchain_rag.db.settings import DatabaseSettings
 from base_langchain_rag.streaming.threads import TIMEOUT_MESSAGE
 
 

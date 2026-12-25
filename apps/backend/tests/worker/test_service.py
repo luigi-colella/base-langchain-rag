@@ -7,16 +7,19 @@ from pathlib import Path
 
 import httpx
 import pytest
+from broker_settings import BrokerSettings
 from conftest import serve
 from fakes import api_settings, upload
 from langchain_core.embeddings import DeterministicFakeEmbedding
 from pydantic import SecretStr
 
 from base_langchain_rag.api.app import create_app
+from base_langchain_rag.configuration import AppEnv
 from base_langchain_rag.db.models import EMBEDDING_DIMENSIONS
+from base_langchain_rag.db.settings import DatabaseSettings
 from base_langchain_rag.fake_models import FAKE_MODELS_WARNING
-from base_langchain_rag.settings import AppEnv, BrokerSettings, DatabaseSettings, WorkerSettings
 from base_langchain_rag.worker.service import run_worker
+from base_langchain_rag.worker.settings import WorkerSettings
 
 _KEY = SecretStr("unused")
 

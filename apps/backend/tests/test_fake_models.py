@@ -10,7 +10,10 @@ from langchain_core.messages import HumanMessage
 from rag_fakes import index_document
 
 from base_langchain_rag.api.app import create_app
+from base_langchain_rag.api.settings import ApiSettings
+from base_langchain_rag.configuration import AppEnv
 from base_langchain_rag.db.models import AnswerStatus
+from base_langchain_rag.db.settings import DatabaseSettings
 from base_langchain_rag.fake_models import (
     FAKE_ANSWER,
     FAKE_CHAT_MODEL_NAME,
@@ -21,7 +24,6 @@ from base_langchain_rag.fake_models import (
 )
 from base_langchain_rag.rag.conversations import Conversations
 from base_langchain_rag.rag.prompts import Turn, answer_prompt, rewrite_prompt
-from base_langchain_rag.settings import ApiSettings, AppEnv, DatabaseSettings
 
 GUIDE = """# Guide
 

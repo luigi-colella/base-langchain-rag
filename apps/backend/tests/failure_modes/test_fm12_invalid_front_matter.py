@@ -2,7 +2,7 @@
 
 from fakes import library_api, upload
 
-from base_langchain_rag.settings import DatabaseSettings
+from base_langchain_rag.db.settings import DatabaseSettings
 
 CONTENT = "---\ntitle: [never closed\n\n---\n# Body\n"
 

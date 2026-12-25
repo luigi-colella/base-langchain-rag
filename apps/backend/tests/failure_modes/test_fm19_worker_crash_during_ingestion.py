@@ -6,17 +6,18 @@ writes nothing new: re-indexing is idempotent.
 
 import asyncio
 
+from broker_settings import BrokerSettings
 from brokers import get_message
 from fakes import document_state, execute, ingest_body, ingest_handler, insert_document
 from langchain_core.embeddings import DeterministicFakeEmbedding
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from base_langchain_rag.db.models import EMBEDDING_DIMENSIONS
+from base_langchain_rag.db.settings import DatabaseSettings
 from base_langchain_rag.ingestion.indexer import Indexer
 from base_langchain_rag.messaging.consumer import consume
 from base_langchain_rag.messaging.queues import Queue
 from base_langchain_rag.messaging.rabbitmq import RabbitMQ
-from base_langchain_rag.settings import BrokerSettings, DatabaseSettings
 
 GUIDE = "# Guide\n\nFirst part.\n\n## More\n\nSecond part."
 

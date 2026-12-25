@@ -23,7 +23,7 @@ from base_langchain_rag.messaging.jobs import ScheduledJob
 from base_langchain_rag.messaging.publisher import JobPublisher, PublishError
 from base_langchain_rag.messaging.queues import Queue
 from base_langchain_rag.messaging.rabbitmq import RabbitMQ
-from base_langchain_rag.settings import SchedulerSettings
+from base_langchain_rag.scheduler.settings import SchedulerSettings
 
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 """The origin of every timetable: slots start at whole multiples of the interval after it."""

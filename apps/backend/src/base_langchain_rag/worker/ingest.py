@@ -34,7 +34,7 @@ from base_langchain_rag.ingestion.failures import EXHAUSTED_REASON, permanent_fa
 from base_langchain_rag.messaging.jobs import IngestJob
 from base_langchain_rag.messaging.publisher import JobPublisher
 from base_langchain_rag.messaging.queues import Queue
-from base_langchain_rag.settings import ingest_backoff
+from base_langchain_rag.worker.settings import ingest_backoff
 
 LOOKUP_DELAYS = (timedelta(seconds=2), timedelta(seconds=4), timedelta(seconds=8))
 """Delays before looking again for a Document that is not visible yet."""

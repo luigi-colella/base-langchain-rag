@@ -15,7 +15,7 @@ Any Linux host with Docker Engine 25 or later and the Compose plugin, 2.24 or la
 
 ## Configuration
 
-`docker compose` reads `.env` next to the compose files. The backend's variables, with their defaults, limits and requirements, are in its configuration module, [`settings.py`](../apps/backend/src/base_langchain_rag/settings.py); the header of [`compose.yaml`](../compose.yaml) says where those of the other services are ([Configuration](development.md#configuration)). A service whose configuration is not valid does not start, and its log names each variable to correct (FM-74). Restrict `.env` to its owner (`chmod 600 .env`).
+`docker compose` reads `.env` next to the compose files. Each backend service lists its variables, with their defaults, limits and requirements, in its own module: [api](../apps/backend/src/base_langchain_rag/api/settings.py), [worker](../apps/backend/src/base_langchain_rag/worker/settings.py), [scheduler](../apps/backend/src/base_langchain_rag/scheduler/settings.py), [migrate](../apps/backend/src/base_langchain_rag/db/settings.py); the header of [`compose.yaml`](../compose.yaml) says where those of the other services are ([Configuration](development.md#configuration)). A service whose configuration is not valid does not start, and its log names each variable to correct (FM-74). Restrict `.env` to its owner (`chmod 600 .env`).
 
 A server reads two compose files: `compose.yaml`, which alone is the development configuration, and `compose.production.yaml`, which sets `APP_ENV=production` and publishes no port but Caddy's. `COMPOSE_FILE` in `.env` names them, so every plain `docker compose` command below uses both.
 
@@ -143,7 +143,7 @@ git pull                                                   # or check out the re
 docker compose up -d --build --wait
 ```
 
-`up --build` rebuilds the images, runs `migrate` and restarts the services whose image or configuration changed. Questions being answered while the api restarts fail and are asked again by the user (FM-56); Documents in ingestion are redelivered to the new worker (FM-19). The changes of [`settings.py`](../apps/backend/src/base_langchain_rag/settings.py) show new variables: they have defaults, but may deserve a value.
+`up --build` rebuilds the images, runs `migrate` and restarts the services whose image or configuration changed. Questions being answered while the api restarts fail and are asked again by the user (FM-56); Documents in ingestion are redelivered to the new worker (FM-19). The changes of the services' `settings.py` ([Configuration](#configuration)) show new variables: they have defaults, but may deserve a value.
 
 A `.env` written for a version without `compose.production.yaml` needs one change: `COMPOSE_FILE=compose.yaml:compose.production.yaml`, in place of `COMPOSE_FILE=compose.yaml` or of passing `-f compose.yaml`. `compose.yaml` alone now starts the development configuration. Its other lines keep working, empty ones included, unless they break one of the rules checked at start (FM-70 to FM-73).
 

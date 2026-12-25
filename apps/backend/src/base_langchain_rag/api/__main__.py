@@ -3,8 +3,8 @@
 import uvicorn
 
 from base_langchain_rag.api.app import create_app
+from base_langchain_rag.api.settings import ApiSettings
 from base_langchain_rag.logs import configure_logging, logging_config
-from base_langchain_rag.settings import ApiSettings
 
 SHUTDOWN_GRACE_SECONDS = 5
 """Time open requests get to finish at shutdown; event streams never finish by themselves."""

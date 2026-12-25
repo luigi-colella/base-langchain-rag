@@ -98,7 +98,7 @@ Each page has a help panel, in the drawer on the right, that explains its status
 
 ### Configuration
 
-Settings are environment variables, read by compose from `.env`. The backend's are all declared, with their defaults, limits and purpose, in its configuration module: [`settings.py`](apps/backend/src/base_langchain_rag/settings.py). The header of [`compose.yaml`](compose.yaml) says where the others are ([Configuration](docs/development.md#configuration)).
+Settings are environment variables, read by compose from `.env`. Each backend service declares its own, with their defaults, limits and purpose, in one module: [api](apps/backend/src/base_langchain_rag/api/settings.py), [worker](apps/backend/src/base_langchain_rag/worker/settings.py), [scheduler](apps/backend/src/base_langchain_rag/scheduler/settings.py), [migrate](apps/backend/src/base_langchain_rag/db/settings.py). The header of [`compose.yaml`](compose.yaml) says where the others are ([Configuration](docs/development.md#configuration)).
 
 Deploying, TLS, data use, backups, upgrades and security: [`docs/deployment.md`](docs/deployment.md).
 

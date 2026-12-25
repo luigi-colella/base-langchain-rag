@@ -10,8 +10,8 @@ from langchain_core.embeddings import DeterministicFakeEmbedding
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from base_langchain_rag.db.models import EMBEDDING_DIMENSIONS
+from base_langchain_rag.db.settings import DatabaseSettings
 from base_langchain_rag.ingestion.indexer import Indexer
-from base_langchain_rag.settings import DatabaseSettings
 
 GUIDE = """# Guide
 

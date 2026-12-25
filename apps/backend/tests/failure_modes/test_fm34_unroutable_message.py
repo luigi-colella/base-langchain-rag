@@ -3,10 +3,10 @@
 from enum import StrEnum
 
 import pytest
+from broker_settings import BrokerSettings
 
 from base_langchain_rag.messaging.publisher import PublishError
 from base_langchain_rag.messaging.rabbitmq import RabbitMQ
-from base_langchain_rag.settings import BrokerSettings
 
 
 class MissingQueue(StrEnum):

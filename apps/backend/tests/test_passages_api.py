@@ -5,7 +5,7 @@ import uuid
 from fakes import execute, insert_document, library_api
 from rag_fakes import index_document
 
-from base_langchain_rag.settings import DatabaseSettings
+from base_langchain_rag.db.settings import DatabaseSettings
 
 GUIDE = """# Guide
 

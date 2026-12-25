@@ -11,6 +11,7 @@ import aio_pika
 import httpx
 import pytest
 from alembic import command
+from broker_settings import BrokerSettings
 from fastapi import FastAPI
 from pydantic import SecretStr
 from sqlalchemy import URL, text
@@ -19,15 +20,12 @@ from testcontainers.community.postgres import PostgresContainer
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.wait_strategies import LogMessageWaitStrategy
 
+from base_langchain_rag.api.settings import ApiSettings
 from base_langchain_rag.db.migrate import alembic_config
+from base_langchain_rag.db.settings import DatabaseSettings
 from base_langchain_rag.messaging.queues import Queue
-from base_langchain_rag.settings import (
-    ApiSettings,
-    BrokerSettings,
-    DatabaseSettings,
-    SchedulerSettings,
-    WorkerSettings,
-)
+from base_langchain_rag.scheduler.settings import SchedulerSettings
+from base_langchain_rag.worker.settings import WorkerSettings
 
 POSTGRES_IMAGE = "pgvector/pgvector:pg17"
 """The image of the compose `postgres` service."""

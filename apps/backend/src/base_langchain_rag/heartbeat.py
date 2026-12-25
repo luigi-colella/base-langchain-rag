@@ -14,8 +14,6 @@ from collections.abc import Callable
 from pathlib import Path
 from types import FrameType
 
-from base_langchain_rag.settings import HeartbeatSettings
-
 STOP_SIGNALS = (signal.SIGTERM, signal.SIGINT)
 
 logger = logging.getLogger(__name__)
@@ -56,14 +54,12 @@ def is_fresh(path: Path, max_age_seconds: float) -> bool:
     return time.time() - modified <= max_age_seconds
 
 
-def healthcheck() -> int:
+def healthcheck(path: Path, max_age_seconds: float) -> int:
     """Exit status for a Docker healthcheck: 0 when the heartbeat is fresh, 1 otherwise."""
-    settings = HeartbeatSettings.from_env()
-    if is_fresh(settings.heartbeat_file, settings.heartbeat_max_age_seconds):
+    if is_fresh(path, max_age_seconds):
         return 0
     print(  # noqa: T201 - the healthcheck reports to Docker through stderr
-        f"heartbeat {settings.heartbeat_file} missing or older than "
-        f"{settings.heartbeat_max_age_seconds:g}s",
+        f"heartbeat {path} missing or older than {max_age_seconds:g}s",
         file=sys.stderr,
     )
     return 1

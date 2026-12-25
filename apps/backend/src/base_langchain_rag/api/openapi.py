@@ -15,7 +15,7 @@ from langchain_core.language_models import GenericFakeChatModel
 from pydantic import SecretStr
 
 from base_langchain_rag.api.app import create_app
-from base_langchain_rag.settings import ApiSettings
+from base_langchain_rag.api.settings import ApiSettings
 
 _PLACEHOLDER = SecretStr("unused")
 

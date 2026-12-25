@@ -9,7 +9,7 @@ gone once the script is removed.
 import pytest
 from fakes import unsupported_markdown_message
 
-from base_langchain_rag.settings import DatabaseSettings
+from base_langchain_rag.db.settings import DatabaseSettings
 
 
 @pytest.mark.parametrize(

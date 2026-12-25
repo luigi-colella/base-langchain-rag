@@ -6,7 +6,9 @@ with the fake models (docs/architecture.md#fake-models).
 
 import pytest
 
-from base_langchain_rag.settings import ApiSettings, ConfigurationError, WorkerSettings
+from base_langchain_rag.api.settings import ApiSettings
+from base_langchain_rag.configuration import ConfigurationError
+from base_langchain_rag.worker.settings import WorkerSettings
 
 SERVICES = [ApiSettings, WorkerSettings]
 

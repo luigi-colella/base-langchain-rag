@@ -1,25 +1,24 @@
 """Settings come from the environment and build connection URLs safely."""
 
+import tempfile
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 from pydantic import SecretStr, ValidationError
 
 from base_langchain_rag.api.app import langsmith_client
+from base_langchain_rag.api.settings import ApiSettings
+from base_langchain_rag.configuration import AppEnv, ConfigurationError, amqp_url
+from base_langchain_rag.db.settings import DatabaseSettings
 from base_langchain_rag.messaging.queues import Queue
-from base_langchain_rag.settings import (
-    ApiSettings,
-    AppEnv,
-    BrokerSettings,
-    ConfigurationError,
-    DatabaseSettings,
-    HeartbeatSettings,
-    QuestionSettings,
-    SchedulerSettings,
-    ScheduleSettings,
-    StuckDocumentSettings,
-    WorkerSettings,
-)
+from base_langchain_rag.scheduler.settings import SchedulerSettings
+from base_langchain_rag.worker.settings import WorkerSettings
+
+
+def _set_required(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("POSTGRES_PASSWORD", "RABBITMQ_PASSWORD", "GOOGLE_API_KEY"):
+        monkeypatch.setenv(name, "secret")
 
 
 def test_database_url_uses_asyncpg_and_escapes_credentials() -> None:
@@ -41,13 +40,9 @@ def test_database_url_uses_asyncpg_and_escapes_credentials() -> None:
 
 
 def test_rabbitmq_url_percent_encodes_every_component() -> None:
-    settings = BrokerSettings(
-        rabbitmq_host="broker",
-        rabbitmq_user="app user",
-        rabbitmq_password=SecretStr("p@ss/word"),
-    )
+    url = amqp_url("broker", 5672, "/", "app user", SecretStr("p@ss/word"))
 
-    assert settings.rabbitmq_url == "amqp://app%20user:p%40ss%2Fword@broker:5672/%2F"
+    assert url == "amqp://app%20user:p%40ss%2Fword@broker:5672/%2F"
 
 
 def test_from_env_reads_upper_case_variables(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -102,23 +97,21 @@ def test_the_worker_needs_the_gemini_key_and_bounds_its_ingestion(
     assert "google_api_key" not in SchedulerSettings.model_fields
 
 
-def test_heartbeat_defaults_to_a_file_in_the_temporary_directory() -> None:
-    settings = HeartbeatSettings()
-
-    assert settings.heartbeat_file.name == "base-langchain-rag.heartbeat"
-    assert settings.heartbeat_max_age_seconds > settings.heartbeat_interval_seconds
-
-
-def test_the_environment_cannot_change_a_fixed_value(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("service", [WorkerSettings, SchedulerSettings])
+def test_the_heartbeat_is_fixed_and_outlives_its_interval(
+    monkeypatch: pytest.MonkeyPatch, service: type[WorkerSettings | SchedulerSettings]
+) -> None:
+    _set_required(monkeypatch)
     monkeypatch.setenv("HEARTBEAT_FILE", "/elsewhere")
     monkeypatch.setenv("HEARTBEAT_MAX_AGE_SECONDS", "1")
 
-    assert HeartbeatSettings.from_env() == HeartbeatSettings()
+    settings = service.from_env()
 
-
-def test_a_heartbeat_must_outlive_the_interval_between_two() -> None:
+    assert settings.heartbeat_file.name == "base-langchain-rag.heartbeat"
+    assert settings.heartbeat_file.parent == Path(tempfile.gettempdir())
+    assert settings.heartbeat_max_age_seconds == 60
     with pytest.raises(ValidationError, match="HEARTBEAT_MAX_AGE_SECONDS: must be greater"):
-        HeartbeatSettings(heartbeat_interval_seconds=60)
+        service.model_validate({"heartbeat_interval_seconds": 60})
 
 
 def test_empty_variables_fall_back_to_the_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -128,36 +121,31 @@ def test_empty_variables_fall_back_to_the_defaults(monkeypatch: pytest.MonkeyPat
     assert DatabaseSettings.from_env().postgres_db == "base_langchain_rag"
 
 
-def test_scheduled_jobs_run_every_15_minutes_by_default() -> None:
-    settings = ScheduleSettings()
+@pytest.mark.parametrize("service", [ApiSettings, WorkerSettings, SchedulerSettings])
+def test_each_scheduled_job_has_its_own_interval_of_15_minutes_by_default(
+    monkeypatch: pytest.MonkeyPatch,
+    service: type[ApiSettings | WorkerSettings | SchedulerSettings],
+) -> None:
+    _set_required(monkeypatch)
+    quarter = timedelta(minutes=15)
 
-    assert settings.intervals == {
-        Queue.DOCUMENTS_RECONCILE: timedelta(minutes=15),
-        Queue.UPLOADS_PURGE_EXPIRED: timedelta(minutes=15),
+    assert service.from_env().intervals == {queue: quarter for queue in Queue if queue.is_scheduled}
+
+    monkeypatch.setenv("RECONCILE_INTERVAL_SECONDS", "60")
+    monkeypatch.setenv("PURGE_EXPIRED_INTERVAL_SECONDS", "120")
+    assert service.from_env().intervals == {
+        Queue.DOCUMENTS_RECONCILE: timedelta(seconds=60),
+        Queue.UPLOADS_PURGE_EXPIRED: timedelta(seconds=120),
     }
 
 
-def test_each_scheduled_job_has_its_own_interval(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("RECONCILE_INTERVAL_SECONDS", "60")
-    monkeypatch.setenv("PURGE_EXPIRED_INTERVAL_SECONDS", "120")
+@pytest.mark.parametrize("service", [ApiSettings, WorkerSettings])
+def test_a_document_counts_as_stuck_after_15_minutes_by_default(
+    monkeypatch: pytest.MonkeyPatch, service: type[ApiSettings | WorkerSettings]
+) -> None:
+    _set_required(monkeypatch)
 
-    settings = ScheduleSettings.from_env()
-
-    assert settings.interval(Queue.DOCUMENTS_RECONCILE) == timedelta(seconds=60)
-    assert settings.interval(Queue.UPLOADS_PURGE_EXPIRED) == timedelta(seconds=120)
-
-
-def test_only_scheduler_queues_have_an_interval() -> None:
-    with pytest.raises(ValueError, match=r"api\.documents\.ingest is not a scheduler queue"):
-        ScheduleSettings().interval(Queue.DOCUMENTS_INGEST)
-
-
-def test_every_service_shares_the_schedule_and_api_and_worker_the_stuck_threshold() -> None:
-    for service in (ApiSettings, WorkerSettings, SchedulerSettings):
-        assert issubclass(service, ScheduleSettings)
-    assert issubclass(ApiSettings, StuckDocumentSettings)
-    assert issubclass(WorkerSettings, StuckDocumentSettings)
-    assert StuckDocumentSettings().documents_stuck_after == timedelta(minutes=15)
+    assert service.from_env().documents_stuck_after == timedelta(minutes=15)
 
 
 def test_the_api_needs_the_gemini_key_and_answers_with_a_light_gemini_model_by_default(
@@ -180,6 +168,7 @@ def test_the_api_needs_the_gemini_key_and_answers_with_a_light_gemini_model_by_d
 def test_the_chat_model_the_cutoff_and_tracing_can_be_configured(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    _set_required(monkeypatch)
     monkeypatch.setenv("CHAT_MODEL", "anthropic:claude-model")
     monkeypatch.setenv("RETRIEVAL_MIN_SIMILARITY", "0.7")
     monkeypatch.setenv("RETRIEVAL_TOP_K", "4")
@@ -187,7 +176,7 @@ def test_the_chat_model_the_cutoff_and_tracing_can_be_configured(
     monkeypatch.setenv("LANGSMITH_API_KEY", "langsmith-secret")
     monkeypatch.setenv("LANGSMITH_PROJECT", "quokkas")
 
-    settings = QuestionSettings.from_env()
+    settings = ApiSettings.from_env()
 
     assert settings.chat_model == "anthropic:claude-model"
     assert settings.retrieval_min_similarity == pytest.approx(0.7)
@@ -209,10 +198,11 @@ def test_the_chat_model_the_cutoff_and_tracing_can_be_configured(
 def test_the_retrieval_settings_are_bounded(
     monkeypatch: pytest.MonkeyPatch, variable: str, value: str
 ) -> None:
+    _set_required(monkeypatch)
     monkeypatch.setenv(variable, value)
 
     with pytest.raises(ConfigurationError, match=variable):
-        QuestionSettings.from_env()
+        ApiSettings.from_env()
 
 
 @pytest.mark.parametrize("service", [ApiSettings, WorkerSettings])

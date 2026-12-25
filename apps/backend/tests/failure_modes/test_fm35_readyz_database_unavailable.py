@@ -6,7 +6,7 @@ from conftest import serve
 from pydantic import SecretStr
 
 from base_langchain_rag.api.app import create_app
-from base_langchain_rag.settings import ApiSettings
+from base_langchain_rag.api.settings import ApiSettings
 
 
 def _closed_port() -> int:

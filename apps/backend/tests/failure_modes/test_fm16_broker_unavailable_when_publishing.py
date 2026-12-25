@@ -8,7 +8,7 @@ from conftest import serve
 from fakes import api_settings, upload
 
 from base_langchain_rag.api.app import create_app
-from base_langchain_rag.settings import DatabaseSettings
+from base_langchain_rag.db.settings import DatabaseSettings
 
 
 async def test_the_upload_is_refused_and_nothing_is_saved(database: DatabaseSettings) -> None:

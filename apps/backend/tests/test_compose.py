@@ -1,26 +1,24 @@
-"""The compose files and the images they start agree with the configuration module.
+"""The services agree on the variables they share, and the compose files with the services.
 
 See docs/development.md#configuration.
 """
 
 import re
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 import yaml
 from pydantic_core import PydanticUndefined
 
-from base_langchain_rag.settings import (
-    FIXED,
-    WIRING,
-    ApiSettings,
-    AppEnv,
-    BrokerSettings,
-    DatabaseSettings,
-    SchedulerSettings,
-    WorkerSettings,
-)
+from base_langchain_rag.api.settings import ApiSettings
+from base_langchain_rag.configuration import FIXED, WIRING, AppEnv
+from base_langchain_rag.db.settings import DatabaseSettings
+from base_langchain_rag.scheduler.settings import SchedulerSettings
+from base_langchain_rag.worker.settings import WorkerSettings
+
+if TYPE_CHECKING:
+    from pydantic.fields import FieldInfo
 
 ROOT = Path(__file__).parents[3]
 
@@ -46,6 +44,19 @@ ComposeLoader.add_constructor("!reset", _reset)
 def _services(name: str) -> dict[str, dict[str, Any]]:
     text = (ROOT / name).read_text(encoding="utf-8")
     return yaml.load(text, Loader=ComposeLoader)["services"]  # noqa: S506 - a SafeLoader
+
+
+def test_services_that_share_a_variable_declare_it_alike() -> None:
+    declared: dict[str, FieldInfo] = {}
+
+    for settings in SERVICES.values():
+        for name, field in settings.model_fields.items():
+            first = declared.setdefault(name, field)
+            assert (first.annotation, first.default, first.metadata) == (
+                field.annotation,
+                field.default,
+                field.metadata,
+            ), f"{name.upper()} of {settings.__name__}"
 
 
 @pytest.mark.parametrize("service", SERVICES)
@@ -75,7 +86,7 @@ def test_compose_sets_the_wiring_and_no_default_of_an_operator_variable(service:
             assert value is None
 
 
-def test_the_postgres_image_gets_the_defaults_of_the_module() -> None:
+def test_the_postgres_image_gets_the_defaults_of_the_services() -> None:
     environment = _services("compose.yaml")["postgres"]["environment"]
     fields = DatabaseSettings.model_fields
 
@@ -83,13 +94,13 @@ def test_the_postgres_image_gets_the_defaults_of_the_module() -> None:
         assert environment[name.upper()] == f"${{{name.upper()}:-{fields[name].default}}}"
 
 
-def test_the_broker_creates_the_default_user_of_the_module() -> None:
+def test_the_broker_creates_the_default_user_of_the_services() -> None:
     entrypoint = (ROOT / "infra/rabbitmq/entrypoint.sh").read_text(encoding="utf-8")
 
     found = re.search(r"\$\{RABBITMQ_USER:=(.*)\}", entrypoint)
 
     assert found is not None
-    assert found[1] == BrokerSettings.model_fields["rabbitmq_user"].default
+    assert found[1] == SchedulerSettings.model_fields["rabbitmq_user"].default
 
 
 def test_development_is_the_default_and_production_undoes_it() -> None:

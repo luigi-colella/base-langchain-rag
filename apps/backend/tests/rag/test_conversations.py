@@ -19,6 +19,7 @@ from rag_fakes import (
 )
 
 from base_langchain_rag.db.models import AnswerStatus
+from base_langchain_rag.db.settings import DatabaseSettings
 from base_langchain_rag.rag.citations import NOT_FOUND_MESSAGE
 from base_langchain_rag.rag.conversations import (
     HISTORY_TURNS,
@@ -32,7 +33,6 @@ from base_langchain_rag.rag.errors import (
 )
 from base_langchain_rag.rag.graph import CitedChunk, GraphAnswer
 from base_langchain_rag.rag.prompts import Turn
-from base_langchain_rag.settings import DatabaseSettings
 
 
 async def _messages(

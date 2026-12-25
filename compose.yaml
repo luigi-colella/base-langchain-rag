@@ -11,9 +11,10 @@
 #
 # Variables (docs/development.md#configuration): each service declares, checks and defaults its own
 # variables; a name without a value below passes the variable on when .env sets it. What they mean:
-#   backend services   apps/backend/src/base_langchain_rag/settings.py
-#   caddy              infra/caddy/Caddyfile
-#   rabbitmq           infra/rabbitmq/entrypoint.sh
+#   api, worker, scheduler   apps/backend/src/base_langchain_rag/<service>/settings.py
+#   migrate                  apps/backend/src/base_langchain_rag/db/settings.py
+#   caddy                    infra/caddy/Caddyfile
+#   rabbitmq                 infra/rabbitmq/entrypoint.sh
 # Only compose reads these, so their defaults are here:
 #   HTTP_PORT, HTTPS_PORT   host ports published by Caddy
 #   IMAGE_TAG               tag of the images it builds, to keep a previous build beside a new one

@@ -9,8 +9,8 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import URL
 
+from base_langchain_rag.db.settings import DatabaseSettings
 from base_langchain_rag.logs import configure_logging
-from base_langchain_rag.settings import DatabaseSettings
 
 SCRIPT_LOCATION = "base_langchain_rag.db:migrations"
 

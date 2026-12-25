@@ -14,7 +14,6 @@ from base_langchain_rag.heartbeat import (
     install_stop_handlers,
     is_fresh,
 )
-from base_langchain_rag.settings import HeartbeatSettings
 
 
 def _send(stop_signal: signal.Signals) -> None:
@@ -82,28 +81,17 @@ def test_old_file_is_not_fresh(tmp_path: Path) -> None:
     assert not is_fresh(path, 60)
 
 
-def test_healthcheck_passes_with_a_fresh_heartbeat(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_healthcheck_passes_with_a_fresh_heartbeat(tmp_path: Path) -> None:
     path = tmp_path / "beat"
     path.touch()
-    monkeypatch.setattr(
-        HeartbeatSettings, "from_env", lambda: HeartbeatSettings(heartbeat_file=path)
-    )
 
-    assert healthcheck() == 0
+    assert healthcheck(path, 60) == 0
 
 
 def test_healthcheck_fails_and_explains_without_a_heartbeat(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr(
-        HeartbeatSettings,
-        "from_env",
-        lambda: HeartbeatSettings(heartbeat_file=tmp_path / "beat", heartbeat_max_age_seconds=30),
-    )
-
-    assert healthcheck() == 1
+    assert healthcheck(tmp_path / "beat", 30) == 1
     assert "missing or older than 30s" in capsys.readouterr().err
 
 

@@ -8,7 +8,7 @@ import uuid
 import pytest
 from fakes import FakeIndexer, FakeJobPublisher, ingest_body, ingest_handler
 
-from base_langchain_rag.settings import DatabaseSettings
+from base_langchain_rag.db.settings import DatabaseSettings
 from base_langchain_rag.worker.ingest import LOOKUP_DELAYS
 
 

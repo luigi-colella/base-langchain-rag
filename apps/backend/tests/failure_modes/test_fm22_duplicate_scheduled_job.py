@@ -7,7 +7,7 @@ from datetime import timedelta
 from fakes import execute, insert_pending_upload, scheduled_body, scheduled_handler
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from base_langchain_rag.settings import DatabaseSettings
+from base_langchain_rag.db.settings import DatabaseSettings
 from base_langchain_rag.worker.maintenance import purge_expired_uploads
 
 

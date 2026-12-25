@@ -18,12 +18,13 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from base_langchain_rag.api.app import create_app
+from base_langchain_rag.api.settings import ApiSettings
 from base_langchain_rag.db.models import EMBEDDING_DIMENSIONS
+from base_langchain_rag.db.settings import DatabaseSettings
 from base_langchain_rag.messaging.dead_letters import DeadLetter
 from base_langchain_rag.messaging.jobs import IngestJob, ScheduledJob
 from base_langchain_rag.messaging.publisher import PublishError
 from base_langchain_rag.messaging.queues import Queue
-from base_langchain_rag.settings import ApiSettings, DatabaseSettings
 from base_langchain_rag.worker.ingest import DocumentIndexer, IngestHandler
 from base_langchain_rag.worker.scheduled import JobWork, ScheduledJobHandler
 

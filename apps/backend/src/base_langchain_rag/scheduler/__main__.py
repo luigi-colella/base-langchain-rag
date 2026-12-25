@@ -4,7 +4,7 @@ import asyncio
 
 from base_langchain_rag.logs import configure_logging
 from base_langchain_rag.scheduler.service import run_scheduler
-from base_langchain_rag.settings import SchedulerSettings
+from base_langchain_rag.scheduler.settings import SchedulerSettings
 
 
 def main() -> None:

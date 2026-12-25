@@ -10,9 +10,9 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from base_langchain_rag.api import app as app_module
 from base_langchain_rag.api.app import chat_model_from, create_app, model_display_name
 from base_langchain_rag.api.errors import install_error_handlers
+from base_langchain_rag.db.settings import DatabaseSettings
 from base_langchain_rag.rag.conversations import Conversations
 from base_langchain_rag.rag.errors import ConversationNotFoundError, QuestionError
-from base_langchain_rag.settings import DatabaseSettings
 
 
 def test_the_model_name_shown_drops_the_provider() -> None:

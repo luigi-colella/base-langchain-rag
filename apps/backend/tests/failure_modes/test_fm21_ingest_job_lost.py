@@ -4,15 +4,17 @@ import asyncio
 import uuid
 from pathlib import Path
 
+from broker_settings import BrokerSettings
 from fakes import document_state, insert_document, make_stuck, scheduled_body
 from langchain_core.embeddings import DeterministicFakeEmbedding
 from pydantic import SecretStr
 
 from base_langchain_rag.db.models import EMBEDDING_DIMENSIONS
+from base_langchain_rag.db.settings import DatabaseSettings
 from base_langchain_rag.messaging.queues import Queue
 from base_langchain_rag.messaging.rabbitmq import RabbitMQ
-from base_langchain_rag.settings import BrokerSettings, DatabaseSettings, WorkerSettings
 from base_langchain_rag.worker.service import run_worker
+from base_langchain_rag.worker.settings import WorkerSettings
 
 
 async def _wait_for_status(database: DatabaseSettings, document_id: uuid.UUID, status: str) -> None:

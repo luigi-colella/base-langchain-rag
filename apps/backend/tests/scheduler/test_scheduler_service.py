@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from broker_settings import BrokerSettings
 from brokers import consume_messages
 from fakes import FakeClock, FakeJobPublisher
 
@@ -19,7 +20,7 @@ from base_langchain_rag.scheduler.service import (
     run_scheduler,
     slot_start,
 )
-from base_langchain_rag.settings import BrokerSettings, SchedulerSettings
+from base_langchain_rag.scheduler.settings import SchedulerSettings
 
 FIFTEEN_MINUTES = timedelta(minutes=15)
 

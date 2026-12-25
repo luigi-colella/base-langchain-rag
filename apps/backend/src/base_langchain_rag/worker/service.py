@@ -22,10 +22,10 @@ from base_langchain_rag.ingestion.indexer import Indexer
 from base_langchain_rag.messaging.consumer import consume
 from base_langchain_rag.messaging.queues import Queue
 from base_langchain_rag.messaging.rabbitmq import RabbitMQ
-from base_langchain_rag.settings import WorkerSettings
 from base_langchain_rag.worker.ingest import IngestHandler
 from base_langchain_rag.worker.maintenance import Reconciler, purge_expired_uploads
 from base_langchain_rag.worker.scheduled import JobWork, ScheduledJobHandler
+from base_langchain_rag.worker.settings import WorkerSettings
 
 SCHEDULED_JOB_PREFETCH = 1
 """Scheduled Jobs run one at a time (docs/architecture.md#maintenance)."""

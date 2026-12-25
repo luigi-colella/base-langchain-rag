@@ -9,7 +9,7 @@ from collections.abc import AsyncIterator
 import pytest
 from fakes import add_derived_rows, execute, library_api, upload
 
-from base_langchain_rag.settings import DatabaseSettings
+from base_langchain_rag.db.settings import DatabaseSettings
 
 
 @pytest.fixture

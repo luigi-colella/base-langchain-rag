@@ -6,6 +6,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from broker_settings import BrokerSettings
 from conftest import serve
 from fakes import FakeClock, api_settings, execute, library_api
 from langchain_core.embeddings import DeterministicFakeEmbedding
@@ -13,9 +14,10 @@ from pydantic import SecretStr
 
 from base_langchain_rag.api.app import create_app
 from base_langchain_rag.db.models import EMBEDDING_DIMENSIONS
+from base_langchain_rag.db.settings import DatabaseSettings
 from base_langchain_rag.messaging.queues import Queue
-from base_langchain_rag.settings import BrokerSettings, DatabaseSettings, WorkerSettings
 from base_langchain_rag.worker.service import run_worker
+from base_langchain_rag.worker.settings import WorkerSettings
 
 
 async def _checks(client: httpx.AsyncClient) -> tuple[int, dict[str, str]]:

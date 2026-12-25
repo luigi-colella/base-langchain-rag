@@ -2,7 +2,8 @@
 
 import pytest
 
-from base_langchain_rag.settings import ApiSettings, ConfigurationError
+from base_langchain_rag.api.settings import ApiSettings
+from base_langchain_rag.configuration import ConfigurationError
 
 
 @pytest.fixture(autouse=True)

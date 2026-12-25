@@ -23,6 +23,7 @@ from base_langchain_rag.api.health import (
     scheduled_jobs_check,
 )
 from base_langchain_rag.api.rate_limit import RateLimit, rate_limiter
+from base_langchain_rag.api.settings import ApiSettings
 from base_langchain_rag.clock import Clock, utc_now
 from base_langchain_rag.fake_models import (
     FAKE_CHAT_MODEL_NAME,
@@ -38,7 +39,6 @@ from base_langchain_rag.messaging.rabbitmq import RabbitIngestPublisher, RabbitM
 from base_langchain_rag.rag.conversations import Conversations
 from base_langchain_rag.rag.graph import build_rag_graph
 from base_langchain_rag.rag.retrieval import ChunkRetriever
-from base_langchain_rag.settings import ApiSettings
 from base_langchain_rag.streaming.routes import threads_router
 from base_langchain_rag.streaming.store import RunStore
 from base_langchain_rag.streaming.threads import Threads

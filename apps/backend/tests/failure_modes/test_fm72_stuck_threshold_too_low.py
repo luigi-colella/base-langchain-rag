@@ -5,7 +5,8 @@
 
 import pytest
 
-from base_langchain_rag.settings import ConfigurationError, WorkerSettings
+from base_langchain_rag.configuration import ConfigurationError
+from base_langchain_rag.worker.settings import WorkerSettings
 
 
 @pytest.fixture(autouse=True)

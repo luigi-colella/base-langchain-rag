@@ -7,8 +7,7 @@
 # copy of the topology; rabbitmq.conf points load_definitions at that directory.
 set -euo pipefail
 
-# The same default as the backend's (apps/backend/src/base_langchain_rag/settings.py); a test
-# compares them.
+# The same default as in the backend services' settings.py; a test compares them.
 : "${RABBITMQ_USER:=base_langchain_rag}"
 : "${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD is required}"
 
