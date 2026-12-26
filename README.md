@@ -4,11 +4,6 @@ A full-stack RAG app, backend and frontend, that answers questions about your Ma
 
 "Two-step" is how it answers: it always searches the documents first, then writes the answer from what it found, instead of letting an agent decide when and how often to search ([Question flow](docs/non-functional/rag-pipeline.md#question-flow)).
 
-> [!IMPORTANT]
-> **Not a product, and not intended for production environments.** It is provided as is, without support, SLAs or security guarantees.
->
-> **No license.** The project is for personal use, so it is published without a license: you can read the code, but reusing it needs the permission of the [repository owner](https://github.com/luigi-colella).
-
 ## Preview
 
 ![A question about a fictional company handbook is answered with numbered citations and the Supported status; a citation opens its passage, highlighted in the document; a question the documents do not answer gets Not found.](docs/assets/demo.gif)
@@ -70,3 +65,7 @@ The documentation is what the coding agents work from: every rule is written onc
 
 - **Run it:** [Running the stack](docs/development/setup.md#running-the-stack); on a server: [Deployment](docs/non-functional/deployment.md).
 - **Full index, and the entry point for coding agents:** [AGENTS.md](AGENTS.md).
+
+## License
+
+None: this is a project for personal use. You can read the code, but reusing it needs the permission of the [repository owner](https://github.com/luigi-colella).
