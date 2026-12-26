@@ -10,11 +10,11 @@ A full-stack RAG app, backend and frontend, that answers questions about your Ma
 
 ## Scope
 
-This is a personal reference project. It goes deep on three things rather than covering every RAG technique:
+This is a personal project: a series of experiments to learn and refine my approach to agentic development, on a full-stack app built entirely with AI coding agents. A RAG app is the test case because it touches everything: backend, frontend, background jobs, streaming and LLM calls. It is not meant for production use. It goes deep on three things rather than covering every RAG technique:
 
-- **Built and maintained by AI coding agents.** No line of code is written by hand. Agents work in a loop of written rules, automated checks and tests; I set the direction through Issues and review every pull request before it is merged.
+- **Built and maintained by AI coding agents.** No line of code is written by hand. The experiment is the process around the agents: written rules they read before each change, automated checks and tests their work must pass, and pull requests where they declare decisions, assumptions and what they did not verify. I set the direction through Issues and review every pull request before it is merged.
 - **Full stack, with equal care for backend and frontend.** The user experience is designed as deliberately as the pipeline: a consistent design system instead of a generic AI-generated look, clear feedback when something is loading, empty or wrong, and citations that open the cited passage in its document.
-- **A baseline for my future projects.** It exists to shorten the start of new work. Defaults and trade-offs are documented with their reasons, so they can be revisited for each project's requirements.
+- **A baseline for my future projects.** What comes out of the experiments can shorten the start of new work. Defaults and trade-offs are documented with their reasons, so they can be revisited for each project's requirements.
 
 **Left out on purpose:** agentic retrieval, reranking, GraphRAG, multimodal input, formats other than Markdown, authentication, multi-tenancy and answer-quality scores. I have found that these vary widely with the type of RAG, the documents it has to process and the business requirements: a simple pipeline is enough for some projects, others need an advanced one. A reference app is the wrong place to settle them, so this one keeps only solid defaults, and each project adds what it needs. Quality, for example, is best measured on a project's own documents, and the app can trace every question to LangSmith for that ([Evaluations](docs/non-functional/observability.md#evaluations)).
 

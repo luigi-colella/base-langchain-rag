@@ -1,6 +1,6 @@
 # Scope
 
-A personal project: a full-stack RAG app that serves as a reference baseline for the maintainer's future projects. It is not a product, is not intended for production environments, comes without support and is published without a license.
+A personal project: a series of experiments in agentic development, on a full-stack RAG app built entirely by coding agents. The app also serves as a reference baseline for the maintainer's future projects. It is not a product, is not intended for production environments, comes without support and is published without a license.
 
 ## Focus
 
@@ -8,7 +8,7 @@ A personal project: a full-stack RAG app that serves as a reference baseline for
 * **Backend and frontend alike.** The user interface and experience get the same care as the pipeline: one design system ([Design system](../non-functional/frontend.md#design-system)), a designed and tested screen for every state ([UI catalogue](ui-states.md)), and messages that tell users what happened and what they can do.
 * **A baseline to adapt.** Defaults and trade-offs are documented with their reasons, so a new project can keep or change them knowingly.
 
-**Why:** the time a new project spends on foundations (ingestion, streaming, citations, error handling, tests, deployment) is largely the same each time, and a working baseline saves it. Explicit rules and automated checks catch what a machine can check, so human review concentrates on direction, design and trade-offs. Users judge a RAG app by its interface as much as by its answers.
+**Why:** how to work with coding agents is still changing quickly, and trying a process on a complete app shows what makes its result trustworthy; a RAG app is a demanding test case because it involves a backend, a frontend, background jobs, streaming and LLM calls. The time a new project spends on foundations (ingestion, streaming, citations, error handling, tests, deployment) is largely the same each time, and a working baseline saves it. Explicit rules and automated checks catch what a machine can check, so human review concentrates on direction, design and trade-offs. Users judge a RAG app by its interface as much as by its answers.
 
 ## Out of scope
 
