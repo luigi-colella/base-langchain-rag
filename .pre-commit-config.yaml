@@ -1,4 +1,4 @@
-# Quality gates (docs/development.md#quality-gate).
+# Quality gates (docs/development/quality-gate.md#quality-gate).
 #   pre-commit: fast checks on every commit.
 #   pre-push:   the full deterministic suite, the blocking gate. Run it on demand with
 #               uv run pre-commit run --all-files --hook-stage pre-push
@@ -90,17 +90,17 @@ repos:
         files: ^apps/frontend/
         pass_filenames: false
         stages: [pre-push]
-      # Screenshot tests in the Playwright image (docs/development.md#quality-gate): they need
+      # Screenshot tests in the Playwright image (docs/development/quality-gate.md#quality-gate): they need
       # Docker.
       - id: frontend-visual
         name: frontend screenshot tests
         entry: npm --prefix apps/frontend run visual
         language: system
-        files: ^(apps/frontend/|docs/ui-states\.md$)
+        files: ^(apps/frontend/|docs/functional/ui-states\.md$)
         pass_filenames: false
         stages: [pre-push]
 
-      # The API client's types follow the api's routes (docs/architecture.md#api-client):
+      # The API client's types follow the api's routes (docs/non-functional/frontend.md#api-client):
       # regenerated here, the hook fails when apps/frontend/openapi.json or
       # apps/frontend/src/api/schema.ts change.
       - id: api-client

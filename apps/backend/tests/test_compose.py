@@ -1,6 +1,6 @@
 """The services agree on the variables they share, and the compose files with the services.
 
-See docs/development.md#configuration.
+See docs/development/repository.md#configuration.
 """
 
 import re

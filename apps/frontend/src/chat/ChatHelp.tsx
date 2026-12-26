@@ -2,8 +2,8 @@ import HelpPanel from '@cloudscape-design/components/help-panel'
 
 /**
  * How Questions are answered, how far to trust an Answer, and deletion
- * (docs/architecture.md#answer-status, docs/architecture.md#document-lifecycle,
- * docs/architecture.md#conversation-deletion).
+ * (docs/functional/conversations.md#answer-status, docs/functional/documents.md#document-lifecycle,
+ * docs/functional/conversations.md#conversation-deletion).
  */
 export function ChatHelp() {
   return (

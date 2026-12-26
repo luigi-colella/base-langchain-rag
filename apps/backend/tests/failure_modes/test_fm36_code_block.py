@@ -1,6 +1,6 @@
 """FM-36: a file with a fenced or indented code block is rejected.
 
-See docs/architecture.md#supported-markdown.
+See docs/functional/documents.md#supported-markdown.
 """
 
 import pytest

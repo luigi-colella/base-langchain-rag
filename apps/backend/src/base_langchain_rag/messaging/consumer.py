@@ -1,4 +1,6 @@
-"""Consuming jobs from RabbitMQ (docs/architecture.md#queues, docs/architecture.md#maintenance).
+"""Consuming jobs from RabbitMQ.
+
+See docs/non-functional/services.md#queues, docs/non-functional/services.md#maintenance.
 
 A message is acked only after its handler returns, that is after the handler's database work
 has committed. A body that is not a valid job is rejected without requeueing, so the broker

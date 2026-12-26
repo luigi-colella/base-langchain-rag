@@ -1,4 +1,4 @@
-# The single entrypoint of the stack (docs/architecture.md#services): serves the SPA and proxies
+# The single entrypoint of the stack (docs/non-functional/services.md#services): serves the SPA and proxies
 # /api to the api. SITE_ADDRESS is ":80" by default (plain HTTP on every host name); set it to a
 # domain name (for example rag.example.com) and Caddy obtains and renews a TLS certificate for it.
 
@@ -6,7 +6,7 @@
 	encode zstd gzip
 
 	handle /api/* {
-		# Uploads are at most 5 MB (docs/architecture.md#validation); larger bodies are
+		# Uploads are at most 5 MB (docs/functional/documents.md#validation); larger bodies are
 		# refused before the api.
 		request_body {
 			max_size 6MB

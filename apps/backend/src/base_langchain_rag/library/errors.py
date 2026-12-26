@@ -31,7 +31,7 @@ class ExistingDocumentError(LibraryError):
 class DuplicateDocumentError(ExistingDocumentError):
     """The upload has the same Fingerprint as an existing Document.
 
-    See docs/architecture.md#duplicates.
+    See docs/functional/documents.md#duplicates.
     """
 
     code = "duplicate"
@@ -56,7 +56,7 @@ class NameConflictError(ExistingDocumentError):
     ) -> None:
         """Ask whether to replace the Document with the same name.
 
-        See docs/architecture.md#document-lifecycle.
+        See docs/functional/documents.md#document-lifecycle.
         """
         super().__init__(
             f"A document named {file_name} already exists. Replace it?",
@@ -97,7 +97,7 @@ class PendingUploadNotFoundError(LibraryError):
 
 
 class PendingUploadExpiredError(LibraryError):
-    """The Pending Upload was confirmed after its expiry (docs/architecture.md#scripts)."""
+    """The Pending Upload was confirmed after its expiry (docs/functional/documents.md#scripts)."""
 
     code = "pending_upload_expired"
 
@@ -119,7 +119,7 @@ class NotRetryableError(LibraryError):
 class IngestNotQueuedError(LibraryError):
     """The ingest job was not confirmed by the broker, so nothing was saved.
 
-    See docs/architecture.md#queues.
+    See docs/non-functional/services.md#queues.
     """
 
     code = "ingest_not_queued"

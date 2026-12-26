@@ -1,6 +1,6 @@
 """The Documents routes: list, details, name conflicts, delete, replace and retry.
 
-See docs/architecture.md#document-lifecycle.
+See docs/functional/documents.md#document-lifecycle.
 """
 
 import uuid

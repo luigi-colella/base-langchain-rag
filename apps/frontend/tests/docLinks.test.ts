@@ -3,7 +3,7 @@ import { dirname, extname, join, relative, resolve } from 'node:path'
 import { expect, test } from 'vitest'
 
 // Rules are written once, in the documentation, and referred to by section
-// (docs/development.md#documentation-of-decisions). These tests keep every reference pointing at
+// (docs/development/documentation.md#documentation-of-decisions). These tests keep every reference pointing at
 // a document and a heading that exist, so renaming a heading or moving a file fails here.
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..')

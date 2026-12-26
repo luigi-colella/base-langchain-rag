@@ -1,11 +1,12 @@
 """Conversations: Questions answered by the RAG graph and stored in our tables.
 
-See docs/architecture.md#question-flow.
+See docs/non-functional/rag-pipeline.md#question-flow.
 
 A Question and its Answer are stored together, with the Answer's Citations, once the graph has
 answered; a Question that fails is not stored. Conversations live in the `conversations`,
 `messages` and `citations` tables, not in a LangGraph checkpointer. A deleted Conversation keeps
-only its row, as a tombstone (docs/architecture.md#conversation-deletion): reading or answering in
+only its row, as a tombstone (docs/functional/conversations.md#conversation-deletion): reading or
+answering in
 it raises `ConversationDeletedError`.
 """
 
@@ -155,7 +156,7 @@ def trace_config(
 ) -> RunnableConfig:
     """Label a graph run's traces with its Conversation, Question and Answer.
 
-    See docs/architecture.md#evaluations.
+    See docs/non-functional/observability.md#evaluations.
 
     LangSmith groups the traces of one Conversation by `thread_id` into a thread.
     """
@@ -182,7 +183,7 @@ class Conversations:
     ) -> None:
         """Answer with `graph`; trace its runs to LangSmith only if `tracing`.
 
-        See docs/architecture.md#observability.
+        See docs/non-functional/observability.md#observability.
 
         `tracing_client` sends the traces, to `tracing_project`.
         """
@@ -258,7 +259,7 @@ class Conversations:
         of a Document deleted meanwhile is stored as a deleted-document Citation (FM-28): the
         cited Documents are locked against deletion until the commit, and so is the Conversation:
         one deleted meanwhile raises `ConversationDeletedError`
-        (docs/architecture.md#conversation-deletion).
+        (docs/functional/conversations.md#conversation-deletion).
         """
         async with self._sessions.begin() as session:
             if conversation_id is None:

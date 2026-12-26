@@ -1,4 +1,4 @@
-"""The worker's handler of scheduled Jobs (docs/architecture.md#maintenance).
+"""The worker's handler of scheduled Jobs (docs/non-functional/services.md#maintenance).
 
 A scheduled Job is done at most once in effect, and never late:
 

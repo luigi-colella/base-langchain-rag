@@ -1,4 +1,4 @@
-"""The embedding model (docs/architecture.md#models).
+"""The embedding model (docs/non-functional/rag-pipeline.md#models).
 
 Every environment uses the same model and dimensions: vectors from another model or size are
 not comparable, and the `chunks.embedding` column stores exactly `EMBEDDING_DIMENSIONS`.

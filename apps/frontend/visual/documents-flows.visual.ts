@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { aDocument, type FakeApi } from '../tests/fakeApi.ts'
 import { expect, screenshot, test } from './fixtures.ts'
 
-// Flows of the Documents page: a screenshot after every step (docs/ui-states.md).
+// Flows of the Documents page: a screenshot after every step (docs/functional/ui-states.md).
 
 const HANDBOOK = '# Handbook\n\nThe office opens at nine.\n'
 

@@ -1,1 +1,1 @@
-"""Messaging over RabbitMQ (docs/architecture.md#queues)."""
+"""Messaging over RabbitMQ (docs/non-functional/services.md#queues)."""

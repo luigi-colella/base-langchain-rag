@@ -1,4 +1,4 @@
-"""The ports through which services publish jobs (docs/architecture.md#queues).
+"""The ports through which services publish jobs (docs/non-functional/services.md#queues).
 
 The api publishes an ingest job inside the database transaction that creates or resets the
 Document, after the row is written and before the commit: if publishing fails, the transaction

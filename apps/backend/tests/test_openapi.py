@@ -1,6 +1,6 @@
 """The OpenAPI document that the frontend's API client is generated from.
 
-See docs/architecture.md#api-client.
+See docs/non-functional/frontend.md#api-client.
 """
 
 import json

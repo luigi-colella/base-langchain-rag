@@ -1,15 +1,18 @@
-"""The two-step RAG graph (docs/architecture.md#question-flow): `rewrite` → `retrieve` → `generate`.
+"""The two-step RAG graph: `rewrite` → `retrieve` → `generate`.
+
+See docs/non-functional/rag-pipeline.md#question-flow.
 
 * `rewrite` runs only for follow-up Questions and turns them into a standalone query; it is
   tagged `nostream`, so its tokens never reach the user.
-* `retrieve` runs hybrid search with the retrieval cutoff (docs/architecture.md#retrieval). When no
+* `retrieve` runs hybrid search with the retrieval cutoff
+  (docs/non-functional/rag-pipeline.md#retrieval). When no
   Chunk passes, `abstain` answers "Not found" without calling the model.
 * `generate` answers from the retrieved Chunks with `[n]` citations; the Answer Status follows
-  from the citations (docs/architecture.md#answer-status).
+  from the citations (docs/functional/conversations.md#answer-status).
 
 Both `generate` and `abstain` end by writing an `answer` event on the custom stream channel,
 with the status and the cited Chunks: the last event a streaming client receives
-(docs/architecture.md#streaming). At most two LLM calls are made per Question.
+(docs/non-functional/api.md#streaming). At most two LLM calls are made per Question.
 """
 
 from collections.abc import Awaitable, Callable

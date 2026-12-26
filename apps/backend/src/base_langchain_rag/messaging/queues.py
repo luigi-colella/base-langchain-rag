@@ -1,4 +1,4 @@
-"""Job queues shared by publishers and consumers (docs/architecture.md#queues)."""
+"""Job queues shared by publishers and consumers (docs/non-functional/services.md#queues)."""
 
 from enum import StrEnum
 

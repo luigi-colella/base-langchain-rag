@@ -29,7 +29,7 @@ test('an uploaded file is listed and leaves ingestion', async ({ page }) => {
   await expect(page.getByText(`${name} uploaded`)).toBeVisible()
   const row = page.getByRole('row').filter({ hasText: name })
   await expect(row).toBeVisible()
-  // The stack of the end-to-end tests embeds with fake models (docs/architecture.md#fake-models).
+  // The stack of the end-to-end tests embeds with fake models (docs/non-functional/rag-pipeline.md#fake-models).
   await expect(row.getByText('Indexed', { exact: true })).toBeVisible({ timeout: 45_000 })
 })
 

@@ -1,7 +1,7 @@
 """Routes of the Library: Documents and Pending Uploads.
 
-See docs/architecture.md#validation, docs/architecture.md#document-lifecycle and
-docs/architecture.md#scripts.
+See docs/functional/documents.md#validation, docs/functional/documents.md#document-lifecycle and
+docs/functional/documents.md#scripts.
 """
 
 import uuid

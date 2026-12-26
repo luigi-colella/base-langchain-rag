@@ -1,6 +1,6 @@
 """The Agent Protocol wire format spoken with LangChain's `HttpAgentServerAdapter`.
 
-See docs/architecture.md#streaming.
+See docs/non-functional/api.md#streaming.
 
 An event is a JSON object: `{"type": "event", "method": <channel>, "seq": n, "event_id": ...,
 "params": {"namespace": [], "timestamp": <epoch ms>, "data": ...}}`. One run of the RAG graph

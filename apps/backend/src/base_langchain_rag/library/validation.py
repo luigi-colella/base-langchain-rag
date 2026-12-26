@@ -1,6 +1,6 @@
 """Upload validation: which files are accepted, checked in a fixed order.
 
-See docs/architecture.md#validation.
+See docs/functional/documents.md#validation.
 """
 
 from enum import Enum

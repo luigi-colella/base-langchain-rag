@@ -1,7 +1,7 @@
 """FM-06: an upload with the same content as an existing Document is rejected.
 
 Content counts as the same through BOM, CRLF line endings, trailing blanks and the Unicode
-normalization form, whatever the file name (docs/architecture.md#duplicates).
+normalization form, whatever the file name (docs/functional/documents.md#duplicates).
 """
 
 import pytest

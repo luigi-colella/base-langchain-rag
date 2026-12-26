@@ -64,7 +64,8 @@ class WorkerSettings(ServiceSettings):
     rabbitmq_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
     """Time to connect to the broker, and for the broker to confirm a published message."""
 
-    # AI models (docs/architecture.md#models, docs/architecture.md#fake-models)
+    # AI models
+    # (docs/non-functional/rag-pipeline.md#models, docs/non-functional/rag-pipeline.md#fake-models)
 
     app_env: AppEnv = AppEnv.PRODUCTION
     """`production` unless set, so that a forgotten setting gets the strict rules. `compose.yaml`
@@ -92,7 +93,8 @@ class WorkerSettings(ServiceSettings):
     this variable and of `RABBITMQ_TIMEOUT_SECONDS`, for the follow-up job, add up to less
     (FM-73)."""
 
-    # Scheduled Jobs (docs/architecture.md#maintenance). The api, the worker and the scheduler must
+    # Scheduled Jobs (docs/non-functional/services.md#maintenance). The api, the worker and the
+    # scheduler must
     # agree on the intervals: the worker skips a Job older than one.
 
     reconcile_interval_seconds: int = Field(default=900, ge=1)

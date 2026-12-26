@@ -35,7 +35,8 @@ class SchedulerSettings(ServiceSettings):
     rabbitmq_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
     """Time to connect to the broker, and for the broker to confirm a published message."""
 
-    # Scheduled Jobs (docs/architecture.md#maintenance). The api, the worker and the scheduler must
+    # Scheduled Jobs (docs/non-functional/services.md#maintenance). The api, the worker and the
+    # scheduler must
     # agree on the intervals: the scheduler publishes each Job once per interval.
 
     reconcile_interval_seconds: int = Field(default=900, ge=1)

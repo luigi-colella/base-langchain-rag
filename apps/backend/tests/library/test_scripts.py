@@ -1,6 +1,6 @@
 """`<script>` elements are found only in raw HTML and removed whole.
 
-See docs/architecture.md#scripts.
+See docs/functional/documents.md#scripts.
 """
 
 import pytest

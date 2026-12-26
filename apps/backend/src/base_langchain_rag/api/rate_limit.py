@@ -1,6 +1,6 @@
 """Per-IP rate limits: a moving window kept in the api process's memory.
 
-See docs/architecture.md#rate-limits.
+See docs/non-functional/api.md#rate-limits.
 
 The client address is the peer of the connection, or the address that Caddy puts in
 `X-Forwarded-For` when uvicorn trusts the peer (`FORWARDED_ALLOW_IPS`).

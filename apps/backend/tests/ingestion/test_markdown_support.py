@@ -1,6 +1,6 @@
 """Only the Markdown that the splitter handles correctly is supported.
 
-See docs/architecture.md#supported-markdown.
+See docs/functional/documents.md#supported-markdown.
 """
 
 from textwrap import dedent

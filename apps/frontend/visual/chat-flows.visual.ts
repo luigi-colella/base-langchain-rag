@@ -2,7 +2,7 @@ import { aDocument } from '../tests/fakeApi.ts'
 import { aCitation, aDeletedCitation } from '../tests/fakeThreads.ts'
 import { answer, ask, expect, screenshot, test } from './fixtures.ts'
 
-// Flows of the chat: a screenshot after every step (docs/ui-states.md).
+// Flows of the chat: a screenshot after every step (docs/functional/ui-states.md).
 
 const CONVERSATION = '20000000-0000-4000-8000-000000000001'
 const QUESTION = 'When does the Lisbon office open?'

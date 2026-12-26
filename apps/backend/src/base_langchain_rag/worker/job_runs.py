@@ -1,4 +1,4 @@
-"""Idempotency of scheduled Jobs (docs/architecture.md#maintenance).
+"""Idempotency of scheduled Jobs (docs/non-functional/services.md#maintenance).
 
 A Job's idempotency key is inserted into `job_runs` in the same transaction as its work. If the
 key is already there, the Job has run: the handler skips the work and the message is acked. A

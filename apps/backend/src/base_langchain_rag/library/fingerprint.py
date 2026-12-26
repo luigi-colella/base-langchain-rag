@@ -1,6 +1,6 @@
 """Fingerprint of a Document's text, which identifies Duplicates.
 
-See docs/architecture.md#duplicates.
+See docs/functional/documents.md#duplicates.
 """
 
 import hashlib

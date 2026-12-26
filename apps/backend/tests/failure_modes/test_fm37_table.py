@@ -1,4 +1,4 @@
-"""FM-37: a file with a table is rejected (docs/architecture.md#supported-markdown)."""
+"""FM-37: a file with a table is rejected (docs/functional/documents.md#supported-markdown)."""
 
 from fakes import unsupported_markdown_message
 

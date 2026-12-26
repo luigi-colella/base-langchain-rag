@@ -1,6 +1,6 @@
 """Services log JSON to stdout, with the id of the request being served.
 
-See docs/architecture.md#observability.
+See docs/non-functional/observability.md#observability.
 """
 
 import json

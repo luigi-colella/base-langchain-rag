@@ -1,13 +1,11 @@
 # UI catalogue
 
-Every state of the UI and every flow through it, with the screenshot test that covers it ([Screenshot tests](development.md#screenshot-tests)). A screenshot test compares the whole page, on a desktop and on a mobile viewport, with a baseline committed in `apps/frontend/visual/__screenshots__/`.
+Every state of the UI and every flow through it, with the screenshot test that covers it ([Screenshot tests](../development/testing.md#screenshot-tests)).
 
 * A **state** (`UI-NN`) is a screen in one condition: empty, loading, failed, with a dialog open. Its test takes one screenshot.
 * A **flow** (`UT-NN`) is a sequence of user actions that changes the UI several times. Its test takes a screenshot after every step, so that each intermediate state is checked, not only the last one.
 
-Each test title starts with its ID, and `apps/frontend/tests/uiStates.test.ts` fails when an ID below has no test, or a test has an ID that is not below. A change to the UI adds or updates its rows and tests in the same commit. Run the tests with `npm --prefix apps/frontend run visual`; accept intended changes with `npm --prefix apps/frontend run visual:update` and review the new images before committing them.
-
-The api is answered by the unit tests' fakes (`apps/frontend/tests/fakeApi.ts`, `apps/frontend/tests/fakeThreads.ts`): the data is the same on every run.
+Each test title starts with its ID, and `apps/frontend/tests/uiStates.test.ts` fails when an ID below has no test, or a test has an ID that is not below. A change to the UI adds or updates its rows and tests in the same commit.
 
 ## States
 

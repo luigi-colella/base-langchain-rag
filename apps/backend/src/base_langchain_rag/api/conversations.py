@@ -1,8 +1,9 @@
 """Routes of Conversations; their Questions are asked and answered through threads.
 
-See docs/architecture.md#streaming.
+See docs/non-functional/api.md#streaming.
 
-A Conversation is deleted here (docs/architecture.md#conversation-deletion): its thread's running
+A Conversation is deleted here (docs/functional/conversations.md#conversation-deletion): its
+thread's running
 run is stopped and its event streams end.
 """
 

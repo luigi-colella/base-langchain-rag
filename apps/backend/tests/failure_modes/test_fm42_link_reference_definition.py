@@ -1,6 +1,6 @@
 """FM-42: a file with a link reference definition is rejected.
 
-See docs/architecture.md#supported-markdown.
+See docs/functional/documents.md#supported-markdown.
 """
 
 from fakes import unsupported_markdown_message

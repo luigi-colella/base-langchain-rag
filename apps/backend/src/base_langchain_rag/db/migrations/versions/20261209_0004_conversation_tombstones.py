@@ -1,6 +1,6 @@
 """Deleted Conversations stay as tombstones: their deletion date, without a title.
 
-See docs/architecture.md#conversation-deletion.
+See docs/functional/conversations.md#conversation-deletion.
 
 Revision ID: 0004
 Revises: 0003

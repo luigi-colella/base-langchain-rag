@@ -1,12 +1,13 @@
 """Deterministic stand-ins for the AI models, for tests and for development without a Gemini key.
 
-See docs/architecture.md#fake-models.
+See docs/non-functional/rag-pipeline.md#fake-models.
 
 Without Gemini (`uses_fake_models` in their settings) the api and the worker embed with
 `fake_embeddings()` and the api answers with `FakeChatModel`: no network, no credentials, the same
 results on every run. The fake vectors of two different texts are nearly orthogonal, so a Chunk
 passes the retrieval cutoff only through full-text search (every word of the Question in the Chunk,
-docs/architecture.md#retrieval): such a Question gets a Supported Answer citing `[1]`, any other one
+docs/non-functional/rag-pipeline.md#retrieval): such a Question gets a Supported Answer citing
+`[1]`, any other one
 is Not found.
 """
 

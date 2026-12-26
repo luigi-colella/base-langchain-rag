@@ -1,6 +1,6 @@
 """Upload validation: rules in order, each with its message.
 
-See docs/architecture.md#validation.
+See docs/functional/documents.md#validation.
 """
 
 import pytest

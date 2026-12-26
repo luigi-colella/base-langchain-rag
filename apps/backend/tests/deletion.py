@@ -1,4 +1,7 @@
-"""Helpers for tests of Conversation deletion (docs/architecture.md#conversation-deletion)."""
+"""Helpers for tests of Conversation deletion.
+
+See docs/functional/conversations.md#conversation-deletion.
+"""
 
 import uuid
 from typing import Any

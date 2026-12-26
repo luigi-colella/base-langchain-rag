@@ -23,7 +23,7 @@ const STATUSES: Record<AnswerStatus, { type: StatusIndicatorProps.Type; label: s
 
 /**
  * The Answer Status, its meaning and the model that wrote the Answer
- * (docs/architecture.md#answer-status).
+ * (docs/functional/conversations.md#answer-status).
  */
 export function AnswerSignals({ answer }: { answer: AnswerInfo }) {
   if (answer.status === null) {
