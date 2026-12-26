@@ -27,7 +27,7 @@ flowchart LR
 | `rabbitmq` | RabbitMQ 4.4 with management UI, used through aio-pika; topology declared in `infra/rabbitmq/definitions.json` and imported at boot. |
 | `migrate` | Runs Alembic migrations (`python -m base_langchain_rag.db.migrate`), then exits. `api` and `worker` start after it succeeds. |
 
-`api`, `worker`, `scheduler` and `migrate` run one image built from `apps/backend/Dockerfile`, with different commands. Each declares the settings it needs in its own module ([Configuration](../development/repository.md#configuration)).
+`api`, `worker`, `scheduler` and `migrate` run one image built from `apps/backend/Dockerfile`, with different commands. Each declares the settings it needs in its own module ([Configuration](../development/configuration.md)).
 
 The stack is portable containers orchestrated with docker compose, on any Linux host with Docker ([Deployment](deployment.md)); application code has no binding to a cloud provider, and PostgreSQL can be replaced by a managed one through configuration ([Managed PostgreSQL](deployment.md#managed-postgresql)). The api runs as a single process ([Rate limits](api.md#rate-limits), [Streaming](api.md#streaming)).
 

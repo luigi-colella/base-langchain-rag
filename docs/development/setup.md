@@ -32,7 +32,7 @@ docker compose down               # stop and remove the containers; data volumes
 docker compose down --volumes     # also delete the database and broker data
 ```
 
-The app is served on http://localhost (Caddy). `compose.yaml` is the development configuration: it also publishes, on `127.0.0.1` only, the api on port 8000 (`/api/docs`), Postgres on 5432 and RabbitMQ on 5672 with its management UI on http://localhost:15672. A server adds `compose.production.yaml`: see [First start](../non-functional/deployment.md#first-start). Every setting: [Configuration](repository.md#configuration).
+The app is served on http://localhost (Caddy). `compose.yaml` is the development configuration: it also publishes, on `127.0.0.1` only, the api on port 8000 (`/api/docs`), Postgres on 5432 and RabbitMQ on 5672 with its management UI on http://localhost:15672. A server adds `compose.production.yaml`: see [First start](../non-functional/deployment.md#first-start). Every setting: [Configuration](configuration.md).
 
 ## Backend
 

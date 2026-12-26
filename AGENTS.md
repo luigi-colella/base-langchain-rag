@@ -21,7 +21,7 @@ What users can do and what they see. Read before changing any behaviour a user c
 - [RAG pipeline](docs/non-functional/rag-pipeline.md): models, the upload and RAG steps, ingestion, retrieval. Read before changing the RAG graph, models, prompts or retrieval settings.
 - [API](docs/non-functional/api.md): routes, rate limits, answer streaming. Read before changing an api route.
 - [Frontend](docs/non-functional/frontend.md): pages, the document view, the design system, the generated API client, client state. Read before changing frontend code.
-- [Deployment](docs/non-functional/deployment.md): configuration, operating, TLS, backups, upgrades. Read before changing configuration or compose files. Every environment variable is declared, defaulted and checked in the settings module of each service that reads it ([Configuration](docs/development/repository.md#configuration)): update it when adding or changing one.
+- [Deployment](docs/non-functional/deployment.md): configuration, operating, TLS, backups, upgrades. Read before changing configuration or compose files. Every environment variable is declared, defaulted and checked in the settings module of each service that reads it ([Configuration](docs/development/configuration.md)): update it when adding or changing one.
 - [Security](docs/non-functional/security.md): security and data sent to Google. Read before changing anything that touches secrets or data leaving the host.
 - [Observability](docs/non-functional/observability.md): logs, traces, evaluating answer quality in LangSmith. Read before changing logging or tracing, and before changing models, prompts or retrieval settings.
 
@@ -29,6 +29,7 @@ What users can do and what they see. Read before changing any behaviour a user c
 
 - [Documentation of decisions](docs/development/documentation.md): how rules are written, referred to and changed. Read before planning a change and before changing any document.
 - [Repository](docs/development/repository.md): language, layout and tools. Read before adding files or tools.
+- [Configuration](docs/development/configuration.md): how each service declares, defaults and checks its environment variables, the environment type, the compose tests. Read before adding or changing an environment variable or a compose service.
 - [Local setup](docs/development/setup.md): requirements, running the stack, backend, migration and frontend commands. Read when setting up or running anything locally.
 - [Tests](docs/development/testing.md): coverage, test kinds, screenshot baselines, the browser error guard. Read before writing or changing a test or any behaviour.
 - [Quality gate](docs/development/quality-gate.md): the checks before a push and in CI. Follow it before every push; read it before changing hooks or CI jobs.

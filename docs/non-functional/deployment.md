@@ -15,7 +15,7 @@ Any Linux host with Docker Engine 25 or later and the Compose plugin, 2.24 or la
 
 ## Configuration
 
-`docker compose` reads `.env` next to the compose files. Each backend service lists its variables, with their defaults, limits and requirements, in its own module ([Configuration](../development/repository.md#configuration)). A service whose configuration is not valid does not start, and its log names each variable to correct (FM-74).
+`docker compose` reads `.env` next to the compose files. Each backend service lists its variables, with their defaults, limits and requirements, in its own module ([Configuration](../development/configuration.md)). A service whose configuration is not valid does not start, and its log names each variable to correct (FM-74).
 
 A server reads two compose files: `compose.yaml`, which alone is the development configuration, and `compose.production.yaml`, which sets `APP_ENV=production` and publishes no port but Caddy's. `COMPOSE_FILE` in `.env` names them, so every plain `docker compose` command below uses both.
 

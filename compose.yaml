@@ -9,7 +9,7 @@
 #   rabbitmq   localhost:5672, management UI http://localhost:15672
 # A server adds compose.production.yaml, which undoes both (docs/non-functional/deployment.md#first-start).
 #
-# Variables (docs/development/repository.md#configuration): each service declares, checks and defaults its own
+# Variables (docs/development/configuration.md#configuration): each service declares, checks and defaults its own
 # variables; a name without a value below passes the variable on when .env sets it. What they mean:
 #   api, worker, scheduler   apps/backend/src/base_langchain_rag/<service>/settings.py
 #   migrate                  apps/backend/src/base_langchain_rag/db/settings.py
