@@ -1,6 +1,6 @@
 # AGENTS.md
 
-base-langchain-rag: a web app to ask questions about uploaded Markdown documents, answered by a two-step RAG pipeline (LangChain/LangGraph) with validated citations. Python backend (`apps/backend/`), React + Cloudscape frontend (`apps/frontend/`), docker compose stack.
+base-langchain-rag: a web app to ask questions about uploaded Markdown documents, answered by a two-step RAG pipeline (LangChain/LangGraph) with validated citations. Python backend (`apps/backend/`), React + Cloudscape frontend (`apps/frontend/`), docker compose stack, end-to-end tests (`test-e2e/`).
 
 Every rule in force lives in `docs/`, once, with its reason. How to read, refer to and change these rules, and when to stop and ask the maintainer: [Documentation of decisions](docs/development/documentation.md#documentation-of-decisions).
 
@@ -31,6 +31,6 @@ What users can do and what they see. Read before changing any behaviour a user c
 - [Repository](docs/development/repository.md): language, layout and tools. Read before adding files or tools.
 - [Configuration](docs/development/configuration.md): how each service declares, defaults and checks its environment variables, the environment type, the compose tests. Read before adding or changing an environment variable or a compose service.
 - [Local setup](docs/development/setup.md): requirements, running the stack, backend, migration and frontend commands. Read when setting up or running anything locally.
-- [Tests](docs/development/testing.md): coverage, test kinds, screenshot baselines, the browser error guard. Read before writing or changing a test or any behaviour.
+- [Tests](docs/development/testing.md): coverage, test kinds, where each test lives, screenshot baselines, the browser error guard. Read before writing or changing a test or any behaviour.
 - [Quality gate](docs/development/quality-gate.md): the checks before a push and in CI. Follow it before every push; read it before changing hooks or CI jobs.
 - [Git workflow](docs/development/git-workflow.md): Issues, branches, commits, pull requests, CI, the public repository. Read before starting work, before committing, and before opening an Issue or a pull request or acting on GitHub.

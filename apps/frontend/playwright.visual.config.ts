@@ -16,7 +16,7 @@ const browser = {
 }
 
 export default defineConfig({
-  testDir: 'visual',
+  testDir: 'tests/visual',
   testMatch: '**/*.visual.ts',
   snapshotPathTemplate: '{testDir}/__screenshots__/{projectName}/{arg}{ext}',
   forbidOnly: Boolean(process.env.CI),

@@ -15,8 +15,8 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
-    include: ['tests/**/*.test.{ts,tsx}'],
-    setupFiles: ['tests/setup.ts'],
+    include: ['tests/unit/**/*.test.{ts,tsx}'],
+    setupFiles: ['tests/unit/setup.ts'],
     // The chat page loads on demand: a busy machine (the pre-push gate) can take seconds.
     testTimeout: 20_000,
     coverage: {

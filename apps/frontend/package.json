@@ -12,7 +12,6 @@
     "test": "vitest run --coverage",
     "test:watch": "vitest",
     "generate:api": "uv run --directory ../backend --locked python -m base_langchain_rag.api.openapi ../frontend/openapi.json && node scripts/generate-api-types.ts",
-    "e2e": "playwright test",
     "visual": "node scripts/visual.ts",
     "visual:update": "node scripts/visual.ts --update-snapshots=changed"
   },

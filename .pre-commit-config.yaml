@@ -87,7 +87,7 @@ repos:
         name: frontend vitest (100% coverage)
         entry: npm --prefix apps/frontend run test
         language: system
-        files: ^apps/frontend/
+        files: ^(apps/frontend/|test-e2e/) # tests also check the browser error guard and the references to docs/ there
         pass_filenames: false
         stages: [pre-push]
       # Screenshot tests in the Playwright image (docs/development/quality-gate.md#quality-gate): they need
@@ -97,6 +97,23 @@ repos:
         entry: npm --prefix apps/frontend run visual
         language: system
         files: ^(apps/frontend/|docs/functional/ui-states\.md$)
+        pass_filenames: false
+        stages: [pre-push]
+
+      # End-to-end tests: versions come from test-e2e/package-lock.json. They need the compose
+      # stack, so only CI runs them (docs/development/quality-gate.md#quality-gate).
+      - id: e2e-lint
+        name: end-to-end tests eslint
+        entry: npm --prefix test-e2e run lint
+        language: system
+        files: ^test-e2e/
+        pass_filenames: false
+        stages: [pre-push]
+      - id: e2e-typecheck
+        name: end-to-end tests typecheck
+        entry: npm --prefix test-e2e run typecheck
+        language: system
+        files: ^test-e2e/
         pass_filenames: false
         stages: [pre-push]
 

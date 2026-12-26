@@ -7,6 +7,7 @@ uv sync                          # repository tooling (pre-commit)
 uv run pre-commit install        # install the pre-commit and pre-push hooks
 uv sync --directory apps/backend # backend environment
 npm --prefix apps/frontend ci    # frontend dependencies
+npm --prefix test-e2e ci         # end-to-end test dependencies
 ```
 
 ## Running the stack
@@ -39,6 +40,7 @@ The app is served on http://localhost (Caddy). `compose.yaml` is the development
 ```bash
 cd apps/backend
 uv run pytest                          # tests and coverage
+uv run pytest --no-cov tests/unit      # unit tests only, without Docker
 uv run ruff check                      # lint
 uv run ruff format                     # format
 uv run pyright                         # type check (strict)
@@ -65,10 +67,14 @@ npm --prefix apps/frontend run visual        # screenshot tests, in the Playwrig
 npm --prefix apps/frontend run visual:update # accept new screenshots
 ```
 
+## End-to-end tests
+
 End-to-end tests ([Tests](testing.md#tests)) need the stack started with fake models, as CI does:
 
 ```bash
-npm --prefix apps/frontend exec playwright install chromium   # once
+npm --prefix test-e2e exec playwright install chromium   # once
 FAKE_AI_MODELS=true docker compose up -d --build --wait
-npm --prefix apps/frontend run e2e
+npm --prefix test-e2e run e2e
 ```
+
+`npm --prefix test-e2e run lint` and `npm --prefix test-e2e run typecheck` check their code.
