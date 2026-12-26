@@ -21,7 +21,7 @@ This is a personal reference project. It goes deep on three things rather than c
 - **Full stack, with equal care for backend and frontend.** The user experience is designed as deliberately as the pipeline: a consistent design system instead of a generic AI-generated look, clear feedback when something is loading, empty or wrong, and citations that open the cited passage in its document.
 - **A baseline for my future projects.** It exists to shorten the start of new work. Defaults and trade-offs are documented with their reasons, so they can be revisited for each project's requirements.
 
-**Left out on purpose:** agentic retrieval, reranking, GraphRAG, multimodal input, formats other than Markdown, authentication and multi-tenancy. I have found that features like these vary widely with the project and its business requirements, so a reference app is the wrong place to settle them: this one keeps only solid defaults, and each project adds what it needs. The full picture: [Scope](docs/functional/scope.md).
+**Left out on purpose:** agentic retrieval, reranking, GraphRAG, multimodal input, formats other than Markdown, authentication and multi-tenancy. I have found that features like these vary widely with the type of RAG and the business requirements, so a reference app is the wrong place to settle them: this one keeps only solid defaults, and each project adds what it needs. The full picture: [Scope](docs/functional/scope.md).
 
 ## Architecture
 

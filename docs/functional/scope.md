@@ -16,7 +16,7 @@ A personal project: a full-stack RAG app that serves as a reference baseline for
 * **Product capabilities:** authentication, multi-tenancy, input formats other than Markdown, scaling beyond one host.
 * **Answer quality scores:** the repository holds no evaluation suite; quality is measured on a deployment's own documents ([Evaluations](../non-functional/observability.md#evaluations)).
 
-**Why:** these features vary widely with the project and its business requirements: which ones pay off, and in what form, depends on its documents, users and budget. The baseline keeps only solid defaults, such as a simple pipeline with predictable cost and latency ([Question flow](../non-functional/rag-pipeline.md#question-flow)); a project adds a feature when its own requirements call for it. Being missing here says nothing about a feature's value.
+**Why:** these features vary widely with the type of RAG and the business requirements: which ones pay off, and in what form, depends on a project's documents, users and budget. The baseline keeps only solid defaults, such as a simple pipeline with predictable cost and latency ([Question flow](../non-functional/rag-pipeline.md#question-flow)); a project adds a feature when its own requirements call for it. Being missing here says nothing about a feature's value.
 
 ## Input and users
 
