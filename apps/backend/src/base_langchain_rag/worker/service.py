@@ -25,7 +25,11 @@ from base_langchain_rag.messaging.rabbitmq import RabbitMQ
 from base_langchain_rag.worker.ingest import IngestHandler
 from base_langchain_rag.worker.maintenance import Reconciler, purge_expired_uploads
 from base_langchain_rag.worker.scheduled import JobWork, ScheduledJobHandler
-from base_langchain_rag.worker.settings import WorkerSettings
+from base_langchain_rag.worker.settings import (
+    HEARTBEAT_FILE,
+    HEARTBEAT_INTERVAL_SECONDS,
+    WorkerSettings,
+)
 
 SCHEDULED_JOB_PREFETCH = 1
 """Scheduled Jobs run one at a time (docs/architecture.md#maintenance)."""
@@ -84,8 +88,8 @@ async def run_worker(
             await consume(connection, queue, scheduled, prefetch=SCHEDULED_JOB_PREFETCH)
         logger.info("worker started")
         await beat_until_stopped(
-            settings.heartbeat_file,
-            settings.heartbeat_interval_seconds,
+            HEARTBEAT_FILE,
+            HEARTBEAT_INTERVAL_SECONDS,
             stop,
             alive=connection.connected.is_set,
         )

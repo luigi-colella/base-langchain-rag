@@ -2,7 +2,7 @@
 
 See docs/architecture.md#fake-models.
 
-Without Gemini (`AiModelSettings.uses_fake_models`) the api and the worker embed with
+Without Gemini (`uses_fake_models` in their settings) the api and the worker embed with
 `fake_embeddings()` and the api answers with `FakeChatModel`: no network, no credentials, the same
 results on every run. The fake vectors of two different texts are nearly orthogonal, so a Chunk
 passes the retrieval cutoff only through full-text search (every word of the Question in the Chunk,

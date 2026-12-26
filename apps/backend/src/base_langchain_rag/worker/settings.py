@@ -1,20 +1,17 @@
 """The configuration of the worker: every variable it uses, with its default, limits and rules.
 
-How variables are read, and what `WIRING` and `FIXED` mean: `base_langchain_rag.configuration`.
+How they are read: `base_langchain_rag.configuration`.
 """
 
 import tempfile
-from collections.abc import Iterator
 from datetime import timedelta
 from pathlib import Path
-from typing import Annotated, override
+from typing import Self
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from sqlalchemy import URL
 
 from base_langchain_rag.configuration import (
-    FIXED,
-    WIRING,
     AppEnv,
     ServiceSettings,
     amqp_url,
@@ -34,40 +31,42 @@ def ingest_backoff(attempt: int) -> timedelta:
     return min(INGEST_BACKOFF_MAXIMUM, INGEST_BACKOFF_BASE * 2**doublings)
 
 
-BROKER_ACK_TIMEOUT_SECONDS = 1800
-"""Time a consumer has to ack a message before RabbitMQ gives it out again: the broker's default,
-which `infra/rabbitmq/rabbitmq.conf` keeps (https://www.rabbitmq.com/docs/consumers)."""
+HEARTBEAT_FILE = Path(tempfile.gettempdir()) / "base-langchain-rag.heartbeat"
+"""Touched by the service, read by its Docker healthcheck."""
+HEARTBEAT_INTERVAL_SECONDS = 10
+HEARTBEAT_MAX_AGE_SECONDS = 60
+"""Age after which the healthcheck reports the service unhealthy; several intervals long."""
 
 
 class WorkerSettings(ServiceSettings):
     """The worker service."""
 
-    # PostgreSQL
+    # PostgreSQL. `compose.yaml` sets the host and port.
 
-    postgres_host: Annotated[str, WIRING] = "localhost"
-    postgres_port: Annotated[int, WIRING] = Field(default=5432, ge=1, le=65535)
+    postgres_host: str = "localhost"
+    postgres_port: int = Field(default=5432, ge=1, le=65535)
     postgres_db: str = "base_langchain_rag"
     """The bundled postgres service creates the database and its user at its first start only."""
     postgres_user: str = "base_langchain_rag"
     postgres_password: SecretStr
     """Required."""
 
-    # RabbitMQ
+    # RabbitMQ. `compose.yaml` sets the host, port and virtual host.
 
-    rabbitmq_host: Annotated[str, WIRING] = "localhost"
-    rabbitmq_port: Annotated[int, WIRING] = Field(default=5672, ge=1, le=65535)
-    rabbitmq_vhost: Annotated[str, WIRING] = "/"
+    rabbitmq_host: str = "localhost"
+    rabbitmq_port: int = Field(default=5672, ge=1, le=65535)
+    rabbitmq_vhost: str = "/"
     rabbitmq_user: str = "base_langchain_rag"
     """The bundled broker creates this user at every start, and checks its format
     (`infra/rabbitmq/entrypoint.sh`)."""
     rabbitmq_password: SecretStr
     """Required."""
-    rabbitmq_timeout_seconds: float = Field(default=10.0, gt=0)
+    rabbitmq_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
     """Time to connect to the broker, and for the broker to confirm a published message."""
 
     # AI models (docs/architecture.md#models, docs/architecture.md#fake-models)
 
-    app_env: Annotated[AppEnv, WIRING] = AppEnv.PRODUCTION
+    app_env: AppEnv = AppEnv.PRODUCTION
     """`production` unless set, so that a forgotten setting gets the strict rules. `compose.yaml`
     sets `development`, `compose.production.yaml` sets `production`."""
     google_api_key: SecretStr | None = None
@@ -87,8 +86,11 @@ class WorkerSettings(ServiceSettings):
     """Ingest jobs the worker runs at the same time (the prefetch of its channel)."""
     ingest_max_attempts: int = Field(default=5, ge=1)
     """Tries of an ingest job that keeps failing transiently, before the Document fails."""
-    ingest_timeout_seconds: float = Field(default=300.0, gt=0)
-    """Time one try may take to split, embed and index a Document."""
+    ingest_timeout_seconds: float = Field(default=300.0, gt=0, le=1700)
+    """Time one try may take to split, embed and index a Document. RabbitMQ delivers a job again
+    if it is not acked within 30 minutes (https://www.rabbitmq.com/docs/consumers): the limits of
+    this variable and of `RABBITMQ_TIMEOUT_SECONDS`, for the follow-up job, add up to less
+    (FM-73)."""
 
     # Scheduled Jobs (docs/architecture.md#maintenance). The api, the worker and the scheduler must
     # agree on the intervals: the worker skips a Job older than one.
@@ -98,52 +100,31 @@ class WorkerSettings(ServiceSettings):
     purge_expired_interval_seconds: int = Field(default=900, ge=1)
     """Interval of `scheduler.uploads.purge-expired`."""
 
-    # Liveness
-
-    heartbeat_file: Annotated[Path, FIXED] = (
-        Path(tempfile.gettempdir()) / "base-langchain-rag.heartbeat"
-    )
-    """Touched by the service, read by its Docker healthcheck."""
-    heartbeat_interval_seconds: Annotated[float, FIXED] = Field(default=10.0, gt=0)
-    heartbeat_max_age_seconds: Annotated[float, FIXED] = Field(default=60.0, gt=0)
-    """Age after which the healthcheck reports the service unhealthy."""
-
-    @override
-    def broken_rules(self) -> Iterator[str]:
+    @model_validator(mode="after")
+    def _check_the_rules(self) -> Self:
         """Check the rules between variables.
 
         * Production runs the real models (FM-65, FM-70).
-        * A heartbeat must not expire before the next one is due, or the healthcheck reports a
-          working service as unhealthy.
         * A Document waiting for its last retry must not count as stuck, or reconciliation queues
           it again and uses up an attempt (FM-72). Its stuck timer starts with a try, so it runs
           for that try and the delay after it.
-        * A try, and the publishing of its follow-up job, must end before RabbitMQ gives up on the
-          ack, or the broker delivers the job again while it is still running (FM-73).
         """
-        if self.app_env is AppEnv.PRODUCTION:
-            if self.google_api_key is None:
-                yield "GOOGLE_API_KEY: required when APP_ENV is production"
-            if self.fake_ai_models:
-                yield "FAKE_AI_MODELS: must not be true when APP_ENV is production"
-        if self.heartbeat_max_age_seconds <= self.heartbeat_interval_seconds:
-            yield "HEARTBEAT_MAX_AGE_SECONDS: must be greater than HEARTBEAT_INTERVAL_SECONDS"
+        broken: list[str] = []
+        if self.app_env is AppEnv.PRODUCTION and self.google_api_key is None:
+            broken.append("GOOGLE_API_KEY: required when APP_ENV is production")
+        if self.app_env is AppEnv.PRODUCTION and self.fake_ai_models:
+            broken.append("FAKE_AI_MODELS: must not be true when APP_ENV is production")
         retried = self.ingest_max_attempts > 1
         backoff = ingest_backoff(self.ingest_max_attempts - 1) if retried else timedelta()
         busy_seconds = self.ingest_timeout_seconds + backoff.total_seconds()
         if self.documents_stuck_after_seconds <= busy_seconds:
-            yield (
+            broken.append(
                 "DOCUMENTS_STUCK_AFTER_SECONDS: must be greater than INGEST_TIMEOUT_SECONDS plus "
                 f"the longest retry delay for INGEST_MAX_ATTEMPTS ({busy_seconds:g} in all)"
             )
-        if (
-            self.ingest_timeout_seconds + self.rabbitmq_timeout_seconds
-            >= BROKER_ACK_TIMEOUT_SECONDS
-        ):
-            yield (
-                "INGEST_TIMEOUT_SECONDS: together with RABBITMQ_TIMEOUT_SECONDS, must be less than "
-                f"{BROKER_ACK_TIMEOUT_SECONDS}, the time RabbitMQ waits for an ack"
-            )
+        if broken:
+            raise ValueError("\n".join(broken))
+        return self
 
     @property
     def database_url(self) -> URL:

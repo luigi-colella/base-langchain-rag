@@ -12,9 +12,7 @@ from base_langchain_rag.db.settings import DatabaseSettings
 
 
 async def test_the_upload_is_refused_and_nothing_is_saved(database: DatabaseSettings) -> None:
-    settings = api_settings(
-        database, rabbitmq_port=1, rabbitmq_timeout_seconds=3, readiness_timeout_seconds=3
-    )
+    settings = api_settings(database, rabbitmq_port=1, rabbitmq_timeout_seconds=3)
 
     async with serve(create_app(settings)) as client:
         uploaded = await upload(client, "guide.md", "# Guide\n\nText.")

@@ -3,7 +3,7 @@
 import uvicorn
 
 from base_langchain_rag.api.app import create_app
-from base_langchain_rag.api.settings import ApiSettings
+from base_langchain_rag.api.settings import API_HOST, API_PORT, ApiSettings
 from base_langchain_rag.logs import configure_logging, logging_config
 
 SHUTDOWN_GRACE_SECONDS = 5
@@ -16,8 +16,8 @@ def main() -> None:
     settings = ApiSettings.from_env()
     uvicorn.run(
         create_app(settings),
-        host=settings.api_host,
-        port=settings.api_port,
+        host=API_HOST,
+        port=API_PORT,
         log_config=logging_config(),
         forwarded_allow_ips=settings.forwarded_allow_ips,
         timeout_graceful_shutdown=SHUTDOWN_GRACE_SECONDS,

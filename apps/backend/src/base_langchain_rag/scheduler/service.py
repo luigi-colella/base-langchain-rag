@@ -23,7 +23,11 @@ from base_langchain_rag.messaging.jobs import ScheduledJob
 from base_langchain_rag.messaging.publisher import JobPublisher, PublishError
 from base_langchain_rag.messaging.queues import Queue
 from base_langchain_rag.messaging.rabbitmq import RabbitMQ
-from base_langchain_rag.scheduler.settings import SchedulerSettings
+from base_langchain_rag.scheduler.settings import (
+    HEARTBEAT_FILE,
+    HEARTBEAT_INTERVAL_SECONDS,
+    SchedulerSettings,
+)
 
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 """The origin of every timetable: slots start at whole multiples of the interval after it."""
@@ -90,8 +94,8 @@ async def run_scheduler(
         logger.info("scheduler started")
         try:
             await beat_until_stopped(
-                settings.heartbeat_file,
-                settings.heartbeat_interval_seconds,
+                HEARTBEAT_FILE,
+                HEARTBEAT_INTERVAL_SECONDS,
                 stop,
                 alive=connection.connected.is_set,
             )

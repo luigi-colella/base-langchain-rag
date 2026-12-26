@@ -1,18 +1,19 @@
 """Settings come from the environment and build connection URLs safely."""
 
-import tempfile
 from datetime import timedelta
-from pathlib import Path
+from types import ModuleType
 
 import pytest
-from pydantic import SecretStr, ValidationError
+from pydantic import SecretStr
 
 from base_langchain_rag.api.app import langsmith_client
 from base_langchain_rag.api.settings import ApiSettings
 from base_langchain_rag.configuration import AppEnv, ConfigurationError, amqp_url
 from base_langchain_rag.db.settings import DatabaseSettings
 from base_langchain_rag.messaging.queues import Queue
+from base_langchain_rag.scheduler import settings as scheduler_settings
 from base_langchain_rag.scheduler.settings import SchedulerSettings
+from base_langchain_rag.worker import settings as worker_settings
 from base_langchain_rag.worker.settings import WorkerSettings
 
 
@@ -97,21 +98,9 @@ def test_the_worker_needs_the_gemini_key_and_bounds_its_ingestion(
     assert "google_api_key" not in SchedulerSettings.model_fields
 
 
-@pytest.mark.parametrize("service", [WorkerSettings, SchedulerSettings])
-def test_the_heartbeat_is_fixed_and_outlives_its_interval(
-    monkeypatch: pytest.MonkeyPatch, service: type[WorkerSettings | SchedulerSettings]
-) -> None:
-    _set_required(monkeypatch)
-    monkeypatch.setenv("HEARTBEAT_FILE", "/elsewhere")
-    monkeypatch.setenv("HEARTBEAT_MAX_AGE_SECONDS", "1")
-
-    settings = service.from_env()
-
-    assert settings.heartbeat_file.name == "base-langchain-rag.heartbeat"
-    assert settings.heartbeat_file.parent == Path(tempfile.gettempdir())
-    assert settings.heartbeat_max_age_seconds == 60
-    with pytest.raises(ValidationError, match="HEARTBEAT_MAX_AGE_SECONDS: must be greater"):
-        service.model_validate({"heartbeat_interval_seconds": 60})
+@pytest.mark.parametrize("service", [worker_settings, scheduler_settings])
+def test_a_heartbeat_outlives_several_intervals(service: ModuleType) -> None:
+    assert service.HEARTBEAT_MAX_AGE_SECONDS >= 3 * service.HEARTBEAT_INTERVAL_SECONDS
 
 
 def test_empty_variables_fall_back_to_the_defaults(monkeypatch: pytest.MonkeyPatch) -> None:

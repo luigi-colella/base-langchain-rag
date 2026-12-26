@@ -27,7 +27,6 @@ _KEY = SecretStr("unused")
 def _worker_settings(
     database: DatabaseSettings,
     broker: BrokerSettings,
-    heartbeat: Path,
     *,
     google_api_key: SecretStr | None = _KEY,
 ) -> WorkerSettings:
@@ -36,8 +35,6 @@ def _worker_settings(
         **broker.model_dump(),
         app_env=AppEnv.DEVELOPMENT,
         google_api_key=google_api_key,
-        heartbeat_file=heartbeat,
-        heartbeat_interval_seconds=0.1,
     )
 
 
@@ -50,14 +47,14 @@ async def _wait_for_status(client: httpx.AsyncClient, document_id: str, status: 
             await asyncio.sleep(0.2)
 
 
+@pytest.mark.usefixtures("heartbeat")
 async def test_an_uploaded_document_ends_indexed(
     database: DatabaseSettings, broker: BrokerSettings, tmp_path: Path
 ) -> None:
-    heartbeat = tmp_path / "beat"
     stop = asyncio.Event()
     worker = asyncio.create_task(
         run_worker(
-            _worker_settings(database, broker, heartbeat),
+            _worker_settings(database, broker),
             embeddings=DeterministicFakeEmbedding(size=EMBEDDING_DIMENSIONS),
             stop=stop,
         )
@@ -75,17 +72,17 @@ async def test_an_uploaded_document_ends_indexed(
 
     assert uploaded.json()["status"] == "pending"
     assert details.json()["status"] == "indexed"
-    assert heartbeat.exists()
+    assert (tmp_path / "beat").exists()
 
 
+@pytest.mark.usefixtures("heartbeat")
 async def test_with_fake_models_a_document_is_indexed_without_gemini(
     database: DatabaseSettings,
     broker: BrokerSettings,
-    tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     stop = asyncio.Event()
-    settings = _worker_settings(database, broker, tmp_path / "beat", google_api_key=None)
+    settings = _worker_settings(database, broker, google_api_key=None)
     with caplog.at_level(logging.WARNING):
         worker = asyncio.create_task(run_worker(settings, stop=stop))
         app = create_app(api_settings(database, **broker.model_dump()))
@@ -100,13 +97,13 @@ async def test_with_fake_models_a_document_is_indexed_without_gemini(
     assert FAKE_MODELS_WARNING in caplog.text
 
 
-@pytest.mark.usefixtures("restore_signal_handlers")
+@pytest.mark.usefixtures("heartbeat", "restore_signal_handlers")
 async def test_the_worker_stops_on_sigterm(
     database: DatabaseSettings, broker: BrokerSettings, tmp_path: Path
 ) -> None:
     worker = asyncio.create_task(
         run_worker(
-            _worker_settings(database, broker, tmp_path / "beat"),
+            _worker_settings(database, broker),
             embeddings=DeterministicFakeEmbedding(size=EMBEDDING_DIMENSIONS),
         )
     )

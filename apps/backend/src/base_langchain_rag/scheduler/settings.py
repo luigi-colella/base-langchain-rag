@@ -1,34 +1,38 @@
-"""The configuration of the scheduler: every variable it uses, with its default, limits and rules.
+"""The configuration of the scheduler: every variable it uses, with its default and limits.
 
-How variables are read, and what `WIRING` and `FIXED` mean: `base_langchain_rag.configuration`.
+How they are read: `base_langchain_rag.configuration`.
 """
 
 import tempfile
-from collections.abc import Iterator
 from datetime import timedelta
 from pathlib import Path
-from typing import Annotated, override
 
 from pydantic import Field, SecretStr
 
-from base_langchain_rag.configuration import FIXED, WIRING, ServiceSettings, amqp_url
+from base_langchain_rag.configuration import ServiceSettings, amqp_url
 from base_langchain_rag.messaging.queues import Queue
+
+HEARTBEAT_FILE = Path(tempfile.gettempdir()) / "base-langchain-rag.heartbeat"
+"""Touched by the service, read by its Docker healthcheck."""
+HEARTBEAT_INTERVAL_SECONDS = 10
+HEARTBEAT_MAX_AGE_SECONDS = 60
+"""Age after which the healthcheck reports the service unhealthy; several intervals long."""
 
 
 class SchedulerSettings(ServiceSettings):
     """The scheduler service: no database access."""
 
-    # RabbitMQ
+    # RabbitMQ. `compose.yaml` sets the host, port and virtual host.
 
-    rabbitmq_host: Annotated[str, WIRING] = "localhost"
-    rabbitmq_port: Annotated[int, WIRING] = Field(default=5672, ge=1, le=65535)
-    rabbitmq_vhost: Annotated[str, WIRING] = "/"
+    rabbitmq_host: str = "localhost"
+    rabbitmq_port: int = Field(default=5672, ge=1, le=65535)
+    rabbitmq_vhost: str = "/"
     rabbitmq_user: str = "base_langchain_rag"
     """The bundled broker creates this user at every start, and checks its format
     (`infra/rabbitmq/entrypoint.sh`)."""
     rabbitmq_password: SecretStr
     """Required."""
-    rabbitmq_timeout_seconds: float = Field(default=10.0, gt=0)
+    rabbitmq_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
     """Time to connect to the broker, and for the broker to confirm a published message."""
 
     # Scheduled Jobs (docs/architecture.md#maintenance). The api, the worker and the scheduler must
@@ -38,25 +42,6 @@ class SchedulerSettings(ServiceSettings):
     """Interval of `scheduler.documents.reconcile`."""
     purge_expired_interval_seconds: int = Field(default=900, ge=1)
     """Interval of `scheduler.uploads.purge-expired`."""
-
-    # Liveness
-
-    heartbeat_file: Annotated[Path, FIXED] = (
-        Path(tempfile.gettempdir()) / "base-langchain-rag.heartbeat"
-    )
-    """Touched by the service, read by its Docker healthcheck."""
-    heartbeat_interval_seconds: Annotated[float, FIXED] = Field(default=10.0, gt=0)
-    heartbeat_max_age_seconds: Annotated[float, FIXED] = Field(default=60.0, gt=0)
-    """Age after which the healthcheck reports the service unhealthy."""
-
-    @override
-    def broken_rules(self) -> Iterator[str]:
-        """Check that a heartbeat does not expire before the next one is due.
-
-        Otherwise the healthcheck reports a working service as unhealthy.
-        """
-        if self.heartbeat_max_age_seconds <= self.heartbeat_interval_seconds:
-            yield "HEARTBEAT_MAX_AGE_SECONDS: must be greater than HEARTBEAT_INTERVAL_SECONDS"
 
     @property
     def rabbitmq_url(self) -> str:

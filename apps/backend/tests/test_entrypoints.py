@@ -4,6 +4,7 @@ The modules are executed as `python -m` would, with their collaborators replaced
 imported normally to prove that importing them starts nothing.
 """
 
+import importlib
 import runpy
 import warnings
 from pathlib import Path
@@ -133,9 +134,8 @@ def test_the_scheduler_publishes_jobs_with_settings_from_the_environment(
 def test_healthcheck_exits_with_the_heartbeat_status(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, package: str
 ) -> None:
-    for settings in (WorkerSettings, SchedulerSettings):
-        valid = settings.from_env().model_copy(update={"heartbeat_file": tmp_path / "beat"})
-        monkeypatch.setattr(settings, "from_env", lambda valid=valid: valid)
+    settings = importlib.import_module(f"base_langchain_rag.{package}.settings")
+    monkeypatch.setattr(settings, "HEARTBEAT_FILE", tmp_path / "beat")
 
     with pytest.raises(SystemExit) as missing:
         _run_as_main(f"base_langchain_rag.{package}.healthcheck")

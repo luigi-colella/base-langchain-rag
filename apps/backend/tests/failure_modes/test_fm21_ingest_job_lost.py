@@ -2,8 +2,8 @@
 
 import asyncio
 import uuid
-from pathlib import Path
 
+import pytest
 from broker_settings import BrokerSettings
 from fakes import document_state, insert_document, make_stuck, scheduled_body
 from langchain_core.embeddings import DeterministicFakeEmbedding
@@ -23,8 +23,9 @@ async def _wait_for_status(database: DatabaseSettings, document_id: uuid.UUID, s
             await asyncio.sleep(0.2)
 
 
+@pytest.mark.usefixtures("heartbeat")
 async def test_a_document_whose_job_was_lost_is_indexed_after_reconciliation(
-    database: DatabaseSettings, broker: BrokerSettings, tmp_path: Path
+    database: DatabaseSettings, broker: BrokerSettings
 ) -> None:
     document_id = await insert_document(database)  # committed, but its job never arrived
     await make_stuck(database, document_id)
@@ -32,7 +33,6 @@ async def test_a_document_whose_job_was_lost_is_indexed_after_reconciliation(
         **database.model_dump(),
         **broker.model_dump(),
         google_api_key=SecretStr("unused"),
-        heartbeat_file=tmp_path / "beat",
     )
     stop = asyncio.Event()
     worker = asyncio.create_task(

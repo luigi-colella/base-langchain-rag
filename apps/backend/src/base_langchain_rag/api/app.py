@@ -23,7 +23,7 @@ from base_langchain_rag.api.health import (
     scheduled_jobs_check,
 )
 from base_langchain_rag.api.rate_limit import RateLimit, rate_limiter
-from base_langchain_rag.api.settings import ApiSettings
+from base_langchain_rag.api.settings import READINESS_TIMEOUT_SECONDS, ApiSettings
 from base_langchain_rag.clock import Clock, utc_now
 from base_langchain_rag.fake_models import (
     FAKE_CHAT_MODEL_NAME,
@@ -170,7 +170,7 @@ def create_app(
     app.include_router(
         health_router(
             checks,
-            timeout_seconds=settings.readiness_timeout_seconds,
+            timeout_seconds=READINESS_TIMEOUT_SECONDS,
         )
     )
     app.include_router(

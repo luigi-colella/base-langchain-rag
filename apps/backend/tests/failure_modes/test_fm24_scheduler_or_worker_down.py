@@ -25,6 +25,7 @@ async def _checks(client: httpx.AsyncClient) -> tuple[int, dict[str, str]]:
     return response.status_code, response.json()["checks"]
 
 
+@pytest.mark.usefixtures("heartbeat")
 async def test_readyz_names_the_missing_consumers_while_the_worker_is_down(
     database: DatabaseSettings, broker: BrokerSettings, tmp_path: Path
 ) -> None:
@@ -32,8 +33,6 @@ async def test_readyz_names_the_missing_consumers_while_the_worker_is_down(
         **database.model_dump(),
         **broker.model_dump(),
         google_api_key=SecretStr("unused"),
-        heartbeat_file=tmp_path / "beat",
-        heartbeat_interval_seconds=0.1,
     )
     async with serve(create_app(api_settings(database, **broker.model_dump()))) as client:
         down = await _checks(client)

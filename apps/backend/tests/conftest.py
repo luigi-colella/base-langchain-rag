@@ -24,7 +24,9 @@ from base_langchain_rag.api.settings import ApiSettings
 from base_langchain_rag.db.migrate import alembic_config
 from base_langchain_rag.db.settings import DatabaseSettings
 from base_langchain_rag.messaging.queues import Queue
+from base_langchain_rag.scheduler import service as scheduler_service
 from base_langchain_rag.scheduler.settings import SchedulerSettings
+from base_langchain_rag.worker import service as worker_service
 from base_langchain_rag.worker.settings import WorkerSettings
 
 POSTGRES_IMAGE = "pgvector/pgvector:pg17"
@@ -65,6 +67,14 @@ def clean_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     """Hide the settings variables of the machine running the tests."""
     for name in SETTINGS_VARIABLES:
         monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture
+def heartbeat(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Give the worker and the scheduler a fast heartbeat in `tmp_path / "beat"`."""
+    for module in (worker_service, scheduler_service):
+        monkeypatch.setattr(module, "HEARTBEAT_FILE", tmp_path / "beat")
+        monkeypatch.setattr(module, "HEARTBEAT_INTERVAL_SECONDS", 0.1)
 
 
 @pytest.fixture

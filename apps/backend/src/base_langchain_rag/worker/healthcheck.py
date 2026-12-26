@@ -3,8 +3,7 @@
 import sys
 
 from base_langchain_rag.heartbeat import healthcheck
-from base_langchain_rag.worker.settings import WorkerSettings
+from base_langchain_rag.worker.settings import HEARTBEAT_FILE, HEARTBEAT_MAX_AGE_SECONDS
 
 if __name__ == "__main__":
-    settings = WorkerSettings.from_env()
-    sys.exit(healthcheck(settings.heartbeat_file, settings.heartbeat_max_age_seconds))
+    sys.exit(healthcheck(HEARTBEAT_FILE, HEARTBEAT_MAX_AGE_SECONDS))

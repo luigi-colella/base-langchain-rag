@@ -12,7 +12,7 @@ import yaml
 from pydantic_core import PydanticUndefined
 
 from base_langchain_rag.api.settings import ApiSettings
-from base_langchain_rag.configuration import FIXED, WIRING, AppEnv
+from base_langchain_rag.configuration import AppEnv
 from base_langchain_rag.db.settings import DatabaseSettings
 from base_langchain_rag.scheduler.settings import SchedulerSettings
 from base_langchain_rag.worker.settings import WorkerSettings
@@ -28,6 +28,17 @@ SERVICES = {
     "scheduler": SchedulerSettings,
     "migrate": DatabaseSettings,
 }
+
+SET_BY_COMPOSE = {
+    "APP_ENV",
+    "FORWARDED_ALLOW_IPS",
+    "POSTGRES_HOST",
+    "POSTGRES_PORT",
+    "RABBITMQ_HOST",
+    "RABBITMQ_PORT",
+    "RABBITMQ_VHOST",
+}
+"""The variables `compose.yaml` gives a value to; the others are the operator's."""
 
 
 class ComposeLoader(yaml.SafeLoader):
@@ -61,24 +72,18 @@ def test_services_that_share_a_variable_declare_it_alike() -> None:
 
 @pytest.mark.parametrize("service", SERVICES)
 def test_each_service_gets_exactly_the_variables_it_reads(service: str) -> None:
-    fields = SERVICES[service].model_fields
-
     environment = _services("compose.yaml")[service]["environment"]
 
-    assert set(environment) == {
-        name.upper() for name, field in fields.items() if FIXED not in field.metadata
-    }
+    assert set(environment) == {name.upper() for name in SERVICES[service].model_fields}
 
 
 @pytest.mark.parametrize("service", SERVICES)
-def test_compose_sets_the_wiring_and_no_default_of_an_operator_variable(service: str) -> None:
+def test_compose_sets_only_its_own_variables_and_no_default(service: str) -> None:
     environment = _services("compose.yaml")[service]["environment"]
 
     for name, field in SERVICES[service].model_fields.items():
-        value = environment.get(name.upper())
-        if FIXED in field.metadata:
-            continue
-        if WIRING in field.metadata:
+        value = environment[name.upper()]
+        if name.upper() in SET_BY_COMPOSE:
             assert value is not None
         elif field.default is PydanticUndefined:
             assert value.startswith(f"${{{name.upper()}:?")

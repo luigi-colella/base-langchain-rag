@@ -1,25 +1,28 @@
 """The configuration of the api: every variable it uses, with its default, limits and rules.
 
-How variables are read, and what `WIRING` and `FIXED` mean: `base_langchain_rag.configuration`.
+How they are read: `base_langchain_rag.configuration`.
 """
 
-from collections.abc import Iterator
 from datetime import timedelta
-from typing import Annotated, override
+from typing import Annotated, Self
 
 from limits import parse
-from pydantic import AfterValidator, Field, SecretStr
+from pydantic import AfterValidator, Field, SecretStr, model_validator
 from sqlalchemy import URL
 
 from base_langchain_rag.configuration import (
-    FIXED,
-    WIRING,
     AppEnv,
     ServiceSettings,
     amqp_url,
     postgres_url,
 )
 from base_langchain_rag.messaging.queues import Queue
+
+API_HOST = "0.0.0.0"  # noqa: S104 - the api listens on every interface of its container
+API_PORT = 8000
+"""The port that Caddy, the compose files and the healthcheck expect."""
+READINESS_TIMEOUT_SECONDS = 2.0
+"""Time each check of `/readyz` may take."""
 
 
 def _rate_limit(value: str) -> str:
@@ -41,14 +44,9 @@ type RateLimit = Annotated[str, AfterValidator(_rate_limit)]
 class ApiSettings(ServiceSettings):
     """The api service."""
 
-    # HTTP server
+    # HTTP server. `compose.yaml` sets the trusted peers.
 
-    api_host: Annotated[str, FIXED] = "0.0.0.0"  # noqa: S104 - the api listens on every interface of its container
-    api_port: Annotated[int, FIXED] = Field(default=8000, ge=1, le=65535)
-    """The port that Caddy, the compose files and the healthcheck expect."""
-    readiness_timeout_seconds: Annotated[float, FIXED] = Field(default=2.0, gt=0)
-    """Time each check of `/readyz` may take."""
-    forwarded_allow_ips: Annotated[str, WIRING] = "127.0.0.1"
+    forwarded_allow_ips: str = "127.0.0.1"
     """Peers whose `X-Forwarded-For` header gives the client address (uvicorn's setting). Only the
     infrastructure knows whether something else than Caddy can reach the api
     (docs/architecture.md#rate-limits)."""
@@ -57,32 +55,32 @@ class ApiSettings(ServiceSettings):
     rate_limit_uploads: RateLimit = "30/minute"
     """Requests per client address that upload, confirm, replace or retry Documents."""
 
-    # PostgreSQL
+    # PostgreSQL. `compose.yaml` sets the host and port.
 
-    postgres_host: Annotated[str, WIRING] = "localhost"
-    postgres_port: Annotated[int, WIRING] = Field(default=5432, ge=1, le=65535)
+    postgres_host: str = "localhost"
+    postgres_port: int = Field(default=5432, ge=1, le=65535)
     postgres_db: str = "base_langchain_rag"
     """The bundled postgres service creates the database and its user at its first start only."""
     postgres_user: str = "base_langchain_rag"
     postgres_password: SecretStr
     """Required."""
 
-    # RabbitMQ
+    # RabbitMQ. `compose.yaml` sets the host, port and virtual host.
 
-    rabbitmq_host: Annotated[str, WIRING] = "localhost"
-    rabbitmq_port: Annotated[int, WIRING] = Field(default=5672, ge=1, le=65535)
-    rabbitmq_vhost: Annotated[str, WIRING] = "/"
+    rabbitmq_host: str = "localhost"
+    rabbitmq_port: int = Field(default=5672, ge=1, le=65535)
+    rabbitmq_vhost: str = "/"
     rabbitmq_user: str = "base_langchain_rag"
     """The bundled broker creates this user at every start, and checks its format
     (`infra/rabbitmq/entrypoint.sh`)."""
     rabbitmq_password: SecretStr
     """Required."""
-    rabbitmq_timeout_seconds: float = Field(default=10.0, gt=0)
+    rabbitmq_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
     """Time to connect to the broker, and for the broker to confirm a published message."""
 
     # AI models (docs/architecture.md#models, docs/architecture.md#fake-models)
 
-    app_env: Annotated[AppEnv, WIRING] = AppEnv.PRODUCTION
+    app_env: AppEnv = AppEnv.PRODUCTION
     """`production` unless set, so that a forgotten setting gets the strict rules. `compose.yaml`
     sets `development`, `compose.production.yaml` sets `production`."""
     google_api_key: SecretStr | None = None
@@ -129,20 +127,23 @@ class ApiSettings(ServiceSettings):
     purge_expired_interval_seconds: int = Field(default=900, ge=1)
     """Interval of `scheduler.uploads.purge-expired`."""
 
-    @override
-    def broken_rules(self) -> Iterator[str]:
+    @model_validator(mode="after")
+    def _check_the_rules(self) -> Self:
         """Check the rules between variables.
 
         * Production runs the real models (FM-65, FM-70).
         * Tracing needs its key: without it LangSmith refuses every trace (FM-71).
         """
-        if self.app_env is AppEnv.PRODUCTION:
-            if self.google_api_key is None:
-                yield "GOOGLE_API_KEY: required when APP_ENV is production"
-            if self.fake_ai_models:
-                yield "FAKE_AI_MODELS: must not be true when APP_ENV is production"
+        broken: list[str] = []
+        if self.app_env is AppEnv.PRODUCTION and self.google_api_key is None:
+            broken.append("GOOGLE_API_KEY: required when APP_ENV is production")
+        if self.app_env is AppEnv.PRODUCTION and self.fake_ai_models:
+            broken.append("FAKE_AI_MODELS: must not be true when APP_ENV is production")
         if self.langsmith_tracing and self.langsmith_api_key is None:
-            yield "LANGSMITH_API_KEY: required when LANGSMITH_TRACING is true"
+            broken.append("LANGSMITH_API_KEY: required when LANGSMITH_TRACING is true")
+        if broken:
+            raise ValueError("\n".join(broken))
+        return self
 
     @property
     def database_url(self) -> URL:
