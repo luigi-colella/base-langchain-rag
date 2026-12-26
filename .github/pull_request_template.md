@@ -48,6 +48,7 @@ no diagrams, terminal output or images of anything else.
 
 - **Documented rules followed:** <!-- sections, e.g. docs/non-functional/api.md#streaming -->
 - **Documentation updated:** <!-- sections added or changed, or None -->
+- **README:** <!-- updated: which part; or not affected: why (docs/development/documentation.md#readme) -->
 - **Alternatives weighed:** <!-- for a changed or new rule: the options and why they lost, or None -->
 - **Assumptions made without asking:** <!-- anything inferred rather than stated in the Issue or docs -->
 

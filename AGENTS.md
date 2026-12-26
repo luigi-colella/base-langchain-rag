@@ -4,6 +4,8 @@ Two-Step RAG Reference App: a personal project, a full-stack web app to ask ques
 
 Every rule in force lives in `docs/`, once, with its reason. How to read, refer to and change these rules, and when to stop and ask the maintainer: [Documentation of decisions](docs/development/documentation.md#documentation-of-decisions).
 
+The README ([Two-Step RAG Reference App](README.md)) repeats some facts of the code and the docs for visitors. Before opening a pull request, check whether the change makes any of them untrue: [README](docs/development/documentation.md#readme).
+
 ## Functional requirements: `docs/functional/`
 
 What users can do and what they see. Read before changing any behaviour a user can notice.

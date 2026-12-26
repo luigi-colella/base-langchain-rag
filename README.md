@@ -4,8 +4,6 @@ A full-stack RAG app, backend and frontend, that answers questions about your Ma
 
 "Two-step" is how it answers: it always searches the documents first, then writes the answer from what it found, instead of letting an agent decide when and how often to search ([Question flow](docs/non-functional/rag-pipeline.md#question-flow)).
 
-**Tech stack:** Python, FastAPI, LangChain, LangGraph, PostgreSQL + pgvector, RabbitMQ · TypeScript, React, Cloudscape · Docker Compose, Playwright, GitHub Actions
-
 ## Preview
 
 ![A question about a fictional company handbook is answered with numbered citations and the Supported status; a citation opens its passage, highlighted in the document; a question the documents do not answer gets Not found.](docs/assets/demo.gif)
