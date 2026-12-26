@@ -1,6 +1,6 @@
 """YAML front matter is split off the indexed text and names the Document.
 
-See docs/architecture.md#front-matter.
+See docs/functional/documents.md#front-matter.
 """
 
 import pytest

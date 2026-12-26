@@ -28,7 +28,7 @@ READINESS_TIMEOUT_SECONDS = 2.0
 def _rate_limit(value: str) -> str:
     """Accept only the notation of the `limits` library, such as `30/minute`.
 
-    See docs/architecture.md#rate-limits.
+    See docs/non-functional/api.md#rate-limits.
     """
     try:
         parse(value)
@@ -49,7 +49,7 @@ class ApiSettings(ServiceSettings):
     forwarded_allow_ips: str = "127.0.0.1"
     """Peers whose `X-Forwarded-For` header gives the client address (uvicorn's setting). Only the
     infrastructure knows whether something else than Caddy can reach the api
-    (docs/architecture.md#rate-limits)."""
+    (docs/non-functional/api.md#rate-limits)."""
     rate_limit_api: RateLimit = "600/minute"
     """Requests per client address to any `/api` route."""
     rate_limit_uploads: RateLimit = "30/minute"
@@ -78,7 +78,8 @@ class ApiSettings(ServiceSettings):
     rabbitmq_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
     """Time to connect to the broker, and for the broker to confirm a published message."""
 
-    # AI models (docs/architecture.md#models, docs/architecture.md#fake-models)
+    # AI models
+    # (docs/non-functional/rag-pipeline.md#models, docs/non-functional/rag-pipeline.md#fake-models)
 
     app_env: AppEnv = AppEnv.PRODUCTION
     """`production` unless set, so that a forgotten setting gets the strict rules. `compose.yaml`
@@ -90,20 +91,22 @@ class ApiSettings(ServiceSettings):
     """Embed and answer with deterministic fakes instead of Gemini, also when there is a key:
     answers are not real. For end-to-end tests; refused in production."""
 
-    # Questions (docs/architecture.md#question-flow, docs/architecture.md#retrieval)
+    # Questions (docs/non-functional/rag-pipeline.md#question-flow
+    # and docs/non-functional/rag-pipeline.md#retrieval)
 
     chat_model: str = Field(default="google_genai:gemini-3.5-flash-lite", min_length=1)
     """`<provider>:<model>` for LangChain's `init_chat_model`; the provider's integration package
     must be installed and its credentials set (for `google_genai`, `GOOGLE_API_KEY`). The default is
     a light model, chosen for latency, cost and request quotas; a larger one may cite and abstain
-    more reliably (docs/evals.md)."""
+    more reliably (docs/non-functional/observability.md#evaluating-with-langsmith)."""
     retrieval_min_similarity: float = Field(default=0.6, ge=0, le=1)
     """Cosine similarity a Chunk needs to pass the retrieval cutoff, unless it matches the
-    Question's words in full-text search (docs/architecture.md#retrieval)."""
+    Question's words in full-text search (docs/non-functional/rag-pipeline.md#retrieval)."""
     retrieval_top_k: int = Field(default=6, ge=1, le=20)
     """Chunks given to the chat model at most."""
     langsmith_tracing: bool = False
-    """Send traces of the RAG graph to LangSmith (docs/architecture.md#observability)."""
+    """Send traces of the RAG graph to LangSmith
+    (docs/non-functional/observability.md#observability)."""
     langsmith_api_key: SecretStr | None = None
     """Required when `LANGSMITH_TRACING` is true."""
     langsmith_endpoint: str = Field(
@@ -119,7 +122,8 @@ class ApiSettings(ServiceSettings):
     """Time in `pending` or `processing` after which a Document can be retried by the user and
     is queued again by reconciliation."""
 
-    # Scheduled Jobs (docs/architecture.md#maintenance). The api, the worker and the scheduler must
+    # Scheduled Jobs (docs/non-functional/services.md#maintenance). The api, the worker and the
+    # scheduler must
     # agree on the intervals: `/readyz` reports a Job that has not run for two.
 
     reconcile_interval_seconds: int = Field(default=900, ge=1)

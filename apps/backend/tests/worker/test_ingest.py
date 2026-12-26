@@ -1,6 +1,6 @@
 """The ingest handler moves a Document through its statuses.
 
-See docs/architecture.md#document-lifecycle and docs/architecture.md#queues.
+See docs/functional/documents.md#document-lifecycle and docs/non-functional/services.md#queues.
 """
 
 from datetime import timedelta

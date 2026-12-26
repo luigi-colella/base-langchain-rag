@@ -1,6 +1,6 @@
 """The Markdown that the splitter handles correctly, and what it does not handle yet.
 
-See docs/architecture.md#supported-markdown.
+See docs/functional/documents.md#supported-markdown.
 
 LangChain's `MarkdownHeaderTextSplitter` reads the text line by line: it strips every line,
 removes the characters that are not printable and takes any line starting with `#` and a space

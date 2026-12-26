@@ -2,7 +2,7 @@ import type { APIRequestContext, Page } from '@playwright/test'
 import { expect, test } from '../playwright/guard.ts'
 import { deleteDocumentsNamed, uniquePrefix } from './library.ts'
 
-// The stack runs with FAKE_AI_MODELS=true (docs/architecture.md#fake-models): a Question whose
+// The stack runs with FAKE_AI_MODELS=true (docs/non-functional/rag-pipeline.md#fake-models): a Question whose
 // words are all in a Chunk gets the fake model's Supported Answer citing [1]; any other Question is
 // Not found.
 const FAKE_ANSWER = 'This answer was written by the fake chat model of the end-to-end tests [1].'

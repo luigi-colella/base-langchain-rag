@@ -1,7 +1,7 @@
 import { test as base, expect, type Page } from '@playwright/test'
 
 // Errors in the browser that no test asserts are regressions nobody sees
-// (docs/development.md#browser-error-guard): a console error or warning, an uncaught exception or a
+// (docs/development/testing.md#browser-error-guard): a console error or warning, an uncaught exception or a
 // request that never got a response fails the test. A test that provokes one on purpose declares it
 // with `browserErrors.expect(pattern)`.
 

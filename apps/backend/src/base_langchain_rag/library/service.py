@@ -1,9 +1,10 @@
 """The Library's operations: upload, confirm, list, delete, replace and retry.
 
-See docs/architecture.md#document-lifecycle.
+See docs/functional/documents.md#document-lifecycle.
 
 Every operation that creates or resets a Document publishes its ingest job inside the database
-transaction, after writing the row and before the commit (docs/architecture.md#queues): if the
+transaction, after writing the row and before the commit
+(docs/non-functional/services.md#queues): if the
 broker does not confirm the job, nothing is saved.
 """
 
@@ -44,7 +45,7 @@ from base_langchain_rag.library.validation import validate_upload
 from base_langchain_rag.messaging.publisher import IngestPublisher, PublishError
 
 PENDING_UPLOAD_LIFETIME = timedelta(hours=1)
-"""How long a Pending Upload waits for confirmation (docs/architecture.md#scripts)."""
+"""How long a Pending Upload waits for confirmation (docs/functional/documents.md#scripts)."""
 
 _IN_INGESTION = (DocumentStatus.PENDING, DocumentStatus.PROCESSING)
 

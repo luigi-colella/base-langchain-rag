@@ -1,4 +1,4 @@
-// Run the screenshot tests in the official Playwright image (docs/development.md#screenshot-tests),
+// Run the screenshot tests in the official Playwright image (docs/development/testing.md#screenshot-tests),
 // whatever the machine: build the app, then run Playwright in a container of the image whose
 // version is the installed @playwright/test. Arguments go to Playwright, e.g. `--update-snapshots`
 // or a test file.

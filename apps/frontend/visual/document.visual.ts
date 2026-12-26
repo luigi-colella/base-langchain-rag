@@ -3,7 +3,8 @@ import { expect, screenshot, test, unanswered } from './fixtures.ts'
 
 const CHUNK = '30000000-0000-4000-8000-000000000001'
 const CONTENT = '# Guide\n\nPress <b>Start</b> first.\n\n## Hours\n\nThe office opens at nine.\nIt closes at five.\n'
-// Every supported Markdown element (docs/architecture.md#supported-markdown), raw HTML included.
+// Every supported Markdown element (docs/functional/documents.md#supported-markdown), raw HTML
+// included.
 const EVERY_ELEMENT = [
   '# Guide',
   '',

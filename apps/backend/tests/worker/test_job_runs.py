@@ -1,6 +1,6 @@
 """A scheduled Job runs at most once in effect: its idempotency key is recorded.
 
-See docs/architecture.md#maintenance.
+See docs/non-functional/services.md#maintenance.
 """
 
 from datetime import UTC, datetime

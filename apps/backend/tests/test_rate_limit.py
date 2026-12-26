@@ -1,4 +1,7 @@
-"""Rate limits count requests per client address and scope (docs/architecture.md#rate-limits)."""
+"""Rate limits count requests per client address and scope.
+
+See docs/non-functional/api.md#rate-limits.
+"""
 
 import pytest
 from fastapi import Request

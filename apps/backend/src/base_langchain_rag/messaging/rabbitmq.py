@@ -1,4 +1,4 @@
-"""RabbitMQ through aio-pika (docs/architecture.md#queues).
+"""RabbitMQ through aio-pika (docs/non-functional/services.md#queues).
 
 Each service opens one reconnecting connection (aio-pika's `RobustConnection`). Messages go to
 the default exchange, routed by the queue name, with the mandatory flag and publisher confirms:

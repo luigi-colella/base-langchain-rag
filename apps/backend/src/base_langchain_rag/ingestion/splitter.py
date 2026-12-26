@@ -1,6 +1,6 @@
 """Splitting a Document into Chunks with LangChain's Markdown splitters.
 
-See docs/architecture.md#supported-markdown.
+See docs/functional/documents.md#supported-markdown.
 
 `MarkdownHeaderTextSplitter` splits the text at every ATX heading and records the headings above
 each section; `RecursiveCharacterTextSplitter` then cuts the sections longer than a Chunk. The

@@ -43,7 +43,7 @@ const NEW_CONVERSATION_TITLE = 'New conversation'
 
 /**
  * `/chat/:conversationId`: one Conversation, streamed from its thread
- * (docs/architecture.md#streaming).
+ * (docs/non-functional/api.md#streaming).
  */
 export function ConversationPage() {
   const { conversationId } = useParams<'conversationId'>()
@@ -71,7 +71,7 @@ interface AnswerBubbleProps {
 
 /**
  * An Answer with its citations, its status and, if it cites a deleted Document, an alert
- * (docs/architecture.md#document-lifecycle).
+ * (docs/functional/documents.md#document-lifecycle).
  */
 function AnswerBubble({ text, answer, streaming, askAgainDisabled, onAskAgain }: AnswerBubbleProps) {
   const citesDeleted = answer?.citations.some((citation) => citation.document_id === null) === true
@@ -211,7 +211,7 @@ function QuestionInput({ busy, onAsk }: QuestionInputProps) {
 
 /**
  * An old link, or a tab left open, to a Conversation deleted since
- * (docs/architecture.md#conversation-deletion).
+ * (docs/functional/conversations.md#conversation-deletion).
  */
 function DeletedConversation() {
   const navigate = useNavigate()

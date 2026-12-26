@@ -2,7 +2,8 @@
 
 A Chunk's text is not an exact passage of its Document (FM-46): the splitter strips lines, drops
 blank lines and joins blocks with hard line breaks. It keeps every other character in order
-(docs/architecture.md#supported-markdown), so a Chunk is found by its characters that are not
+(docs/functional/documents.md#supported-markdown), so a Chunk is found by its characters that are
+not
 whitespace.
 """
 

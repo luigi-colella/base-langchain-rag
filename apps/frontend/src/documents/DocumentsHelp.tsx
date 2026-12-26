@@ -3,7 +3,7 @@ import HelpPanel from '@cloudscape-design/components/help-panel'
 
 /**
  * What the Documents page does and how to update a Document
- * (docs/architecture.md#document-lifecycle).
+ * (docs/functional/documents.md#document-lifecycle).
  */
 export function DocumentsHelp() {
   return (

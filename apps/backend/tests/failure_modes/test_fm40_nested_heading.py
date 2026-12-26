@@ -1,6 +1,6 @@
 """FM-40: a file with a heading inside a block quote or a list is rejected.
 
-See docs/architecture.md#supported-markdown.
+See docs/functional/documents.md#supported-markdown.
 """
 
 import pytest

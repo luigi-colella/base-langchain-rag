@@ -1,6 +1,6 @@
 """Threads: Conversations answered as runs whose events clients follow and replay.
 
-See docs/architecture.md#streaming.
+See docs/non-functional/api.md#streaming.
 
 `run.start` stores the run and its first events, then answers in a task of the api process:
 the graph runs with LangChain's event streaming (`astream_events(version="v3")`), and every
@@ -11,7 +11,8 @@ last sequence number it saw misses nothing and gets nothing twice (FM-33).
 Runs live in the api process: at shutdown the running ones fail, and at start any run left
 running by a crash is failed, so that no client waits forever.
 
-Deleting a thread (docs/architecture.md#conversation-deletion) stops its running run, deletes the
+Deleting a thread (docs/functional/conversations.md#conversation-deletion) stops its running run,
+deletes the
 Conversation and ends the thread's subscriptions; the client's reconnection is then refused.
 """
 
@@ -224,7 +225,7 @@ class Threads:
         converter = GraphEvents(run.answer_id)
         with warnings.catch_warnings():
             # Event streaming v3 is experimental: its versions are pinned
-            # (docs/architecture.md#streaming).
+            # (docs/non-functional/api.md#streaming).
             warnings.simplefilter("ignore", LangChainBetaWarning)
             with self._conversations.tracing():
                 stream = await self._conversations.graph.astream_events(

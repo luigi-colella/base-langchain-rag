@@ -1,6 +1,6 @@
 """FM-43: a file with a character that the splitter would remove is rejected.
 
-See docs/architecture.md#supported-markdown.
+See docs/functional/documents.md#supported-markdown.
 
 The splitter removes every character that is not printable: tabs, no-break and ideographic
 spaces, and invisible ones such as the joiners of emoji sequences and of Persian or Indic text.

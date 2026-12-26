@@ -1,7 +1,7 @@
 """FM-65: `GOOGLE_API_KEY` is not set.
 
 In production the api and the worker refuse to start, naming the variable; in development they start
-with the fake models (docs/architecture.md#fake-models).
+with the fake models (docs/non-functional/rag-pipeline.md#fake-models).
 """
 
 import pytest

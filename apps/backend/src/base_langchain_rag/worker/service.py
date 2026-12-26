@@ -1,6 +1,6 @@
 """The worker: consumes the job queues until SIGTERM.
 
-See docs/architecture.md#queues and docs/architecture.md#maintenance.
+See docs/non-functional/services.md#queues and docs/non-functional/services.md#maintenance.
 
 Ingest jobs run `INGEST_CONCURRENCY` at a time; scheduled Jobs one at a time (prefetch 1, and
 their queues have a single active consumer, so one worker runs them across the deployment).
@@ -32,7 +32,7 @@ from base_langchain_rag.worker.settings import (
 )
 
 SCHEDULED_JOB_PREFETCH = 1
-"""Scheduled Jobs run one at a time (docs/architecture.md#maintenance)."""
+"""Scheduled Jobs run one at a time (docs/non-functional/services.md#maintenance)."""
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +47,7 @@ async def run_worker(
     """Consume ingest and scheduled jobs until `stop` is set, by default on SIGTERM or SIGINT.
 
     `embeddings` replaces the Gemini model and `clock` the current time, for tests. Without
-    Gemini the embeddings are deterministic fakes (docs/architecture.md#fake-models).
+    Gemini the embeddings are deterministic fakes (docs/non-functional/rag-pipeline.md#fake-models).
     """
     if settings.uses_fake_models:
         logger.warning(FAKE_MODELS_WARNING)

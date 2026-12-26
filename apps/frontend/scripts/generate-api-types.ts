@@ -1,5 +1,5 @@
 // Generates src/api/schema.ts, the types of the api client, from openapi.json
-// (docs/architecture.md#api-client). Run `npm run generate:api`, which first writes openapi.json
+// (docs/non-functional/frontend.md#api-client). Run `npm run generate:api`, which first writes openapi.json
 // from the backend's routes.
 import { writeFile } from 'node:fs/promises'
 import openapiTS, { astToString } from 'openapi-typescript'

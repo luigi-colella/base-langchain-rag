@@ -1,6 +1,6 @@
 """Routes of the Agent Protocol subset that `HttpAgentServerAdapter` uses.
 
-See docs/architecture.md#streaming.
+See docs/non-functional/api.md#streaming.
 
 * `POST /threads/{id}/commands`: `run.start` asks a Question; other commands are refused.
 * `POST /threads/{id}/stream/events`: the thread's events as SSE, from `since` on.
@@ -10,7 +10,8 @@ A thread is a Conversation with the same id; the first `run.start` creates it. C
 answered in the protocol's own terms (`success` or `error` bodies). The state of a thread that
 does not exist is a 404; its event stream waits for the events of its first run, because the
 client subscribes to a new Conversation before asking its first Question. A deleted thread
-(docs/architecture.md#conversation-deletion) refuses `run.start`, and its state and event stream are
+(docs/functional/conversations.md#conversation-deletion) refuses `run.start`, and its state and
+event stream are
 a 404 `conversation_deleted`; deleting a thread ends its open event streams.
 """
 

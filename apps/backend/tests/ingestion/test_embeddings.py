@@ -1,4 +1,7 @@
-"""Every environment embeds with the same model and dimensions (docs/architecture.md#models)."""
+"""Every environment embeds with the same model and dimensions.
+
+See docs/non-functional/rag-pipeline.md#models.
+"""
 
 from pydantic import SecretStr
 

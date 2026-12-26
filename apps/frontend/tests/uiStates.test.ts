@@ -2,11 +2,11 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 
-// docs/ui-states.md lists every UI state and flow; each one has a screenshot test whose title
-// starts with its ID (docs/development.md#screenshot-tests). This test keeps the two in step.
+// docs/functional/ui-states.md lists every UI state and flow; each one has a screenshot test whose title
+// starts with its ID (docs/development/testing.md#screenshot-tests). This test keeps the two in step.
 
 const FRONTEND = join(import.meta.dirname, '..')
-const CATALOGUE = join(FRONTEND, '..', '..', 'docs', 'ui-states.md')
+const CATALOGUE = join(FRONTEND, '..', '..', 'docs', 'functional', 'ui-states.md')
 const VISUAL = join(FRONTEND, 'visual')
 
 /** The IDs of the catalogue, with the test file each row names. */

@@ -1,5 +1,5 @@
-# CI on every pull request to main and every push to main (docs/development.md#git-workflow). It
-# runs the same checks as the pre-push hook (docs/development.md#quality-gate) in a clean
+# CI on every pull request to main and every push to main (docs/development/git-workflow.md#git-workflow). It
+# runs the same checks as the pre-push hook (docs/development/quality-gate.md#quality-gate) in a clean
 # environment. Its jobs are required status checks in strict mode: a pull request merges only when
 # they pass on a branch up to date with main.
 name: CI
@@ -191,7 +191,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Create .env with throwaway passwords
-        # Deterministic fake models replace Gemini (docs/architecture.md#fake-models), so no Gemini
+        # Deterministic fake models replace Gemini (docs/non-functional/rag-pipeline.md#fake-models), so no Gemini
         # key is needed.
         run: |
           {

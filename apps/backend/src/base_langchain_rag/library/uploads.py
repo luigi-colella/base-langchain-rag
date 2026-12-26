@@ -54,7 +54,7 @@ def _refuse_unsupported_markdown(
 ) -> None:
     """Refuse the upload if the text to index cannot be split.
 
-    See docs/architecture.md#supported-markdown.
+    See docs/functional/documents.md#supported-markdown.
 
     The splitter reads the text without front matter, as the worker does; the lines it reports
     are turned back into lines of the uploaded file.
@@ -103,7 +103,7 @@ def _affected_lines(element: ScriptElement) -> str:
 def confirmation_message(elements: tuple[ScriptElement, ...]) -> str:
     """Return the question asked before `<script>` elements are removed.
 
-    See docs/architecture.md#scripts.
+    See docs/functional/documents.md#scripts.
     """
     count = len(elements)
     if count == 1:

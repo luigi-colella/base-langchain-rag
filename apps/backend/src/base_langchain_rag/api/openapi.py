@@ -1,6 +1,7 @@
 """Write the api's OpenAPI document: `python -m base_langchain_rag.api.openapi PATH`.
 
-The frontend's API client is generated from this document (docs/architecture.md#api-client). The app
+The frontend's API client is generated from this document
+(docs/non-functional/frontend.md#api-client). The app
 is built with placeholder settings and fake models, so writing the document needs no service,
 credential or network access.
 """

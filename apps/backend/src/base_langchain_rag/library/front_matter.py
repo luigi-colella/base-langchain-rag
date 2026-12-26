@@ -1,6 +1,6 @@
 """YAML front matter: kept out of the indexed text, its `title` names the Document.
 
-See docs/architecture.md#front-matter.
+See docs/functional/documents.md#front-matter.
 """
 
 import base64

@@ -30,7 +30,7 @@ class ConversationNotFoundError(QuestionError):
 class ConversationDeletedError(QuestionError):
     """The Conversation was deleted: only its id is kept.
 
-    See docs/architecture.md#conversation-deletion.
+    See docs/functional/conversations.md#conversation-deletion.
     """
 
     code = "conversation_deleted"

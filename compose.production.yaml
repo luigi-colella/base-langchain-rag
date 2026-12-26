@@ -1,5 +1,5 @@
 # Production changes to compose.yaml. A server reads both files: put this line in its .env
-# (docs/deployment.md#first-start), then use plain `docker compose` commands.
+# (docs/non-functional/deployment.md#first-start), then use plain `docker compose` commands.
 #
 #   COMPOSE_FILE=compose.yaml:compose.production.yaml
 #

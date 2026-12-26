@@ -112,7 +112,7 @@ function columns(onAction: (action: RowAction, document: DocumentSummary) => voi
 
 /**
  * The Library: upload, list, retry, replace and delete Documents
- * (docs/architecture.md#document-lifecycle, docs/architecture.md#scripts).
+ * (docs/functional/documents.md#document-lifecycle, docs/functional/documents.md#scripts).
  */
 export function DocumentsPage() {
   const documents = useDocuments()

@@ -1,6 +1,6 @@
 """The worker's handler of `api.documents.ingest` jobs.
 
-See docs/architecture.md#document-lifecycle and docs/architecture.md#queues.
+See docs/functional/documents.md#document-lifecycle and docs/non-functional/services.md#queues.
 
 A job moves its Document from `pending` (or `processing`, when a job is redelivered after a
 crash) to `processing`, indexes it, then marks it `indexed`. Every outcome has one path:

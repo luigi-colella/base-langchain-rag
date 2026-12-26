@@ -1,4 +1,6 @@
-"""Reading a dead-letter queue (docs/architecture.md#queues, docs/architecture.md#maintenance).
+"""Reading a dead-letter queue.
+
+See docs/non-functional/services.md#queues, docs/non-functional/services.md#maintenance.
 
 Reconciliation takes the jobs that RabbitMQ dead-lettered from `api.documents.ingest` and fails
 their Documents. The dead letters are taken without acknowledgement and acked only after the

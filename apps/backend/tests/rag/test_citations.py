@@ -1,6 +1,6 @@
 """The Answer Status follows from the Answer's citation markers alone.
 
-See docs/architecture.md#answer-status.
+See docs/functional/conversations.md#answer-status.
 """
 
 import pytest

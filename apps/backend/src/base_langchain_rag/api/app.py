@@ -100,9 +100,10 @@ def create_app(
     `publisher` replaces it (tests). Questions are answered by `settings.chat_model`, built
     here so that a wrong model setting stops the api at start, unless `chat_model` replaces it;
     `embeddings` replaces the Gemini embeddings. Without Gemini both are deterministic
-    fakes, whatever is passed (docs/architecture.md#fake-models). The `Conversations` service is
+    fakes, whatever is passed (docs/non-functional/rag-pipeline.md#fake-models). The `Conversations`
+    service is
     `app.state.conversations`, and the `Threads` service, which streams Answers
-    (docs/architecture.md#streaming), `app.state.threads`.
+    (docs/non-functional/api.md#streaming), `app.state.threads`.
     """
     engine = create_async_engine(settings.database_url, pool_pre_ping=True)
     model_name = model_display_name(settings.chat_model)

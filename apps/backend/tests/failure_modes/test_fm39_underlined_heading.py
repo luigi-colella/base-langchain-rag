@@ -1,6 +1,6 @@
 """FM-39: a file with a heading underlined with `===` or `---` is rejected.
 
-See docs/architecture.md#supported-markdown.
+See docs/functional/documents.md#supported-markdown.
 """
 
 import pytest

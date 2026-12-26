@@ -1,6 +1,6 @@
 """Conversation routes: the list, one Conversation's summary, and deletion.
 
-See docs/architecture.md#conversation-deletion.
+See docs/functional/conversations.md#conversation-deletion.
 """
 
 import uuid

@@ -1,7 +1,7 @@
 """What the services' configuration modules share: how variables are read, not which exist.
 
 Each service declares every variable it uses in its own `settings` module, and nowhere else
-(docs/development.md#configuration):
+(docs/development/configuration.md#configuration):
 
 * api: `base_langchain_rag.api.settings`
 * worker: `base_langchain_rag.worker.settings`

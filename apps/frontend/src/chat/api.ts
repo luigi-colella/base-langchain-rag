@@ -20,7 +20,7 @@ export interface CitationInfo {
 }
 
 /**
- * The reliability signals of an Answer (docs/architecture.md#answer-status), by the id of its
+ * The reliability signals of an Answer (docs/functional/conversations.md#answer-status), by the id of its
  * message.
  */
 export interface AnswerInfo {
@@ -52,7 +52,7 @@ export async function getConversation(conversationId: string): Promise<Conversat
 
 /**
  * Delete a Conversation; a Question being answered is stopped
- * (docs/architecture.md#conversation-deletion).
+ * (docs/functional/conversations.md#conversation-deletion).
  */
 export async function deleteConversation(conversationId: string): Promise<void> {
   const path = { conversation_id: conversationId }
@@ -61,7 +61,7 @@ export async function deleteConversation(conversationId: string): Promise<void> 
 
 /**
  * Whether the api refused because the Conversation was deleted
- * (docs/architecture.md#conversation-deletion).
+ * (docs/functional/conversations.md#conversation-deletion).
  */
 export function isDeletedConversation(error: unknown): boolean {
   return error instanceof ApiError && error.code === 'conversation_deleted'

@@ -2,7 +2,7 @@ import { format } from 'node:util'
 import { afterEach, beforeEach, vi } from 'vitest'
 
 // A console error or warning that no test asserts is a regression nobody sees
-// (docs/development.md#browser-error-guard): the test that caused it fails. A test that provokes
+// (docs/development/testing.md#browser-error-guard): the test that caused it fails. A test that provokes
 // one on purpose declares it first.
 
 const LEVELS = ['error', 'warn'] as const

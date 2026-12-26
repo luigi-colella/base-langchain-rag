@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# The caddy service: Caddy serving the built SPA (docs/architecture.md#services). The Caddyfile is
+# The caddy service: Caddy serving the built SPA (docs/non-functional/services.md#services). The Caddyfile is
 # mounted from infra/caddy/ by the compose file.
 
 FROM node:24-alpine AS build
