@@ -1,4 +1,4 @@
-# The base-langchain-rag stack (docs/non-functional/services.md#services), configured for development.
+# The RAG Reference App stack (docs/non-functional/services.md#services), configured for development.
 # Queues: docs/non-functional/services.md#queues.
 #
 #   docker compose up -d --wait     # needs .env, see docs/development/setup.md#running-the-stack

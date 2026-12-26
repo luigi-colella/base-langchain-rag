@@ -1,11 +1,13 @@
-# Base LangChain RAG
+# RAG Reference App
 
-Ask questions in natural language about your Markdown documents. Upload files, chat with them, and get answers that always cite their sources and state whether they are supported by your documents.
+A full-stack RAG app, backend and frontend, that answers questions about your Markdown documents. Upload files, chat with them, and get answers that cite their sources and state whether they are supported by your documents.
+
+This is a personal project. It serves as a reference to shorten the development of projects with similar requirements: a working example of a RAG pipeline with its API, UI, background processing, tests and deployment ([Scope](docs/functional/scope.md)).
 
 > [!IMPORTANT]
-> **Not intended for production environments.** This project is a reference implementation of a RAG pipeline, provided as is, without support, SLAs or security guarantees.
+> **Not a product, and not intended for production environments.** It is provided as is, without support, SLAs or security guarantees.
 >
-> If you want to use it commercially, or you need capabilities it does not offer, contact the [repository owner](https://github.com/luigi-colella).
+> **No license.** The project is for personal use, so it is published without a license: you can read the code, but reusing it needs the permission of the [repository owner](https://github.com/luigi-colella).
 
 ## Preview
 

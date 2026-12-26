@@ -51,7 +51,7 @@ def test_the_module_writes_the_document_to_the_path_it_is_given(
         warnings.simplefilter("ignore", RuntimeWarning)  # the module is already imported
         runpy.run_module("base_langchain_rag.api.openapi", run_name="__main__")
 
-    assert json.loads(path.read_text(encoding="utf-8"))["info"]["title"] == "Base LangChain RAG"
+    assert json.loads(path.read_text(encoding="utf-8"))["info"]["title"] == "RAG Reference App"
 
 
 def test_the_module_needs_exactly_one_path() -> None:
