@@ -23,7 +23,46 @@ This is a personal reference project. It goes deep on three things rather than c
 
 **Left out on purpose:** agentic retrieval, reranking, GraphRAG, multimodal input, formats other than Markdown, authentication and multi-tenancy. A project that needs one of them adds it to this baseline. The full picture: [Scope](docs/functional/scope.md).
 
+## Architecture
+
+```mermaid
+flowchart TB
+  browser([Browser])
+  subgraph stack[Docker Compose stack]
+    caddy[<b>Caddy</b><br/>TLS + React UI]
+    api[<b>api</b><br/>FastAPI + LangGraph]
+    scheduler[<b>scheduler</b><br/>APScheduler]
+    mq{{<b>RabbitMQ</b><br/>job queues}}
+    worker[<b>worker</b><br/>ingestion + maintenance]
+    pg[(<b>PostgreSQL</b><br/>pgvector + full-text)]
+  end
+  gemini[[<b>Gemini API</b><br/>chat + embeddings]]
+
+  browser <-->|HTTPS, streamed answers| caddy
+  caddy <--> api
+  api -->|ingestion jobs| mq
+  scheduler -->|scheduled jobs| mq
+  mq --> worker
+  api <-->|hybrid search,<br/>conversations| pg
+  worker -->|chunks + vectors| pg
+  api <--> gemini
+  worker <--> gemini
+```
+
+- **Upload.** The api validates the file, stores it and queues a job; the worker splits it, embeds it and indexes it in PostgreSQL, retrying transient failures.
+- **Question.** The api runs a LangGraph graph: hybrid search, answer with numbered citations, citation check. The answer streams to the browser as it is written, and a client that reconnects misses nothing.
+
+Every service, queue and health check: [Services](docs/non-functional/services.md). The two flows step by step: [RAG pipeline](docs/non-functional/rag-pipeline.md).
+
 ## Documentation
 
-- Quick start: [Running the stack](docs/development/setup.md#running-the-stack); on a server: [Deployment](docs/non-functional/deployment.md).
-- Every document, and how to contribute: [AGENTS.md](AGENTS.md).
+The documentation is what the coding agents work from: every rule is written once, with the reason behind it. It is also the best way to see how the project was designed.
+
+| Area | What it covers | Start with |
+|---|---|---|
+| **Functional** | What users can do and what they see | [Conversations](docs/functional/conversations.md), [Failure-mode catalogue](docs/functional/failure-modes.md), [UI catalogue](docs/functional/ui-states.md) |
+| **Non-functional** | How the system is built and operated, and why | [RAG pipeline](docs/non-functional/rag-pipeline.md), [Frontend](docs/non-functional/frontend.md), [Security](docs/non-functional/security.md) |
+| **Development** | How agents and the maintainer work together | [Git workflow](docs/development/git-workflow.md), [Tests](docs/development/testing.md), [Quality gate](docs/development/quality-gate.md) |
+
+- **Run it:** [Running the stack](docs/development/setup.md#running-the-stack); on a server: [Deployment](docs/non-functional/deployment.md).
+- **Full index, and the entry point for coding agents:** [AGENTS.md](AGENTS.md).
