@@ -8,7 +8,7 @@ Every rule in force lives in `docs/`, once, with its reason. How to read, refer 
 
 What users can do and what they see. Read before changing any behaviour a user can notice.
 
-- [Scope](docs/functional/scope.md): purpose, input format, language, the Library.
+- [Scope](docs/functional/scope.md): purpose, focus, what is left out on purpose, input format, language, the Library. Read before proposing a new capability.
 - [Documents](docs/functional/documents.md): uploads (validation, scripts, supported Markdown, duplicates, front matter) and the document lifecycle.
 - [Conversations](docs/functional/conversations.md): Conversations, Answer Status, Conversation deletion.
 - [Glossary](docs/functional/glossary.md): the domain terms. Read before naming anything in code, UI text or docs.
