@@ -6,6 +6,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from broker_settings import BrokerSettings
 from conftest import serve
 from fakes import FakeClock, api_settings, execute, library_api
 from langchain_core.embeddings import DeterministicFakeEmbedding
@@ -13,9 +14,10 @@ from pydantic import SecretStr
 
 from base_langchain_rag.api.app import create_app
 from base_langchain_rag.db.models import EMBEDDING_DIMENSIONS
+from base_langchain_rag.db.settings import DatabaseSettings
 from base_langchain_rag.messaging.queues import Queue
-from base_langchain_rag.settings import BrokerSettings, DatabaseSettings, WorkerSettings
 from base_langchain_rag.worker.service import run_worker
+from base_langchain_rag.worker.settings import WorkerSettings
 
 
 async def _checks(client: httpx.AsyncClient) -> tuple[int, dict[str, str]]:
@@ -23,6 +25,7 @@ async def _checks(client: httpx.AsyncClient) -> tuple[int, dict[str, str]]:
     return response.status_code, response.json()["checks"]
 
 
+@pytest.mark.usefixtures("heartbeat")
 async def test_readyz_names_the_missing_consumers_while_the_worker_is_down(
     database: DatabaseSettings, broker: BrokerSettings, tmp_path: Path
 ) -> None:
@@ -30,8 +33,6 @@ async def test_readyz_names_the_missing_consumers_while_the_worker_is_down(
         **database.model_dump(),
         **broker.model_dump(),
         google_api_key=SecretStr("unused"),
-        heartbeat_file=tmp_path / "beat",
-        heartbeat_interval_seconds=0.1,
     )
     async with serve(create_app(api_settings(database, **broker.model_dump()))) as client:
         down = await _checks(client)

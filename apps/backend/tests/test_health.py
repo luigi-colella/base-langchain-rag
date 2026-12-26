@@ -6,14 +6,16 @@ import aio_pika
 import httpx
 import pytest
 from aio_pika.abc import AbstractIncomingMessage
+from broker_settings import BrokerSettings
 from conftest import serve
 from fastapi import FastAPI
 from pydantic import SecretStr
 
 from base_langchain_rag.api.app import create_app
 from base_langchain_rag.api.health import ReadinessCheck, health_router
+from base_langchain_rag.api.settings import ApiSettings
+from base_langchain_rag.db.settings import DatabaseSettings
 from base_langchain_rag.messaging.queues import Queue
-from base_langchain_rag.settings import ApiSettings, BrokerSettings, DatabaseSettings
 
 
 async def _ok() -> None:

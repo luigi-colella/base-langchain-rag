@@ -178,17 +178,19 @@ class Conversations:
         *,
         tracing: bool = False,
         tracing_client: Client | None = None,
+        tracing_project: str | None = None,
     ) -> None:
         """Answer with `graph`; trace its runs to LangSmith only if `tracing`.
 
         See docs/architecture.md#observability.
 
-        `tracing_client` replaces the client configured by the `LANGSMITH_*` variables.
+        `tracing_client` sends the traces, to `tracing_project`.
         """
         self._sessions = sessions
         self._graph = graph
         self._tracing = tracing
         self._tracing_client = tracing_client
+        self._tracing_project = tracing_project
 
     @property
     def graph(self) -> RagGraph:
@@ -197,7 +199,11 @@ class Conversations:
 
     def tracing(self) -> AbstractContextManager[None]:
         """Trace the graph runs inside this context to LangSmith only if tracing is on."""
-        return tracing_context(enabled=self._tracing, client=self._tracing_client)
+        return tracing_context(
+            enabled=self._tracing,
+            client=self._tracing_client,
+            project_name=self._tracing_project,
+        )
 
     async def history(self, conversation_id: uuid.UUID) -> list[Turn]:
         """Return the last `HISTORY_TURNS` turns of the Conversation, oldest first.

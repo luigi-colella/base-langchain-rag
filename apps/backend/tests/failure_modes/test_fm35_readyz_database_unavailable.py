@@ -6,7 +6,7 @@ from conftest import serve
 from pydantic import SecretStr
 
 from base_langchain_rag.api.app import create_app
-from base_langchain_rag.settings import ApiSettings
+from base_langchain_rag.api.settings import ApiSettings
 
 
 def _closed_port() -> int:
@@ -24,7 +24,6 @@ async def test_readyz_reports_degraded_while_the_api_stays_alive() -> None:
         google_api_key=SecretStr("unused"),
         rabbitmq_port=1,
         rabbitmq_password=SecretStr("unused"),
-        readiness_timeout_seconds=1,
     )
 
     async with serve(create_app(settings)) as client:

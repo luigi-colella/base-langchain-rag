@@ -10,7 +10,7 @@ from sqlalchemy.pool import NullPool
 
 from base_langchain_rag.db.migrate import DATABASE_URL_ATTRIBUTE
 from base_langchain_rag.db.models import Base
-from base_langchain_rag.settings import DatabaseSettings
+from base_langchain_rag.db.settings import DatabaseSettings
 
 if TYPE_CHECKING:
     from sqlalchemy import URL

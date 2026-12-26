@@ -2,7 +2,7 @@
 
 from fakes import FakePublisher, library_api, upload
 
-from base_langchain_rag.settings import DatabaseSettings
+from base_langchain_rag.db.settings import DatabaseSettings
 
 
 async def test_a_text_file_is_rejected_as_not_markdown(database: DatabaseSettings) -> None:

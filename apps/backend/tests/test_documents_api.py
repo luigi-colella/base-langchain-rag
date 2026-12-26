@@ -16,7 +16,7 @@ from fakes import (
     upload,
 )
 
-from base_langchain_rag.settings import DatabaseSettings
+from base_langchain_rag.db.settings import DatabaseSettings
 
 SCRIPT = "<script>alert(1)</script>\n"
 

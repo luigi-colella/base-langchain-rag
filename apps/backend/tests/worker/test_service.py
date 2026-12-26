@@ -7,31 +7,34 @@ from pathlib import Path
 
 import httpx
 import pytest
+from broker_settings import BrokerSettings
 from conftest import serve
 from fakes import api_settings, upload
 from langchain_core.embeddings import DeterministicFakeEmbedding
 from pydantic import SecretStr
 
 from base_langchain_rag.api.app import create_app
+from base_langchain_rag.configuration import AppEnv
 from base_langchain_rag.db.models import EMBEDDING_DIMENSIONS
-from base_langchain_rag.settings import BrokerSettings, DatabaseSettings, WorkerSettings
+from base_langchain_rag.db.settings import DatabaseSettings
+from base_langchain_rag.fake_models import FAKE_MODELS_WARNING
 from base_langchain_rag.worker.service import run_worker
+from base_langchain_rag.worker.settings import WorkerSettings
+
+_KEY = SecretStr("unused")
 
 
 def _worker_settings(
     database: DatabaseSettings,
     broker: BrokerSettings,
-    heartbeat: Path,
     *,
-    fake_ai_models: bool = False,
+    google_api_key: SecretStr | None = _KEY,
 ) -> WorkerSettings:
     return WorkerSettings(
         **database.model_dump(),
         **broker.model_dump(),
-        google_api_key=SecretStr("unused"),
-        heartbeat_file=heartbeat,
-        heartbeat_interval_seconds=0.1,
-        fake_ai_models=fake_ai_models,
+        app_env=AppEnv.DEVELOPMENT,
+        google_api_key=google_api_key,
     )
 
 
@@ -44,14 +47,14 @@ async def _wait_for_status(client: httpx.AsyncClient, document_id: str, status: 
             await asyncio.sleep(0.2)
 
 
+@pytest.mark.usefixtures("heartbeat")
 async def test_an_uploaded_document_ends_indexed(
     database: DatabaseSettings, broker: BrokerSettings, tmp_path: Path
 ) -> None:
-    heartbeat = tmp_path / "beat"
     stop = asyncio.Event()
     worker = asyncio.create_task(
         run_worker(
-            _worker_settings(database, broker, heartbeat),
+            _worker_settings(database, broker),
             embeddings=DeterministicFakeEmbedding(size=EMBEDDING_DIMENSIONS),
             stop=stop,
         )
@@ -69,17 +72,17 @@ async def test_an_uploaded_document_ends_indexed(
 
     assert uploaded.json()["status"] == "pending"
     assert details.json()["status"] == "indexed"
-    assert heartbeat.exists()
+    assert (tmp_path / "beat").exists()
 
 
+@pytest.mark.usefixtures("heartbeat")
 async def test_with_fake_models_a_document_is_indexed_without_gemini(
     database: DatabaseSettings,
     broker: BrokerSettings,
-    tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     stop = asyncio.Event()
-    settings = _worker_settings(database, broker, tmp_path / "beat", fake_ai_models=True)
+    settings = _worker_settings(database, broker, google_api_key=None)
     with caplog.at_level(logging.WARNING):
         worker = asyncio.create_task(run_worker(settings, stop=stop))
         app = create_app(api_settings(database, **broker.model_dump()))
@@ -91,16 +94,16 @@ async def test_with_fake_models_a_document_is_indexed_without_gemini(
             stop.set()
             await asyncio.wait_for(worker, timeout=10)
 
-    assert "FAKE_AI_MODELS is on" in caplog.text
+    assert FAKE_MODELS_WARNING in caplog.text
 
 
-@pytest.mark.usefixtures("restore_signal_handlers")
+@pytest.mark.usefixtures("heartbeat", "restore_signal_handlers")
 async def test_the_worker_stops_on_sigterm(
     database: DatabaseSettings, broker: BrokerSettings, tmp_path: Path
 ) -> None:
     worker = asyncio.create_task(
         run_worker(
-            _worker_settings(database, broker, tmp_path / "beat"),
+            _worker_settings(database, broker),
             embeddings=DeterministicFakeEmbedding(size=EMBEDDING_DIMENSIONS),
         )
     )

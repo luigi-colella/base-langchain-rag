@@ -15,17 +15,21 @@ from langchain_core.embeddings import Embeddings
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from base_langchain_rag.clock import Clock, utc_now
-from base_langchain_rag.fake_models import fake_embeddings
+from base_langchain_rag.fake_models import FAKE_MODELS_WARNING, fake_embeddings
 from base_langchain_rag.heartbeat import beat_until_stopped, install_stop_handlers
 from base_langchain_rag.ingestion.embeddings import gemini_embeddings
 from base_langchain_rag.ingestion.indexer import Indexer
 from base_langchain_rag.messaging.consumer import consume
 from base_langchain_rag.messaging.queues import Queue
 from base_langchain_rag.messaging.rabbitmq import RabbitMQ
-from base_langchain_rag.settings import WorkerSettings
 from base_langchain_rag.worker.ingest import IngestHandler
 from base_langchain_rag.worker.maintenance import Reconciler, purge_expired_uploads
 from base_langchain_rag.worker.scheduled import JobWork, ScheduledJobHandler
+from base_langchain_rag.worker.settings import (
+    HEARTBEAT_FILE,
+    HEARTBEAT_INTERVAL_SECONDS,
+    WorkerSettings,
+)
 
 SCHEDULED_JOB_PREFETCH = 1
 """Scheduled Jobs run one at a time (docs/architecture.md#maintenance)."""
@@ -42,11 +46,11 @@ async def run_worker(
 ) -> None:
     """Consume ingest and scheduled jobs until `stop` is set, by default on SIGTERM or SIGINT.
 
-    `embeddings` replaces the Gemini model and `clock` the current time, for tests. With
-    `FAKE_AI_MODELS` the embeddings are deterministic fakes (docs/architecture.md#fake-models).
+    `embeddings` replaces the Gemini model and `clock` the current time, for tests. Without
+    Gemini the embeddings are deterministic fakes (docs/architecture.md#fake-models).
     """
-    if settings.fake_ai_models:
-        logger.warning("FAKE_AI_MODELS is on: Documents get fake embeddings, for end-to-end tests")
+    if settings.uses_fake_models:
+        logger.warning(FAKE_MODELS_WARNING)
         embeddings = fake_embeddings()
     if stop is None:
         stop = asyncio.Event()
@@ -84,8 +88,8 @@ async def run_worker(
             await consume(connection, queue, scheduled, prefetch=SCHEDULED_JOB_PREFETCH)
         logger.info("worker started")
         await beat_until_stopped(
-            settings.heartbeat_file,
-            settings.heartbeat_interval_seconds,
+            HEARTBEAT_FILE,
+            HEARTBEAT_INTERVAL_SECONDS,
             stop,
             alive=connection.connected.is_set,
         )

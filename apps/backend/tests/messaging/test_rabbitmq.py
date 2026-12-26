@@ -10,6 +10,7 @@ from typing import NoReturn
 import aio_pika
 import pytest
 from aio_pika.abc import AbstractConnection, AbstractIncomingMessage
+from broker_settings import BrokerSettings
 from brokers import get_message, unreachable_broker
 
 from base_langchain_rag.messaging.jobs import IngestJob
@@ -20,7 +21,6 @@ from base_langchain_rag.messaging.rabbitmq import (
     RabbitIngestPublisher,
     RabbitMQ,
 )
-from base_langchain_rag.settings import BrokerSettings
 
 
 async def test_an_ingest_job_is_confirmed_and_queued_as_persistent_json(

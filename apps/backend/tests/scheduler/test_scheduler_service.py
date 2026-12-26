@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from broker_settings import BrokerSettings
 from brokers import consume_messages
 from fakes import FakeClock, FakeJobPublisher
 
@@ -19,7 +20,7 @@ from base_langchain_rag.scheduler.service import (
     run_scheduler,
     slot_start,
 )
-from base_langchain_rag.settings import BrokerSettings, SchedulerSettings
+from base_langchain_rag.scheduler.settings import SchedulerSettings
 
 FIFTEEN_MINUTES = timedelta(minutes=15)
 
@@ -108,20 +109,19 @@ async def test_the_scheduler_publishes_every_job_at_start_and_every_interval() -
     assert all((slot - EPOCH) % timedelta(seconds=1) == timedelta(0) for slot in slots)
 
 
-def _settings(broker: BrokerSettings, heartbeat: Path) -> SchedulerSettings:
+def _settings(broker: BrokerSettings) -> SchedulerSettings:
     return SchedulerSettings(
         **broker.model_dump(),
-        heartbeat_file=heartbeat,
-        heartbeat_interval_seconds=0.1,
     )
 
 
+@pytest.mark.usefixtures("heartbeat")
 async def test_the_scheduler_publishes_to_rabbitmq_until_stopped(
     broker: BrokerSettings, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.INFO)
     stop = asyncio.Event()
-    scheduler = asyncio.create_task(run_scheduler(_settings(broker, tmp_path / "beat"), stop=stop))
+    scheduler = asyncio.create_task(run_scheduler(_settings(broker), stop=stop))
     try:
         received = await consume_messages(
             broker, [Queue.DOCUMENTS_RECONCILE, Queue.UPLOADS_PURGE_EXPIRED]
@@ -139,9 +139,9 @@ async def test_the_scheduler_publishes_to_rabbitmq_until_stopped(
     assert "scheduler stopped" in caplog.text
 
 
-@pytest.mark.usefixtures("restore_signal_handlers")
+@pytest.mark.usefixtures("heartbeat", "restore_signal_handlers")
 async def test_the_scheduler_stops_on_sigterm(broker: BrokerSettings, tmp_path: Path) -> None:
-    scheduler = asyncio.create_task(run_scheduler(_settings(broker, tmp_path / "beat")))
+    scheduler = asyncio.create_task(run_scheduler(_settings(broker)))
     async with asyncio.timeout(20):
         while not (tmp_path / "beat").exists():  # noqa: ASYNC110 - polling the heartbeat file
             await asyncio.sleep(0.1)

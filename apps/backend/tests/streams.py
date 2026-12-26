@@ -13,9 +13,9 @@ from fastapi import FastAPI
 from langsmith import Client
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from base_langchain_rag.db.settings import DatabaseSettings
 from base_langchain_rag.rag.conversations import Conversations
 from base_langchain_rag.rag.graph import RagGraph
-from base_langchain_rag.settings import DatabaseSettings
 from base_langchain_rag.streaming.protocol import ProtocolEvent, Subscription
 from base_langchain_rag.streaming.store import RunStore
 from base_langchain_rag.streaming.threads import Threads
@@ -33,16 +33,22 @@ async def threads_on(
     *,
     store: Callable[[async_sessionmaker[Any]], RunStore] = RunStore,
     tracing_client: Client | None = None,
+    tracing_project: str | None = None,
     **options: Any,  # noqa: ANN401 - any option of the service
 ) -> AsyncGenerator[Threads]:
     """Yield the Threads service on the database, answering with `graph`; stop it at the end.
 
-    With `tracing_client`, the graph's runs are traced to LangSmith through that client.
+    With `tracing_client`, the graph's runs are traced to LangSmith through that client,
+    to `tracing_project`.
     """
     engine = create_async_engine(database.database_url)
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     conversations = Conversations(
-        sessions, graph, tracing=tracing_client is not None, tracing_client=tracing_client
+        sessions,
+        graph,
+        tracing=tracing_client is not None,
+        tracing_client=tracing_client,
+        tracing_project=tracing_project,
     )
     threads = Threads(conversations, store(sessions), **options)
     try:

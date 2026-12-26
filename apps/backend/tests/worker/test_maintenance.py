@@ -19,10 +19,10 @@ from fakes import (
     scheduled_handler,
 )
 
+from base_langchain_rag.db.settings import DatabaseSettings
 from base_langchain_rag.ingestion.failures import DEAD_LETTERED_REASON, EXHAUSTED_REASON
 from base_langchain_rag.messaging.dead_letters import DeadLetter
 from base_langchain_rag.messaging.queues import Queue
-from base_langchain_rag.settings import DatabaseSettings
 from base_langchain_rag.worker.maintenance import (
     DEAD_LETTER_BATCH,
     Reconciler,

@@ -8,7 +8,7 @@ import uuid
 from deletion import DELETED, tombstone
 from fakes import execute, library_api
 
-from base_langchain_rag.settings import DatabaseSettings
+from base_langchain_rag.db.settings import DatabaseSettings
 
 
 async def test_the_second_deletion_is_refused(database: DatabaseSettings) -> None:

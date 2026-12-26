@@ -9,6 +9,7 @@ from fastapi.routing import APIRoute
 from langchain.chat_models import init_chat_model
 from langchain_core.embeddings import Embeddings
 from langchain_core.language_models import BaseChatModel
+from langsmith import Client
 from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
@@ -22,8 +23,14 @@ from base_langchain_rag.api.health import (
     scheduled_jobs_check,
 )
 from base_langchain_rag.api.rate_limit import RateLimit, rate_limiter
+from base_langchain_rag.api.settings import READINESS_TIMEOUT_SECONDS, ApiSettings
 from base_langchain_rag.clock import Clock, utc_now
-from base_langchain_rag.fake_models import FAKE_CHAT_MODEL_NAME, FakeChatModel, fake_embeddings
+from base_langchain_rag.fake_models import (
+    FAKE_CHAT_MODEL_NAME,
+    FAKE_MODELS_WARNING,
+    FakeChatModel,
+    fake_embeddings,
+)
 from base_langchain_rag.ingestion.embeddings import gemini_embeddings
 from base_langchain_rag.library.service import Library
 from base_langchain_rag.logs import RequestIdMiddleware
@@ -32,7 +39,6 @@ from base_langchain_rag.messaging.rabbitmq import RabbitIngestPublisher, RabbitM
 from base_langchain_rag.rag.conversations import Conversations
 from base_langchain_rag.rag.graph import build_rag_graph
 from base_langchain_rag.rag.retrieval import ChunkRetriever
-from base_langchain_rag.settings import ApiSettings
 from base_langchain_rag.streaming.routes import threads_router
 from base_langchain_rag.streaming.store import RunStore
 from base_langchain_rag.streaming.threads import Threads
@@ -69,6 +75,16 @@ def chat_model_from(chat_model: str, google_api_key: SecretStr) -> BaseChatModel
     return init_chat_model(chat_model)
 
 
+def langsmith_client(settings: ApiSettings) -> Client | None:
+    """Return the client that sends traces, `None` when tracing is off."""
+    if not settings.langsmith_tracing or settings.langsmith_api_key is None:
+        return None
+    return Client(
+        api_url=settings.langsmith_endpoint,
+        api_key=settings.langsmith_api_key.get_secret_value(),
+    )
+
+
 def create_app(
     settings: ApiSettings,
     *,
@@ -83,15 +99,15 @@ def create_app(
     and `/readyz` then also checks the broker and that the worker consumes every queue, unless
     `publisher` replaces it (tests). Questions are answered by `settings.chat_model`, built
     here so that a wrong model setting stops the api at start, unless `chat_model` replaces it;
-    `embeddings` replaces the Gemini embeddings. With `FAKE_AI_MODELS` both are deterministic
+    `embeddings` replaces the Gemini embeddings. Without Gemini both are deterministic
     fakes, whatever is passed (docs/architecture.md#fake-models). The `Conversations` service is
     `app.state.conversations`, and the `Threads` service, which streams Answers
     (docs/architecture.md#streaming), `app.state.threads`.
     """
     engine = create_async_engine(settings.database_url, pool_pre_ping=True)
     model_name = model_display_name(settings.chat_model)
-    if settings.fake_ai_models:
-        logger.warning("FAKE_AI_MODELS is on: questions get fake answers, for end-to-end tests")
+    if settings.uses_fake_models:
+        logger.warning(FAKE_MODELS_WARNING)
         chat_model, embeddings = FakeChatModel(), fake_embeddings()
         model_name = FAKE_CHAT_MODEL_NAME
     if chat_model is None:
@@ -123,6 +139,8 @@ def create_app(
         sessions,
         build_rag_graph(chat_model, retriever.retrieve, model_name=model_name),
         tracing=settings.langsmith_tracing,
+        tracing_client=langsmith_client(settings),
+        tracing_project=settings.langsmith_project,
     )
     threads = Threads(conversations, RunStore(sessions), clock=clock)
     limiter = rate_limiter()
@@ -152,7 +170,7 @@ def create_app(
     app.include_router(
         health_router(
             checks,
-            timeout_seconds=settings.readiness_timeout_seconds,
+            timeout_seconds=READINESS_TIMEOUT_SECONDS,
         )
     )
     app.include_router(

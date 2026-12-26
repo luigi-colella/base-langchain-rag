@@ -16,9 +16,9 @@ from fakes import (
     insert_document,
 )
 
+from base_langchain_rag.db.settings import DatabaseSettings
 from base_langchain_rag.messaging.jobs import MalformedJobError
-from base_langchain_rag.settings import DatabaseSettings
-from base_langchain_rag.worker.ingest import Backoff
+from base_langchain_rag.worker.ingest import retry_delay
 
 
 async def test_a_pending_document_is_indexed(
@@ -80,11 +80,10 @@ async def test_a_malformed_body_is_refused(database: DatabaseSettings) -> None:
             await handle(b"{}")
 
 
-def test_backoff_doubles_up_to_its_maximum_with_jitter() -> None:
-    backoff = Backoff(base=timedelta(seconds=10), maximum=timedelta(seconds=60))
-
-    assert backoff.delay(1, jitter=0) == timedelta(seconds=5)
-    assert backoff.delay(1, jitter=0.5) == timedelta(seconds=7.5)
-    assert backoff.delay(2, jitter=0) == timedelta(seconds=10)
-    assert backoff.delay(3, jitter=0.999) < timedelta(seconds=40)
-    assert backoff.delay(10, jitter=0) == timedelta(seconds=30)
+def test_the_retry_delay_doubles_up_to_its_maximum_with_jitter() -> None:
+    assert retry_delay(1, jitter=0) == timedelta(seconds=5)
+    assert retry_delay(1, jitter=0.5) == timedelta(seconds=7.5)
+    assert retry_delay(2, jitter=0) == timedelta(seconds=10)
+    assert retry_delay(3, jitter=0.999) < timedelta(seconds=40)
+    assert retry_delay(10, jitter=0) == timedelta(minutes=5)
+    assert retry_delay(10_000, jitter=0) == timedelta(minutes=5)

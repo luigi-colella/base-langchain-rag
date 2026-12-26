@@ -11,7 +11,7 @@ from fakes import api_app, execute, library_api
 from rag_fakes import FakeRetriever, conversations_on, fake_graph, index_document, replying
 from streams import events_until_terminal, question_input, served_over_http, sse_events
 
-from base_langchain_rag.settings import DatabaseSettings
+from base_langchain_rag.db.settings import DatabaseSettings
 
 GUIDE = """# Guide
 

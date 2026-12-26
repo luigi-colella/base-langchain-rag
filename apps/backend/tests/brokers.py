@@ -5,12 +5,12 @@ import time
 
 import aio_pika
 from aio_pika.abc import AbstractIncomingMessage
+from broker_settings import BrokerSettings
 from pydantic import SecretStr
 
 from base_langchain_rag.messaging.consumer import consume
 from base_langchain_rag.messaging.queues import Queue
 from base_langchain_rag.messaging.rabbitmq import RabbitMQ
-from base_langchain_rag.settings import BrokerSettings
 
 
 async def get_message(
@@ -34,7 +34,12 @@ async def get_message(
 
 def unreachable_broker() -> BrokerSettings:
     """Return the settings of a broker that does not exist: nothing listens on port 1."""
-    return BrokerSettings(rabbitmq_port=1, rabbitmq_password=SecretStr("unused"))
+    return BrokerSettings(
+        rabbitmq_host="localhost",
+        rabbitmq_user="unused",
+        rabbitmq_port=1,
+        rabbitmq_password=SecretStr("unused"),
+    )
 
 
 async def consume_until(

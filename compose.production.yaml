@@ -1,0 +1,24 @@
+# Production changes to compose.yaml. A server reads both files: put this line in its .env
+# (docs/deployment.md#first-start), then use plain `docker compose` commands.
+#
+#   COMPOSE_FILE=compose.yaml:compose.production.yaml
+#
+# `!reset` needs Docker Compose 2.24 or later.
+
+x-production: &production
+  # Strict configuration: GOOGLE_API_KEY is required and the fake models are refused.
+  APP_ENV: production
+
+services:
+  api:
+    environment: *production
+    ports: !reset [] # Caddy is the only entry point
+
+  worker:
+    environment: *production
+
+  postgres:
+    ports: !reset []
+
+  rabbitmq:
+    ports: !reset []

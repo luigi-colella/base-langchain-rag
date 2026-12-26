@@ -5,7 +5,7 @@ See docs/architecture.md#supported-markdown.
 
 from fakes import unsupported_markdown_message
 
-from base_langchain_rag.settings import DatabaseSettings
+from base_langchain_rag.db.settings import DatabaseSettings
 
 
 async def test_a_link_reference_definition_is_rejected(database: DatabaseSettings) -> None:

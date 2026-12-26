@@ -32,6 +32,7 @@ from streams import (
 )
 
 from base_langchain_rag.db.models import RunStatus
+from base_langchain_rag.db.settings import DatabaseSettings
 from base_langchain_rag.rag.citations import NOT_FOUND_MESSAGE
 from base_langchain_rag.rag.conversations import MAX_QUESTION_LENGTH
 from base_langchain_rag.rag.errors import (
@@ -39,7 +40,6 @@ from base_langchain_rag.rag.errors import (
     InvalidQuestionError,
     QuestionInProgressError,
 )
-from base_langchain_rag.settings import DatabaseSettings
 from base_langchain_rag.streaming.protocol import ANSWER_CHANNEL, ProtocolEvent, Subscription
 from base_langchain_rag.streaming.store import NewRun, RunStore
 from base_langchain_rag.streaming.threads import (
@@ -176,7 +176,10 @@ async def test_a_traced_run_names_its_conversation_question_and_answer(
     message_id = uuid.uuid4()
 
     async with threads_on(
-        database, fake_graph(replying(REPLY), FakeRetriever(retrieved())), tracing_client=client
+        database,
+        fake_graph(replying(REPLY), FakeRetriever(retrieved())),
+        tracing_client=client,
+        tracing_project="quokkas",
     ) as threads:
         await threads.start_run(thread_id, question_input(QUESTION, message_id=str(message_id)))
         await run_events(threads, thread_id)
@@ -192,6 +195,7 @@ async def test_a_traced_run_names_its_conversation_question_and_answer(
     }
     created = {body["name"]: body["extra"]["metadata"] for body in session.bodies if "name" in body}
     assert {"two-step-rag", "retrieve", "generate"} <= created.keys()
+    assert {body["session_name"] for body in session.bodies if "name" in body} == {"quokkas"}
     assert all(metadata.items() >= labels.items() for metadata in created.values())
 
 

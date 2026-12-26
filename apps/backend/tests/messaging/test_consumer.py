@@ -5,12 +5,12 @@ from enum import StrEnum
 import aio_pika
 import pytest
 from aio_pika.exceptions import ChannelNotFoundEntity
+from broker_settings import BrokerSettings
 from brokers import consume_until, get_message
 
 from base_langchain_rag.messaging.consumer import consume
 from base_langchain_rag.messaging.jobs import MalformedJobError
 from base_langchain_rag.messaging.queues import Queue
-from base_langchain_rag.settings import BrokerSettings
 
 
 async def test_a_handled_job_is_acked(broker: BrokerSettings) -> None:

@@ -7,7 +7,7 @@ normalization form, whatever the file name (docs/architecture.md#duplicates).
 import pytest
 from fakes import FakePublisher, library_api, upload
 
-from base_langchain_rag.settings import DatabaseSettings
+from base_langchain_rag.db.settings import DatabaseSettings
 
 ORIGINAL = "---\ntitle: Café guide\n---\n# Café\n\nOpening hours.\n"
 
