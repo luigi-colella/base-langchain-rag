@@ -1,14 +1,16 @@
 # AGENTS.md
 
-base-langchain-rag: a web app to ask questions about uploaded Markdown documents, answered by a two-step RAG pipeline (LangChain/LangGraph) with validated citations. Python backend (`apps/backend/`), React + Cloudscape frontend (`apps/frontend/`), docker compose stack, end-to-end tests (`test-e2e/`).
+Two-Step RAG Reference App: a personal project, a full-stack web app to ask questions about uploaded Markdown documents, answered by a two-step RAG pipeline (LangChain/LangGraph) with validated citations. Python backend (`apps/backend/`), React + Cloudscape frontend (`apps/frontend/`), docker compose stack, end-to-end tests (`test-e2e/`).
 
 Every rule in force lives in `docs/`, once, with its reason. How to read, refer to and change these rules, and when to stop and ask the maintainer: [Documentation of decisions](docs/development/documentation.md#documentation-of-decisions).
+
+The README ([Two-Step RAG Reference App](README.md)) repeats some facts of the code and the docs for visitors. Before opening a pull request, check whether the change makes any of them untrue: [README](docs/development/documentation.md#readme).
 
 ## Functional requirements: `docs/functional/`
 
 What users can do and what they see. Read before changing any behaviour a user can notice.
 
-- [Scope](docs/functional/scope.md): input format, language, the Library.
+- [Scope](docs/functional/scope.md): purpose, focus, what is left out on purpose, input format, language, the Library. Read before proposing a new capability.
 - [Documents](docs/functional/documents.md): uploads (validation, scripts, supported Markdown, duplicates, front matter) and the document lifecycle.
 - [Conversations](docs/functional/conversations.md): Conversations, Answer Status, Conversation deletion.
 - [Glossary](docs/functional/glossary.md): the domain terms. Read before naming anything in code, UI text or docs.

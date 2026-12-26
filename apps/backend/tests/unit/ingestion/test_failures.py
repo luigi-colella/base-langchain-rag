@@ -3,8 +3,8 @@
 import pytest
 from google.genai.errors import ClientError, ServerError
 
-from base_langchain_rag.ingestion.failures import permanent_failure_reason
-from base_langchain_rag.ingestion.markdown_support import (
+from two_step_rag_reference_app.ingestion.failures import permanent_failure_reason
+from two_step_rag_reference_app.ingestion.markdown_support import (
     TABLE,
     UnsupportedElement,
     UnsupportedMarkdownError,

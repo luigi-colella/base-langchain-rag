@@ -2,7 +2,7 @@
 
 from rag_fakes import retrieved
 
-from base_langchain_rag.rag.prompts import (
+from two_step_rag_reference_app.rag.prompts import (
     ANSWER_INSTRUCTIONS,
     MAX_HISTORY_ANSWER_LENGTH,
     REWRITE_INSTRUCTIONS,

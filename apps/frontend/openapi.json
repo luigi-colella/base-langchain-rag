@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Base LangChain RAG",
+    "title": "Two-Step RAG Reference App",
     "version": "0.1.0"
   },
   "paths": {

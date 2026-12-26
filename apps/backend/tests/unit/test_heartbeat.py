@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from base_langchain_rag.heartbeat import (
+from two_step_rag_reference_app.heartbeat import (
     beat_until_stopped,
     healthcheck,
     install_stop_handlers,

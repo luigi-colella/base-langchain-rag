@@ -6,7 +6,7 @@ See docs/functional/documents.md#supported-markdown.
 import pytest
 from fakes import unsupported_markdown_message
 
-from base_langchain_rag.db.settings import DatabaseSettings
+from two_step_rag_reference_app.db.settings import DatabaseSettings
 
 
 @pytest.mark.parametrize(

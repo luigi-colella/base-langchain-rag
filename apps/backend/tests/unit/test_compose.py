@@ -11,11 +11,11 @@ import pytest
 import yaml
 from pydantic_core import PydanticUndefined
 
-from base_langchain_rag.api.settings import ApiSettings
-from base_langchain_rag.configuration import AppEnv
-from base_langchain_rag.db.settings import DatabaseSettings
-from base_langchain_rag.scheduler.settings import SchedulerSettings
-from base_langchain_rag.worker.settings import WorkerSettings
+from two_step_rag_reference_app.api.settings import ApiSettings
+from two_step_rag_reference_app.configuration import AppEnv
+from two_step_rag_reference_app.db.settings import DatabaseSettings
+from two_step_rag_reference_app.scheduler.settings import SchedulerSettings
+from two_step_rag_reference_app.worker.settings import WorkerSettings
 
 if TYPE_CHECKING:
     from pydantic.fields import FieldInfo

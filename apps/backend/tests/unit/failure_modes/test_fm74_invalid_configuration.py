@@ -32,10 +32,10 @@ def test_every_service_exits_naming_each_variable_and_no_secret() -> None:
     }
     broker, database = "RABBITMQ_PORT", ["POSTGRES_PORT", "POSTGRES_PASSWORD"]
     named = {
-        "base_langchain_rag.api": [*database, broker],
-        "base_langchain_rag.worker": [*database, broker],
-        "base_langchain_rag.scheduler": [broker],
-        "base_langchain_rag.db.migrate": database,
+        "two_step_rag_reference_app.api": [*database, broker],
+        "two_step_rag_reference_app.worker": [*database, broker],
+        "two_step_rag_reference_app.scheduler": [broker],
+        "two_step_rag_reference_app.db.migrate": database,
     }
 
     with ThreadPoolExecutor() as pool:

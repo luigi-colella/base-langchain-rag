@@ -15,12 +15,12 @@ import uvicorn
 from alembic import command
 from fastapi import FastAPI
 
-from base_langchain_rag import logs
-from base_langchain_rag.db.migrate import DATABASE_URL_ATTRIBUTE
-from base_langchain_rag.scheduler import service as scheduler_service
-from base_langchain_rag.scheduler.settings import SchedulerSettings
-from base_langchain_rag.worker import service
-from base_langchain_rag.worker.settings import WorkerSettings
+from two_step_rag_reference_app import logs
+from two_step_rag_reference_app.db.migrate import DATABASE_URL_ATTRIBUTE
+from two_step_rag_reference_app.scheduler import service as scheduler_service
+from two_step_rag_reference_app.scheduler.settings import SchedulerSettings
+from two_step_rag_reference_app.worker import service
+from two_step_rag_reference_app.worker.settings import WorkerSettings
 
 
 @pytest.fixture(autouse=True)
@@ -47,12 +47,12 @@ def _run_as_main(module: str) -> None:
 @pytest.mark.parametrize(
     "module",
     [
-        "base_langchain_rag.api.__main__",
-        "base_langchain_rag.worker.__main__",
-        "base_langchain_rag.scheduler.__main__",
-        "base_langchain_rag.worker.healthcheck",
-        "base_langchain_rag.scheduler.healthcheck",
-        "base_langchain_rag.db.migrate",
+        "two_step_rag_reference_app.api.__main__",
+        "two_step_rag_reference_app.worker.__main__",
+        "two_step_rag_reference_app.scheduler.__main__",
+        "two_step_rag_reference_app.worker.healthcheck",
+        "two_step_rag_reference_app.scheduler.healthcheck",
+        "two_step_rag_reference_app.db.migrate",
     ],
 )
 def test_importing_an_entry_point_starts_nothing(module: str) -> None:
@@ -73,7 +73,7 @@ def test_api_serves_the_application_on_port_8000(
 
     monkeypatch.setattr(uvicorn, "run", fake_run)
 
-    _run_as_main("base_langchain_rag.api")
+    _run_as_main("two_step_rag_reference_app.api")
 
     (call,) = calls
     assert isinstance(call["app"], FastAPI)
@@ -91,7 +91,7 @@ def test_api_trusts_forwarded_addresses_from_the_configured_peers(
     monkeypatch.setattr(uvicorn, "run", lambda _app, **options: calls.append(options))  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType]
     monkeypatch.setenv("FORWARDED_ALLOW_IPS", "*")
 
-    _run_as_main("base_langchain_rag.api")
+    _run_as_main("two_step_rag_reference_app.api")
 
     assert calls[0]["forwarded_allow_ips"] == "*"
 
@@ -106,7 +106,7 @@ def test_the_worker_consumes_jobs_with_settings_from_the_environment(
 
     monkeypatch.setattr(service, "run_worker", fake_run_worker)
 
-    _run_as_main("base_langchain_rag.worker")
+    _run_as_main("two_step_rag_reference_app.worker")
 
     (settings,) = calls
     assert type(settings) is WorkerSettings
@@ -123,7 +123,7 @@ def test_the_scheduler_publishes_jobs_with_settings_from_the_environment(
 
     monkeypatch.setattr(scheduler_service, "run_scheduler", fake_run_scheduler)
 
-    _run_as_main("base_langchain_rag.scheduler")
+    _run_as_main("two_step_rag_reference_app.scheduler")
 
     (settings,) = calls
     assert type(settings) is SchedulerSettings
@@ -134,14 +134,14 @@ def test_the_scheduler_publishes_jobs_with_settings_from_the_environment(
 def test_healthcheck_exits_with_the_heartbeat_status(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, package: str
 ) -> None:
-    settings = importlib.import_module(f"base_langchain_rag.{package}.settings")
+    settings = importlib.import_module(f"two_step_rag_reference_app.{package}.settings")
     monkeypatch.setattr(settings, "HEARTBEAT_FILE", tmp_path / "beat")
 
     with pytest.raises(SystemExit) as missing:
-        _run_as_main(f"base_langchain_rag.{package}.healthcheck")
+        _run_as_main(f"two_step_rag_reference_app.{package}.healthcheck")
     (tmp_path / "beat").touch()
     with pytest.raises(SystemExit) as fresh:
-        _run_as_main(f"base_langchain_rag.{package}.healthcheck")
+        _run_as_main(f"two_step_rag_reference_app.{package}.healthcheck")
 
     assert missing.value.code == 1
     assert fresh.value.code == 0
@@ -158,10 +158,10 @@ def test_migrate_upgrades_the_configured_database_to_head(
     monkeypatch.setattr(command, "upgrade", fake_upgrade)
     monkeypatch.setenv("POSTGRES_HOST", "postgres")
 
-    _run_as_main("base_langchain_rag.db.migrate")
+    _run_as_main("two_step_rag_reference_app.db.migrate")
 
     ((config, revision),) = calls
     assert revision == "head"
     assert config.attributes[DATABASE_URL_ATTRIBUTE].host == "postgres"
-    assert config.get_main_option("script_location") == "base_langchain_rag.db:migrations"
+    assert config.get_main_option("script_location") == "two_step_rag_reference_app.db:migrations"
     assert logging_configured == [None]

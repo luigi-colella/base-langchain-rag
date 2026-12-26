@@ -103,7 +103,7 @@ wheels = [
 ]
 
 [[package]]
-name = "base-langchain-rag"
+name = "two-step-rag-reference-app"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

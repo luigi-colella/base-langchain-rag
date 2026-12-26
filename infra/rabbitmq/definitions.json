@@ -2,7 +2,7 @@
   "vhosts": [
     {
       "name": "/",
-      "description": "base-langchain-rag jobs",
+      "description": "two-step-rag-reference-app jobs",
       "default_queue_type": "quorum"
     }
   ],

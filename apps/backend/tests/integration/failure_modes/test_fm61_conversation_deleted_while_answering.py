@@ -18,8 +18,8 @@ from streams import (
     sse_events,
 )
 
-from base_langchain_rag.db.settings import DatabaseSettings
-from base_langchain_rag.streaming.threads import DELETED_MESSAGE
+from two_step_rag_reference_app.db.settings import DatabaseSettings
+from two_step_rag_reference_app.streaming.threads import DELETED_MESSAGE
 
 GUIDE = """# Guide
 

@@ -2,8 +2,8 @@
 
 from fakes import library_api, upload
 
-from base_langchain_rag.db.settings import DatabaseSettings
-from base_langchain_rag.library.validation import MAX_FILE_BYTES
+from two_step_rag_reference_app.db.settings import DatabaseSettings
+from two_step_rag_reference_app.library.validation import MAX_FILE_BYTES
 
 
 async def test_a_file_over_5_mb_is_rejected(database: DatabaseSettings) -> None:

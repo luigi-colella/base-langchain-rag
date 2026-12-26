@@ -23,7 +23,7 @@ Every request counts against per-IP [rate limits](#rate-limits). Each response c
 ### Rate limits
 
 * The api counts requests per client address with the `limits` library's moving-window strategy and in-memory asynchronous storage, through a FastAPI dependency of our own: the counters live in the api process and reset when it restarts.
-* Two scopes ([api settings](../../apps/backend/src/base_langchain_rag/api/settings.py)), in the `limits` notation (`30/minute`): `RATE_LIMIT_API` for every route under `/api`; `RATE_LIMIT_UPLOADS` for the routes that create or reset Documents and so lead to embedding calls (upload, replace, confirm a Pending Upload, retry, retry all failed), which also count against the first scope.
+* Two scopes ([api settings](../../apps/backend/src/two_step_rag_reference_app/api/settings.py)), in the `limits` notation (`30/minute`): `RATE_LIMIT_API` for every route under `/api`; `RATE_LIMIT_UPLOADS` for the routes that create or reset Documents and so lead to embedding calls (upload, replace, confirm a Pending Upload, retry, retry all failed), which also count against the first scope.
 * `/healthz`, `/readyz` and the OpenAPI document are not limited.
 * A refused request gets HTTP 429 with a `Retry-After` header and a message telling the user how long to wait (FM-31).
 * The client's address comes from `X-Forwarded-For`, set by Caddy ([TLS](deployment.md#tls) for a proxy in front of it). In the compose stack only Caddy, the worker and the scheduler reach the api, so uvicorn trusts the header from any peer (`FORWARDED_ALLOW_IPS=*`). Never publish the api's port beyond `127.0.0.1` with that setting, or clients can choose the address they are counted under ([Security](security.md)).
@@ -32,7 +32,7 @@ Every request counts against per-IP [rate limits](#rate-limits). Each response c
 
 ## Streaming
 
-Answers stream to the browser over the subset of the Agent Protocol that LangChain's `HttpAgentServerAdapter` uses; the code is in `base_langchain_rag.streaming`. A thread is a Conversation with the same id, chosen by the client ([Conversations](../functional/conversations.md#conversations)).
+Answers stream to the browser over the subset of the Agent Protocol that LangChain's `HttpAgentServerAdapter` uses; the code is in `two_step_rag_reference_app.streaming`. A thread is a Conversation with the same id, chosen by the client ([Conversations](../functional/conversations.md#conversations)).
 
 | Route (under `/api`) | Purpose |
 |---|---|
@@ -53,6 +53,6 @@ Every event is stored in `stream_events` before subscriptions are woken, and a s
 
 Runs live in the api process, which therefore runs as a single process, one container with uvicorn without workers (like the [rate limits](#rate-limits)). At shutdown the running answers fail with "The service restarted before the answer was complete. Please ask again." and event streams are closed after 5 seconds; at start, the runs a crash left running fail the same way. A run that is marked running but no longer exists in the process never blocks its Conversation. Deleting a Conversation locks it and ends its subscriptions ([Conversation deletion](../functional/conversations.md#conversation-deletion)).
 
-The streaming code is isolated in `base_langchain_rag.streaming`, and the LangChain package versions are pinned: event streaming v3 is still marked experimental. LangChain's `streaming-cookbook` example `python/react-custom-backend` is the implementation guide; it keeps threads in memory, which PostgreSQL replaces here.
+The streaming code is isolated in `two_step_rag_reference_app.streaming`, and the LangChain package versions are pinned: event streaming v3 is still marked experimental. LangChain's `streaming-cookbook` example `python/react-custom-backend` is the implementation guide; it keeps threads in memory, which PostgreSQL replaces here.
 
 **Why:** LangChain recommends event streaming for frontends and documents `HttpAgentServerAdapter` as the transport for a custom HTTP backend, so the frontend uses the official `useStream` hook instead of a hand-written parser, on the project's own FastAPI service without a hosted or licensed LangGraph server. Storing runs and events lets Conversations survive restarts and clients rejoin a running answer. There is no official Python package for the protocol, so the server side is a small implementation of our own.

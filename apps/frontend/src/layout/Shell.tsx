@@ -7,7 +7,7 @@ import type { ConversationSummary } from '../api/client.ts'
 import { useConversations } from '../chat/api.ts'
 import { useNotifications } from '../notifications/context.ts'
 
-export const APP_NAME = 'Base LangChain RAG'
+export const APP_NAME = 'Two-Step RAG App'
 
 function navigationItems(conversations: readonly ConversationSummary[]): SideNavigationProps.Item[] {
   const items: SideNavigationProps.Item[] = [

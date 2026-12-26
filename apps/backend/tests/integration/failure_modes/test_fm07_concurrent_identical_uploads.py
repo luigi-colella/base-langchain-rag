@@ -11,7 +11,7 @@ from fakes import FakePublisher, library_api, upload
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from base_langchain_rag.db.settings import DatabaseSettings
+from two_step_rag_reference_app.db.settings import DatabaseSettings
 
 CONTENT = "# Same\n\nIdentical content.\n"
 

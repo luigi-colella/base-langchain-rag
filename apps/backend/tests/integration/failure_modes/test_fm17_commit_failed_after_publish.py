@@ -8,8 +8,8 @@ import uuid
 import pytest
 from fakes import FakeIndexer, FakeJobPublisher, ingest_body, ingest_handler
 
-from base_langchain_rag.db.settings import DatabaseSettings
-from base_langchain_rag.worker.ingest import LOOKUP_DELAYS
+from two_step_rag_reference_app.db.settings import DatabaseSettings
+from two_step_rag_reference_app.worker.ingest import LOOKUP_DELAYS
 
 
 async def test_the_job_is_discarded_after_the_last_lookup(

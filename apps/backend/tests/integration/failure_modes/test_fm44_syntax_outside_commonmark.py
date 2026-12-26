@@ -2,8 +2,8 @@
 
 from fakes import library_api, upload
 
-from base_langchain_rag.db.settings import DatabaseSettings
-from base_langchain_rag.ingestion.splitter import MarkdownSplitter
+from two_step_rag_reference_app.db.settings import DatabaseSettings
+from two_step_rag_reference_app.ingestion.splitter import MarkdownSplitter
 
 CONTENT = (
     "# Notes\n\n"

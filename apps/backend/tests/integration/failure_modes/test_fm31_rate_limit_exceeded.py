@@ -2,7 +2,7 @@
 
 from fakes import library_api, upload
 
-from base_langchain_rag.db.settings import DatabaseSettings
+from two_step_rag_reference_app.db.settings import DatabaseSettings
 
 
 async def test_requests_over_the_api_limit_are_refused(database: DatabaseSettings) -> None:

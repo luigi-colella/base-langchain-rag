@@ -16,9 +16,9 @@ from fakes import (
     insert_document,
 )
 
-from base_langchain_rag.db.settings import DatabaseSettings
-from base_langchain_rag.messaging.jobs import MalformedJobError
-from base_langchain_rag.worker.ingest import retry_delay
+from two_step_rag_reference_app.db.settings import DatabaseSettings
+from two_step_rag_reference_app.messaging.jobs import MalformedJobError
+from two_step_rag_reference_app.worker.ingest import retry_delay
 
 
 async def test_a_pending_document_is_indexed(

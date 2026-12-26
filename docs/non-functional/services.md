@@ -25,7 +25,7 @@ flowchart LR
 | `scheduler` | Publishes the maintenance Jobs on a timetable (APScheduler). No database access. |
 | `postgres` | `pgvector/pgvector:pg17` (PostgreSQL 17 with pgvector, full-text search). All application data: Documents, chunks and vectors, record manager, pending uploads, conversations with their Citations, streamed answer runs and their replay buffers, `job_runs`. |
 | `rabbitmq` | RabbitMQ 4.4 with management UI, used through aio-pika; topology declared in `infra/rabbitmq/definitions.json` and imported at boot. |
-| `migrate` | Runs Alembic migrations (`python -m base_langchain_rag.db.migrate`), then exits. `api` and `worker` start after it succeeds. |
+| `migrate` | Runs Alembic migrations (`python -m two_step_rag_reference_app.db.migrate`), then exits. `api` and `worker` start after it succeeds. |
 
 `api`, `worker`, `scheduler` and `migrate` run one image built from `apps/backend/Dockerfile`, with different commands. Each declares the settings it needs in its own module ([Configuration](../development/configuration.md)).
 
@@ -39,7 +39,7 @@ The stack is portable containers orchestrated with docker compose, on any Linux 
 |---|---|
 | `caddy` | `GET :2020/healthz`, an internal listener |
 | `api` | `GET /healthz`: the process answers. `/readyz` checks the database, the broker, that every queue has a consumer (`consumers`: the worker is up) and that every scheduled Job ran in the last two intervals (`scheduled_jobs`: the scheduler is up), and answers 503 `degraded` naming the failed checks. |
-| `worker`, `scheduler` | `python -m base_langchain_rag.<service>.healthcheck`: the heartbeat file is at most 60 s old (both beat only while connected to the broker) |
+| `worker`, `scheduler` | `python -m two_step_rag_reference_app.<service>.healthcheck`: the heartbeat file is at most 60 s old (both beat only while connected to the broker) |
 | `postgres` | `pg_isready` |
 | `rabbitmq` | `rabbitmq-diagnostics check_running` and `check_port_connectivity` |
 
@@ -65,7 +65,7 @@ Publishers use publisher confirms and `mandatory=True`: a message that the broke
 
 ## Maintenance
 
-The scheduler (`base_langchain_rag.scheduler`) runs one APScheduler timetable per scheduler queue, every `RECONCILE_INTERVAL_SECONDS` and `PURGE_EXPIRED_INTERVAL_SECONDS` ([scheduler settings](../../apps/backend/src/base_langchain_rag/scheduler/settings.py)). Slots are aligned on whole multiples of the interval since the Unix epoch, so any scheduler instance gives a slot the same idempotency key; each Job is also published at start for the current slot. A Job the broker does not confirm is logged and published again at the next slot (FM-51).
+The scheduler (`two_step_rag_reference_app.scheduler`) runs one APScheduler timetable per scheduler queue, every `RECONCILE_INTERVAL_SECONDS` and `PURGE_EXPIRED_INTERVAL_SECONDS` ([scheduler settings](../../apps/backend/src/two_step_rag_reference_app/scheduler/settings.py)). Slots are aligned on whole multiples of the interval since the Unix epoch, so any scheduler instance gives a slot the same idempotency key; each Job is also published at start for the current slot. A Job the broker does not confirm is logged and published again at the next slot (FM-51).
 
 The worker consumes the scheduler queues with prefetch 1 and handles a Job in one transaction:
 

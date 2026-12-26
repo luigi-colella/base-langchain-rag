@@ -7,7 +7,7 @@ normalization form, whatever the file name (docs/functional/documents.md#duplica
 import pytest
 from fakes import FakePublisher, library_api, upload
 
-from base_langchain_rag.db.settings import DatabaseSettings
+from two_step_rag_reference_app.db.settings import DatabaseSettings
 
 ORIGINAL = "---\ntitle: Café guide\n---\n# Café\n\nOpening hours.\n"
 

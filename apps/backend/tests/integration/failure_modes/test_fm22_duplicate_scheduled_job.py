@@ -7,8 +7,8 @@ from datetime import timedelta
 from fakes import execute, insert_pending_upload, scheduled_body, scheduled_handler
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from base_langchain_rag.db.settings import DatabaseSettings
-from base_langchain_rag.worker.maintenance import purge_expired_uploads
+from two_step_rag_reference_app.db.settings import DatabaseSettings
+from two_step_rag_reference_app.worker.maintenance import purge_expired_uploads
 
 
 async def test_the_second_copy_of_a_job_is_skipped(

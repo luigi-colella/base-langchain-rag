@@ -12,7 +12,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from base_langchain_rag.logs import (
+from two_step_rag_reference_app.logs import (
     JsonFormatter,
     RequestIdMiddleware,
     configure_logging,
@@ -23,7 +23,7 @@ from base_langchain_rag.logs import (
 
 def _record(message: str, *args: object, **extra: object) -> logging.LogRecord:
     record = logging.LogRecord(
-        "base_langchain_rag.test", logging.INFO, __file__, 1, message, args, None
+        "two_step_rag_reference_app.test", logging.INFO, __file__, 1, message, args, None
     )
     record.__dict__.update(extra)
     return record
@@ -33,7 +33,7 @@ def test_a_record_is_one_json_object_with_its_extra_fields() -> None:
     entry = json.loads(JsonFormatter().format(_record("hello %s", "world", document_id="d1")))
 
     assert entry["level"] == "INFO"
-    assert entry["logger"] == "base_langchain_rag.test"
+    assert entry["logger"] == "two_step_rag_reference_app.test"
     assert entry["message"] == "hello world"
     assert entry["document_id"] == "d1"
     assert entry["time"].endswith("+00:00")

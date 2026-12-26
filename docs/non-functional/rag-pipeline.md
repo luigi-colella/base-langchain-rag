@@ -2,7 +2,7 @@
 
 ## Models
 
-* **Chat model.** `CHAT_MODEL` ([api settings](../../apps/backend/src/base_langchain_rag/api/settings.py)) rewrites follow-up Questions and writes the Answers. It is built with LangChain's `init_chat_model` when the api starts, so an unknown provider or a missing integration package stops the api at once. Another provider needs only its LangChain integration package in the backend image and its own credentials in the api's environment. The default is a light Gemini model, chosen for latency, cost and request quotas; a larger model (for example `google_genai:gemini-3.8-flash`) may cite and abstain more reliably, which evaluations show ([Evaluating with LangSmith](observability.md#evaluating-with-langsmith)).
+* **Chat model.** `CHAT_MODEL` ([api settings](../../apps/backend/src/two_step_rag_reference_app/api/settings.py)) rewrites follow-up Questions and writes the Answers. It is built with LangChain's `init_chat_model` when the api starts, so an unknown provider or a missing integration package stops the api at once. Another provider needs only its LangChain integration package in the backend image and its own credentials in the api's environment. The default is a light Gemini model, chosen for latency, cost and request quotas; a larger model (for example `google_genai:gemini-3.8-flash`) may cite and abstain more reliably, which evaluations show ([Evaluating with LangSmith](observability.md#evaluating-with-langsmith)).
 * **Embeddings.** `GoogleGenerativeAIEmbeddings` with `gemini-embedding-001` and `output_dimensionality=768`, for Chunks and Questions alike. The embedding model is not configurable: vectors of different models or sizes cannot be compared, and changing it means re-indexing every Document.
 * Data sent to Google: [Gemini API key and data use](security.md#gemini-api-key-and-data-use).
 
@@ -12,7 +12,7 @@
 
 In development, the api and the worker use deterministic fake models when `FAKE_AI_MODELS` is `true`, as in the end-to-end tests ([Tests](../development/testing.md#tests)), or when `GOOGLE_API_KEY` is not set. Production refuses both (FM-65, FM-70):
 
-* Both embed with LangChain's `DeterministicFakeEmbedding` (768 dimensions, vectors seeded by the text); the api answers with `FakeChatModel` (`base_langchain_rag.fake_models`): the rewrite step gets the last Question back, the answer step a fixed Answer citing `[1]`, streamed word by word. Answers show the model name `fake-chat-model`.
+* Both embed with LangChain's `DeterministicFakeEmbedding` (768 dimensions, vectors seeded by the text); the api answers with `FakeChatModel` (`two_step_rag_reference_app.fake_models`): the rewrite step gets the last Question back, the answer step a fixed Answer citing `[1]`, streamed word by word. Answers show the model name `fake-chat-model`.
 * Fake vectors of different texts are nearly orthogonal, so a Chunk passes the retrieval cutoff ([Retrieval](#retrieval)) only by full-text match: a Question whose words are all in a Chunk gets a Supported Answer, any other is Not found. Tests choose their Questions accordingly.
 * Everything else is real: the RAG graph, citation validation, storage, streaming, ingestion.
 * Each service logs a warning at start. Documents indexed with fake vectors stay so when a key is added later: they must be uploaded again to be found with Gemini.
@@ -57,7 +57,7 @@ The refusal order is under [Uploads](../functional/documents.md#uploads). The in
 
 ## Ingestion
 
-The worker (`base_langchain_rag.worker`) handles an ingest job in three steps:
+The worker (`two_step_rag_reference_app.worker`) handles an ingest job in three steps:
 
 1. **Start.** One transaction moves the Document from `pending` (or `processing`, after a crash) to `processing` and counts the attempt in `ingest_attempts`. A Document that is `indexed` or `failed` is skipped; a Document that does not exist yet is looked for again after 2, 4 and 8 seconds, then the job is discarded.
 2. **Index.** The text is split into Chunks by LangChain's `MarkdownHeaderTextSplitter` and `RecursiveCharacterTextSplitter` (1,500 characters, no overlap; [Supported Markdown](../functional/documents.md#supported-markdown)), embedded ([Models](#models)) and written to `chunks` by `PGVectorStore` (with `content_tsv` for full-text search) through LangChain's indexing API (`index(..., cleanup="incremental")`) and `SQLRecordManager`, on the same PostgreSQL. A Chunk's id is derived from the SHA-256 of its text and metadata, and the record manager's group is the Document id, so indexing again writes nothing new. Chunk metadata: `document_id` (a column) and `heading_path`. Text with Markdown the splitter does not handle, or whose split would lose or change text, is refused before anything is embedded (FM-45).
@@ -83,7 +83,7 @@ flowchart LR
   val --> st[Supported / Unsupported / Not found]
 ```
 
-The graph (`base_langchain_rag.rag`) is a LangGraph `StateGraph` with at most two LLM calls per Question:
+The graph (`two_step_rag_reference_app.rag`) is a LangGraph `StateGraph` with at most two LLM calls per Question:
 
 1. **rewrite** runs only when the Conversation has earlier turns. It sends the last three turns and the Question to the chat model and gets back a standalone query. It is tagged `nostream`, so its tokens never reach the user.
 2. **retrieve** runs hybrid search with the retrieval cutoff ([Retrieval](#retrieval)). If no Chunk is left, **abstain** answers "Not found in your documents." without calling the model.
@@ -98,7 +98,7 @@ Both `generate` and `abstain` end with an `answer` event on LangGraph's custom s
 
 Hybrid search with `PGVectorStore` and `HybridSearchConfig` (langchain-postgres): a vector search (HNSW index, cosine similarity) and a PostgreSQL full-text search (`content_tsv`, `plainto_tsquery`: a Chunk containing every word of the query), 20 candidates each. The fusion function, the configuration's extension point, applies the **retrieval cutoff** before fusing:
 
-* A vector result passes if its cosine similarity is at least `RETRIEVAL_MIN_SIMILARITY` ([api settings](../../apps/backend/src/base_langchain_rag/api/settings.py)); every full-text result passes.
+* A vector result passes if its cosine similarity is at least `RETRIEVAL_MIN_SIMILARITY` ([api settings](../../apps/backend/src/two_step_rag_reference_app/api/settings.py)); every full-text result passes.
 * The library's `reciprocal_rank_fusion` orders the rest, and at most `RETRIEVAL_TOP_K` Chunks of `indexed` Documents are kept.
 * Each search builds its own `HybridSearchConfig`: `PGVectorStore` writes the query into the configuration it receives, so a shared one would keep the first Question's full-text query (FM-25).
 * A Question whose Chunks pass the cutoff but do not answer it is caught by the model's Abstention.
