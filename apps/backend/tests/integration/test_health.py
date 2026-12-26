@@ -11,11 +11,11 @@ from conftest import serve
 from fastapi import FastAPI
 from pydantic import SecretStr
 
-from base_langchain_rag.api.app import create_app
-from base_langchain_rag.api.health import ReadinessCheck, health_router
-from base_langchain_rag.api.settings import ApiSettings
-from base_langchain_rag.db.settings import DatabaseSettings
-from base_langchain_rag.messaging.queues import Queue
+from two_step_rag_reference_app.api.app import create_app
+from two_step_rag_reference_app.api.health import ReadinessCheck, health_router
+from two_step_rag_reference_app.api.settings import ApiSettings
+from two_step_rag_reference_app.db.settings import DatabaseSettings
+from two_step_rag_reference_app.messaging.queues import Queue
 
 
 async def _ok() -> None:
@@ -119,6 +119,6 @@ async def test_api_documentation_is_served_under_the_api_prefix(
         docs = await client.get("/api/docs")
 
     assert schema.status_code == 200
-    assert schema.json()["info"]["title"] == "RAG Reference App"
+    assert schema.json()["info"]["title"] == "Two-Step RAG Reference App"
     assert "/healthz" not in schema.json()["paths"]
     assert docs.status_code == 200

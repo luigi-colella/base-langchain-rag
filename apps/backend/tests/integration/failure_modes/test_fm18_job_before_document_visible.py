@@ -17,7 +17,7 @@ from fakes import (
     insert_document,
 )
 
-from base_langchain_rag.db.settings import DatabaseSettings
+from two_step_rag_reference_app.db.settings import DatabaseSettings
 
 
 async def test_the_job_looks_again_after_2_4_and_8_seconds(database: DatabaseSettings) -> None:

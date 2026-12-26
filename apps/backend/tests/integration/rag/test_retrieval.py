@@ -11,8 +11,8 @@ from typing import Any
 
 from rag_fakes import index_document, retriever_on
 
-from base_langchain_rag.db.settings import DatabaseSettings
-from base_langchain_rag.rag.retrieval import RetrievedChunk, cutoff_fusion
+from two_step_rag_reference_app.db.settings import DatabaseSettings
+from two_step_rag_reference_app.rag.retrieval import RetrievedChunk, cutoff_fusion
 
 GUIDE = """# Guide
 

@@ -1,6 +1,6 @@
 # Glossary
 
-The domain language of RAG Reference App. Code identifiers, UI labels and documentation use these terms.
+The domain language of Two-Step RAG Reference App. Code identifiers, UI labels and documentation use these terms.
 
 **Library**
 The single collection of all Documents. Every Question searches the whole Library.

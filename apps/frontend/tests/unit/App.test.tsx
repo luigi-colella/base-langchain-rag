@@ -23,7 +23,7 @@ test('navigates with the side navigation without reloading the page', async () =
   const { wrapper } = renderApp(new FakeApi(), '/nowhere')
 
   const navigation = wrapper.findSideNavigation()
-  expect(navigation?.findHeaderLink()?.getElement()).toHaveTextContent('RAG Reference App')
+  expect(navigation?.findHeaderLink()?.getElement()).toHaveTextContent('Two-Step RAG App')
   fireEvent.click(navigation?.findLinkByHref('/documents')?.getElement() as HTMLElement)
 
   expect(await screen.findByRole('heading', { level: 1, name: /Documents/ })).toBeInTheDocument()

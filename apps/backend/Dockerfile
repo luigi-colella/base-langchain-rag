@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
 # One image for the api, worker, scheduler and migrate services (docs/non-functional/services.md#services); the
 # compose file chooses the command:
-#   python -m base_langchain_rag.api         python -m base_langchain_rag.worker
-#   python -m base_langchain_rag.scheduler   python -m base_langchain_rag.db.migrate
+#   python -m two_step_rag_reference_app.api         python -m two_step_rag_reference_app.worker
+#   python -m two_step_rag_reference_app.scheduler   python -m two_step_rag_reference_app.db.migrate
 
 ARG PYTHON_VERSION=3.13
 
@@ -35,4 +35,4 @@ ENV PATH="/app/.venv/bin:$PATH" \
 WORKDIR /app
 USER app
 EXPOSE 8000
-CMD ["python", "-m", "base_langchain_rag.api"]
+CMD ["python", "-m", "two_step_rag_reference_app.api"]

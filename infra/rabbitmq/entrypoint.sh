@@ -8,7 +8,7 @@
 set -euo pipefail
 
 # The same default as in the backend services' settings.py; a test compares them.
-: "${RABBITMQ_USER:=base_langchain_rag}"
+: "${RABBITMQ_USER:=two_step_rag_reference_app}"
 : "${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD is required}"
 
 if [[ ! "$RABBITMQ_USER" =~ ^[A-Za-z0-9._-]+$ ]]; then

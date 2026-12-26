@@ -2,7 +2,7 @@
 
 import hashlib
 
-from base_langchain_rag.library.fingerprint import fingerprint
+from two_step_rag_reference_app.library.fingerprint import fingerprint
 
 TEXT = "# Café\n\nSome text.\n"
 

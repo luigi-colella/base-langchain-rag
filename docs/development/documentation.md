@@ -1,6 +1,6 @@
 # Documentation of decisions
 
-The rules in force live in the documents under `docs/`, next to what they govern: functional requirements in `docs/functional/`, non-functional requirements in `docs/non-functional/` and development guidelines in `docs/development/`. [AGENTS.md](../../AGENTS.md) is the index of these documents; [RAG Reference App](../../README.md) introduces the project.
+The rules in force live in the documents under `docs/`, next to what they govern: functional requirements in `docs/functional/`, non-functional requirements in `docs/non-functional/` and development guidelines in `docs/development/`. [AGENTS.md](../../AGENTS.md) is the index of these documents; [Two-Step RAG Reference App](../../README.md) introduces the project.
 
 * Before planning or changing an area, read its sections in these documents first.
 * These documents describe the current state only. A change that alters a rule, or makes a choice that is hard to reverse, would surprise a reader or came from a real trade-off, updates or adds its section in the same pull request, with its **Why**; nothing describes a rule that is no longer in force. There are no ADRs.

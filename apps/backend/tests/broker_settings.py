@@ -2,7 +2,7 @@
 
 from pydantic import BaseModel, SecretStr
 
-from base_langchain_rag.configuration import amqp_url
+from two_step_rag_reference_app.configuration import amqp_url
 
 
 class BrokerSettings(BaseModel, frozen=True):

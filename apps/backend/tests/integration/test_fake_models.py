@@ -9,12 +9,12 @@ from fakes import FakePublisher, api_settings
 from langchain_core.messages import HumanMessage
 from rag_fakes import index_document
 
-from base_langchain_rag.api.app import create_app
-from base_langchain_rag.api.settings import ApiSettings
-from base_langchain_rag.configuration import AppEnv
-from base_langchain_rag.db.models import AnswerStatus
-from base_langchain_rag.db.settings import DatabaseSettings
-from base_langchain_rag.fake_models import (
+from two_step_rag_reference_app.api.app import create_app
+from two_step_rag_reference_app.api.settings import ApiSettings
+from two_step_rag_reference_app.configuration import AppEnv
+from two_step_rag_reference_app.db.models import AnswerStatus
+from two_step_rag_reference_app.db.settings import DatabaseSettings
+from two_step_rag_reference_app.fake_models import (
     FAKE_ANSWER,
     FAKE_CHAT_MODEL_NAME,
     FAKE_MODELS_WARNING,
@@ -22,8 +22,8 @@ from base_langchain_rag.fake_models import (
     fake_embeddings,
     fake_reply,
 )
-from base_langchain_rag.rag.conversations import Conversations
-from base_langchain_rag.rag.prompts import Turn, answer_prompt, rewrite_prompt
+from two_step_rag_reference_app.rag.conversations import Conversations
+from two_step_rag_reference_app.rag.prompts import Turn, answer_prompt, rewrite_prompt
 
 GUIDE = """# Guide
 

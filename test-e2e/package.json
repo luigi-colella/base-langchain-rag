@@ -1,5 +1,5 @@
 {
-  "name": "base-langchain-rag-e2e",
+  "name": "two-step-rag-reference-app-e2e",
   "private": true,
   "version": "0.0.0",
   "type": "module",

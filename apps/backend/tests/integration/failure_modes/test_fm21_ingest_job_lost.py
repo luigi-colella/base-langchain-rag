@@ -9,12 +9,12 @@ from fakes import document_state, insert_document, make_stuck, scheduled_body
 from langchain_core.embeddings import DeterministicFakeEmbedding
 from pydantic import SecretStr
 
-from base_langchain_rag.db.models import EMBEDDING_DIMENSIONS
-from base_langchain_rag.db.settings import DatabaseSettings
-from base_langchain_rag.messaging.queues import Queue
-from base_langchain_rag.messaging.rabbitmq import RabbitMQ
-from base_langchain_rag.worker.service import run_worker
-from base_langchain_rag.worker.settings import WorkerSettings
+from two_step_rag_reference_app.db.models import EMBEDDING_DIMENSIONS
+from two_step_rag_reference_app.db.settings import DatabaseSettings
+from two_step_rag_reference_app.messaging.queues import Queue
+from two_step_rag_reference_app.messaging.rabbitmq import RabbitMQ
+from two_step_rag_reference_app.worker.service import run_worker
+from two_step_rag_reference_app.worker.settings import WorkerSettings
 
 
 async def _wait_for_status(database: DatabaseSettings, document_id: uuid.UUID, status: str) -> None:

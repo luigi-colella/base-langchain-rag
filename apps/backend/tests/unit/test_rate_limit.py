@@ -7,8 +7,12 @@ import pytest
 from fastapi import Request
 from pydantic import SecretStr, ValidationError
 
-from base_langchain_rag.api.rate_limit import RateLimit, RateLimitExceededError, rate_limiter
-from base_langchain_rag.api.settings import ApiSettings
+from two_step_rag_reference_app.api.rate_limit import (
+    RateLimit,
+    RateLimitExceededError,
+    rate_limiter,
+)
+from two_step_rag_reference_app.api.settings import ApiSettings
 
 
 def _request(client: tuple[str, int] | None) -> Request:

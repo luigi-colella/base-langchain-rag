@@ -8,9 +8,9 @@ from datetime import UTC, datetime
 from fakes import execute
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from base_langchain_rag.db.settings import DatabaseSettings
-from base_langchain_rag.messaging.queues import Queue
-from base_langchain_rag.worker.job_runs import claim_job_run
+from two_step_rag_reference_app.db.settings import DatabaseSettings
+from two_step_rag_reference_app.messaging.queues import Queue
+from two_step_rag_reference_app.worker.job_runs import claim_job_run
 
 SCHEDULED_AT = datetime(2026, 12, 5, 12, 0, tzinfo=UTC)
 KEY = "scheduler.uploads.purge-expired:2026-12-05T12:00:00+00:00"

@@ -1,6 +1,8 @@
-# RAG Reference App
+# Two-Step RAG Reference App
 
 A full-stack RAG app, backend and frontend, that answers questions about your Markdown documents. Upload files, chat with them, and get answers that cite their sources and state whether they are supported by your documents.
+
+"Two-step" is how it answers: it always searches the documents first, then writes the answer from what it found, instead of letting an agent decide when and how often to search ([Question flow](docs/non-functional/rag-pipeline.md#question-flow)).
 
 This is a personal project. It serves as a reference to shorten the development of projects with similar requirements: a working example of a RAG pipeline with its API, UI, background processing, tests and deployment ([Scope](docs/functional/scope.md)).
 

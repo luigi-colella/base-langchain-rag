@@ -5,8 +5,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from base_langchain_rag.messaging.jobs import IngestJob, MalformedJobError, ScheduledJob
-from base_langchain_rag.messaging.queues import Queue
+from two_step_rag_reference_app.messaging.jobs import IngestJob, MalformedJobError, ScheduledJob
+from two_step_rag_reference_app.messaging.queues import Queue
 
 
 def test_a_job_survives_the_round_trip_through_its_body() -> None:

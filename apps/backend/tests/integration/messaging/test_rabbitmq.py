@@ -13,10 +13,10 @@ from aio_pika.abc import AbstractConnection, AbstractIncomingMessage
 from broker_settings import BrokerSettings
 from brokers import get_message, unreachable_broker
 
-from base_langchain_rag.messaging.jobs import IngestJob
-from base_langchain_rag.messaging.publisher import PublishError
-from base_langchain_rag.messaging.queues import Queue
-from base_langchain_rag.messaging.rabbitmq import (
+from two_step_rag_reference_app.messaging.jobs import IngestJob
+from two_step_rag_reference_app.messaging.publisher import PublishError
+from two_step_rag_reference_app.messaging.queues import Queue
+from two_step_rag_reference_app.messaging.rabbitmq import (
     MissingConsumerError,
     RabbitIngestPublisher,
     RabbitMQ,

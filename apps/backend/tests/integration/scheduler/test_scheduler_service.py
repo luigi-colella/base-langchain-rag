@@ -11,16 +11,16 @@ from broker_settings import BrokerSettings
 from brokers import consume_messages
 from fakes import FakeClock, FakeJobPublisher
 
-from base_langchain_rag.messaging.jobs import ScheduledJob
-from base_langchain_rag.messaging.queues import Queue
-from base_langchain_rag.scheduler.service import (
+from two_step_rag_reference_app.messaging.jobs import ScheduledJob
+from two_step_rag_reference_app.messaging.queues import Queue
+from two_step_rag_reference_app.scheduler.service import (
     EPOCH,
     create_scheduler,
     publish_job,
     run_scheduler,
     slot_start,
 )
-from base_langchain_rag.scheduler.settings import SchedulerSettings
+from two_step_rag_reference_app.scheduler.settings import SchedulerSettings
 
 FIFTEEN_MINUTES = timedelta(minutes=15)
 

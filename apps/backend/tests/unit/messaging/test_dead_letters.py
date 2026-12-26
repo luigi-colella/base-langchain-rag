@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from base_langchain_rag.messaging.dead_letters import died_at
+from two_step_rag_reference_app.messaging.dead_letters import died_at
 
 RECEIVED_AT = datetime(2026, 12, 5, 12, 0, 30, tzinfo=UTC)
 DIED_AT = datetime(2026, 12, 5, 12, 0, 10, tzinfo=UTC)

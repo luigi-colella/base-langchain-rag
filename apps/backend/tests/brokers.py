@@ -8,9 +8,9 @@ from aio_pika.abc import AbstractIncomingMessage
 from broker_settings import BrokerSettings
 from pydantic import SecretStr
 
-from base_langchain_rag.messaging.consumer import consume
-from base_langchain_rag.messaging.queues import Queue
-from base_langchain_rag.messaging.rabbitmq import RabbitMQ
+from two_step_rag_reference_app.messaging.consumer import consume
+from two_step_rag_reference_app.messaging.queues import Queue
+from two_step_rag_reference_app.messaging.rabbitmq import RabbitMQ
 
 
 async def get_message(
