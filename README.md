@@ -23,33 +23,26 @@ The full picture: [Scope](docs/functional/scope.md).
 ## Architecture
 
 ```mermaid
-flowchart TB
-  browser([Browser])
-  subgraph stack[Docker Compose stack]
-    caddy[<b>Caddy</b><br/>TLS + React UI]
-    api[<b>api</b><br/>FastAPI + LangGraph]
-    scheduler[<b>scheduler</b><br/>APScheduler]
-    mq{{<b>RabbitMQ</b><br/>job queues}}
-    worker[<b>worker</b><br/>ingestion + maintenance]
-    pg[(<b>PostgreSQL</b><br/>pgvector + full-text)]
-  end
-  gemini[[<b>Gemini API</b><br/>chat + embeddings]]
-
-  browser <-->|HTTPS, streamed answers| caddy
-  caddy <--> api
-  api -->|ingestion jobs| mq
-  scheduler -->|scheduled jobs| mq
-  mq --> worker
-  api <-->|hybrid search,<br/>conversations| pg
-  worker -->|chunks + vectors| pg
-  api <--> gemini
-  worker <--> gemini
+flowchart LR
+  user([Browser]) -->|HTTPS| caddy[caddy<br/>TLS + static SPA]
+  caddy -->|/api| api[api<br/>FastAPI + LangGraph]
+  api -->|SSE| caddy
+  api --> pg[(postgres<br/>pgvector + full-text)]
+  api -->|api.documents.ingest| mq{{rabbitmq}}
+  scheduler[scheduler<br/>APScheduler] -->|scheduler.documents.reconcile<br/>scheduler.uploads.purge-expired| mq
+  mq --> worker[worker<br/>ingestion + maintenance]
+  worker --> pg
+  worker -->|retry| mq
+  api --> gemini[[Gemini API]]
+  worker --> gemini
+  api -.->|optional traces| langsmith[[LangSmith]]
+  migrate[migrate<br/>Alembic, one-shot] --> pg
 ```
 
 - **Upload.** The api validates the file, stores it and queues a job; the worker splits it, embeds it and indexes it in PostgreSQL, retrying transient failures.
 - **Question.** The api runs a LangGraph graph: hybrid search, answer with numbered citations, citation check. The answer streams to the browser as it is written, and a client that reconnects misses nothing.
 
-Every service, queue and health check: [Services](docs/non-functional/services.md). The two flows step by step: [RAG pipeline](docs/non-functional/rag-pipeline.md).
+The architecture in detail, with the role of every service, the queues and the health checks: [Services](docs/non-functional/services.md#services). The two flows step by step: [RAG pipeline](docs/non-functional/rag-pipeline.md).
 
 ## Documentation
 
