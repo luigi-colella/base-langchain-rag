@@ -13,12 +13,13 @@ One monorepo:
 ```
 apps/
   backend/    Python package base_langchain_rag (api, worker, scheduler, rag, ingestion, messaging, streaming, db) and its tests
-  frontend/   React + TypeScript SPA and its unit, screenshot and end-to-end tests
+  frontend/   React + TypeScript SPA and its unit and screenshot tests
 infra/        Caddy and RabbitMQ configuration mounted by the compose stack
 docs/         Documentation
+test-e2e/     End-to-end tests of the whole stack, an npm package of its own
 ```
 
-The root holds only repository-wide configuration: the compose files, the repository tooling (`pyproject.toml`, `.pre-commit-config.yaml`) and `.github/`.
+Besides these folders, the root holds only repository-wide configuration: the compose files, the repository tooling (`pyproject.toml`, `.pre-commit-config.yaml`) and `.github/`.
 
 * Backend: Python 3.13 with uv (dependencies and environments), ruff (lint and format), pyright in strict mode.
 * Frontend: Vite, React and TypeScript in strict mode.
