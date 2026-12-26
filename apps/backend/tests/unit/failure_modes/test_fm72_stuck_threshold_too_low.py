@@ -5,8 +5,8 @@
 
 import pytest
 
-from two_step_rag_reference_app.configuration import ConfigurationError
-from two_step_rag_reference_app.worker.settings import WorkerSettings
+from agent_built_rag_app.configuration import ConfigurationError
+from agent_built_rag_app.worker.settings import WorkerSettings
 
 
 @pytest.fixture(autouse=True)

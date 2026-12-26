@@ -8,7 +8,7 @@ from fakes import api_app, library_api
 from rag_fakes import index_document, replying
 from streams import events_until_terminal, methods, question_input, served_over_http, sse_events
 
-from two_step_rag_reference_app.db.settings import DatabaseSettings
+from agent_built_rag_app.db.settings import DatabaseSettings
 
 GUIDE = """# Guide
 

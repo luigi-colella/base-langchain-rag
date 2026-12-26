@@ -5,8 +5,8 @@ import uuid
 from rag_fakes import FakeRetriever, GatedChatModel, fake_graph, retrieved
 from streams import question_input, run_events, threads_on
 
-from two_step_rag_reference_app.db.settings import DatabaseSettings
-from two_step_rag_reference_app.streaming.threads import TIMEOUT_MESSAGE
+from agent_built_rag_app.db.settings import DatabaseSettings
+from agent_built_rag_app.streaming.threads import TIMEOUT_MESSAGE
 
 
 async def test_a_slow_answer_fails_and_the_next_question_can_be_asked(

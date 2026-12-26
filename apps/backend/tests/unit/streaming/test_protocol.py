@@ -7,11 +7,11 @@ from typing import Any
 import pytest
 from rag_fakes import retrieved
 
-from two_step_rag_reference_app.db.models import AnswerStatus, MessageKind
-from two_step_rag_reference_app.rag.conversations import StoredCitation, StoredMessage
-from two_step_rag_reference_app.rag.errors import InvalidQuestionError
-from two_step_rag_reference_app.rag.graph import CitedChunk, GraphAnswer
-from two_step_rag_reference_app.streaming.protocol import (
+from agent_built_rag_app.db.models import AnswerStatus, MessageKind
+from agent_built_rag_app.rag.conversations import StoredCitation, StoredMessage
+from agent_built_rag_app.rag.errors import InvalidQuestionError
+from agent_built_rag_app.rag.graph import CitedChunk, GraphAnswer
+from agent_built_rag_app.streaming.protocol import (
     AskedQuestion,
     GraphEvents,
     IncompleteRunError,

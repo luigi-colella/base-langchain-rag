@@ -19,11 +19,11 @@ from fakes import (
     scheduled_handler,
 )
 
-from two_step_rag_reference_app.db.settings import DatabaseSettings
-from two_step_rag_reference_app.ingestion.failures import DEAD_LETTERED_REASON, EXHAUSTED_REASON
-from two_step_rag_reference_app.messaging.dead_letters import DeadLetter
-from two_step_rag_reference_app.messaging.queues import Queue
-from two_step_rag_reference_app.worker.maintenance import (
+from agent_built_rag_app.db.settings import DatabaseSettings
+from agent_built_rag_app.ingestion.failures import DEAD_LETTERED_REASON, EXHAUSTED_REASON
+from agent_built_rag_app.messaging.dead_letters import DeadLetter
+from agent_built_rag_app.messaging.queues import Queue
+from agent_built_rag_app.worker.maintenance import (
     DEAD_LETTER_BATCH,
     Reconciler,
     purge_expired_uploads,

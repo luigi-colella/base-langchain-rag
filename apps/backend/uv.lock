@@ -103,7 +103,7 @@ wheels = [
 ]
 
 [[package]]
-name = "two-step-rag-reference-app"
+name = "agent-built-rag-app"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

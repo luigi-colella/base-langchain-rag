@@ -9,7 +9,7 @@ spaces, and invisible ones such as the joiners of emoji sequences and of Persian
 import pytest
 from fakes import unsupported_markdown_message
 
-from two_step_rag_reference_app.db.settings import DatabaseSettings
+from agent_built_rag_app.db.settings import DatabaseSettings
 
 
 @pytest.mark.parametrize(

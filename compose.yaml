@@ -1,4 +1,4 @@
-# The Two-Step RAG Reference App stack (docs/non-functional/services.md#services), configured for development.
+# The Agent-Built RAG App stack (docs/non-functional/services.md#services), configured for development.
 # Queues: docs/non-functional/services.md#queues.
 #
 #   docker compose up -d --wait     # needs .env, see docs/development/setup.md#running-the-stack
@@ -11,8 +11,8 @@
 #
 # Variables (docs/development/configuration.md#configuration): each service declares, checks and defaults its own
 # variables; a name without a value below passes the variable on when .env sets it. What they mean:
-#   api, worker, scheduler   apps/backend/src/two_step_rag_reference_app/<service>/settings.py
-#   migrate                  apps/backend/src/two_step_rag_reference_app/db/settings.py
+#   api, worker, scheduler   apps/backend/src/agent_built_rag_app/<service>/settings.py
+#   migrate                  apps/backend/src/agent_built_rag_app/db/settings.py
 #   caddy                    infra/caddy/Caddyfile
 #   rabbitmq                 infra/rabbitmq/entrypoint.sh
 # Only compose reads these, so their defaults are here:
@@ -21,12 +21,12 @@
 #   COMPOSE_FILE            the compose files to read, separated by ":"
 # The passwords have no default: compose refuses to start any container without them.
 
-name: two-step-rag-reference-app
+name: agent-built-rag-app
 
 x-backend: &backend
   build:
     context: ./apps/backend
-  image: two-step-rag-reference-app/backend:${IMAGE_TAG:-local}
+  image: agent-built-rag-app/backend:${IMAGE_TAG:-local}
   restart: unless-stopped
   init: true
 
@@ -66,7 +66,7 @@ services:
   caddy:
     build:
       context: ./apps/frontend
-    image: two-step-rag-reference-app/caddy:${IMAGE_TAG:-local}
+    image: agent-built-rag-app/caddy:${IMAGE_TAG:-local}
     restart: unless-stopped
     ports:
       - "${HTTP_PORT:-80}:80"
@@ -90,7 +90,7 @@ services:
 
   api:
     <<: *backend
-    command: ["python", "-m", "two_step_rag_reference_app.api"]
+    command: ["python", "-m", "agent_built_rag_app.api"]
     environment:
       <<: [*database-environment, *broker-environment, *schedule-environment, *ai-environment]
       # Only Caddy and the other services reach the api, and Caddy sets X-Forwarded-For to the
@@ -123,7 +123,7 @@ services:
 
   worker:
     <<: *backend
-    command: ["python", "-m", "two_step_rag_reference_app.worker"]
+    command: ["python", "-m", "agent_built_rag_app.worker"]
     environment:
       <<: [*database-environment, *broker-environment, *schedule-environment, *ai-environment]
       DOCUMENTS_STUCK_AFTER_SECONDS:
@@ -131,7 +131,7 @@ services:
       INGEST_MAX_ATTEMPTS:
       INGEST_TIMEOUT_SECONDS:
     healthcheck:
-      test: ["CMD", "python", "-m", "two_step_rag_reference_app.worker.healthcheck"]
+      test: ["CMD", "python", "-m", "agent_built_rag_app.worker.healthcheck"]
       <<: *healthcheck-timing
     depends_on:
       migrate:
@@ -141,11 +141,11 @@ services:
 
   scheduler:
     <<: *backend
-    command: ["python", "-m", "two_step_rag_reference_app.scheduler"]
+    command: ["python", "-m", "agent_built_rag_app.scheduler"]
     environment:
       <<: [*broker-environment, *schedule-environment]
     healthcheck:
-      test: ["CMD", "python", "-m", "two_step_rag_reference_app.scheduler.healthcheck"]
+      test: ["CMD", "python", "-m", "agent_built_rag_app.scheduler.healthcheck"]
       <<: *healthcheck-timing
     depends_on:
       rabbitmq:
@@ -155,7 +155,7 @@ services:
     <<: *backend
     # One-shot: applies the Alembic migrations, then exits. The services that use the
     # database start only after it has completed successfully.
-    command: ["python", "-m", "two_step_rag_reference_app.db.migrate"]
+    command: ["python", "-m", "agent_built_rag_app.db.migrate"]
     restart: "no"
     environment:
       <<: *database-environment
@@ -168,8 +168,8 @@ services:
     restart: unless-stopped
     environment:
       # The image has other defaults, so the backend's are repeated here; a test compares them.
-      POSTGRES_DB: ${POSTGRES_DB:-two_step_rag_reference_app}
-      POSTGRES_USER: ${POSTGRES_USER:-two_step_rag_reference_app}
+      POSTGRES_DB: ${POSTGRES_DB:-agent_built_rag_app}
+      POSTGRES_USER: ${POSTGRES_USER:-agent_built_rag_app}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     volumes:
       - postgres-data:/var/lib/postgresql/data
@@ -184,15 +184,15 @@ services:
     hostname: rabbitmq # the node name, and so its data directory, must stay the same
     restart: unless-stopped
     # entrypoint.sh writes the application user next to the topology, then starts RabbitMQ.
-    entrypoint: ["bash", "/etc/rabbitmq/two-step-rag-reference-app-entrypoint.sh"]
+    entrypoint: ["bash", "/etc/rabbitmq/agent-built-rag-app-entrypoint.sh"]
     command: ["rabbitmq-server"]
     environment:
       RABBITMQ_USER:
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
     volumes:
-      - ./infra/rabbitmq/entrypoint.sh:/etc/rabbitmq/two-step-rag-reference-app-entrypoint.sh:ro
+      - ./infra/rabbitmq/entrypoint.sh:/etc/rabbitmq/agent-built-rag-app-entrypoint.sh:ro
       - ./infra/rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
-      - ./infra/rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/20-two-step-rag-reference-app.conf:ro
+      - ./infra/rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/20-agent-built-rag-app.conf:ro
       - rabbitmq-data:/var/lib/rabbitmq
     ports:
       - "127.0.0.1:5672:5672"

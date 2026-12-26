@@ -6,15 +6,15 @@ from types import ModuleType
 import pytest
 from pydantic import SecretStr
 
-from two_step_rag_reference_app.api.app import langsmith_client
-from two_step_rag_reference_app.api.settings import ApiSettings
-from two_step_rag_reference_app.configuration import AppEnv, ConfigurationError, amqp_url
-from two_step_rag_reference_app.db.settings import DatabaseSettings
-from two_step_rag_reference_app.messaging.queues import Queue
-from two_step_rag_reference_app.scheduler import settings as scheduler_settings
-from two_step_rag_reference_app.scheduler.settings import SchedulerSettings
-from two_step_rag_reference_app.worker import settings as worker_settings
-from two_step_rag_reference_app.worker.settings import WorkerSettings
+from agent_built_rag_app.api.app import langsmith_client
+from agent_built_rag_app.api.settings import ApiSettings
+from agent_built_rag_app.configuration import AppEnv, ConfigurationError, amqp_url
+from agent_built_rag_app.db.settings import DatabaseSettings
+from agent_built_rag_app.messaging.queues import Queue
+from agent_built_rag_app.scheduler import settings as scheduler_settings
+from agent_built_rag_app.scheduler.settings import SchedulerSettings
+from agent_built_rag_app.worker import settings as worker_settings
+from agent_built_rag_app.worker.settings import WorkerSettings
 
 
 def _set_required(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -107,7 +107,7 @@ def test_empty_variables_fall_back_to_the_defaults(monkeypatch: pytest.MonkeyPat
     monkeypatch.setenv("POSTGRES_DB", "")
     monkeypatch.setenv("POSTGRES_PASSWORD", "db-secret")
 
-    assert DatabaseSettings.from_env().postgres_db == "two_step_rag_reference_app"
+    assert DatabaseSettings.from_env().postgres_db == "agent_built_rag_app"
 
 
 @pytest.mark.parametrize("service", [ApiSettings, WorkerSettings, SchedulerSettings])

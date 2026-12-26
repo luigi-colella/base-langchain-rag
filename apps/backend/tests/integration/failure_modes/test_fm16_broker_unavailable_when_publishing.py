@@ -7,8 +7,8 @@ names the broker.
 from conftest import serve
 from fakes import api_settings, upload
 
-from two_step_rag_reference_app.api.app import create_app
-from two_step_rag_reference_app.db.settings import DatabaseSettings
+from agent_built_rag_app.api.app import create_app
+from agent_built_rag_app.db.settings import DatabaseSettings
 
 
 async def test_the_upload_is_refused_and_nothing_is_saved(database: DatabaseSettings) -> None:

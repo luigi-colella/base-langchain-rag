@@ -6,7 +6,7 @@ copy to process again. A Replace with such a file keeps the Document it would re
 
 from fakes import library_api, replace, unsupported_markdown_message, upload
 
-from two_step_rag_reference_app.db.settings import DatabaseSettings
+from agent_built_rag_app.db.settings import DatabaseSettings
 
 UNSUPPORTED = "# Guide\n\n| a | b |\n|---|---|\n"
 

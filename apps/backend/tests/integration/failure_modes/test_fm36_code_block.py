@@ -6,7 +6,7 @@ See docs/functional/documents.md#supported-markdown.
 import pytest
 from fakes import unsupported_markdown_message
 
-from two_step_rag_reference_app.db.settings import DatabaseSettings
+from agent_built_rag_app.db.settings import DatabaseSettings
 
 
 async def test_a_fenced_code_block_is_rejected_with_a_clear_message(

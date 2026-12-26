@@ -2,7 +2,7 @@
   "vhosts": [
     {
       "name": "/",
-      "description": "two-step-rag-reference-app jobs",
+      "description": "agent-built-rag-app jobs",
       "default_queue_type": "quorum"
     }
   ],

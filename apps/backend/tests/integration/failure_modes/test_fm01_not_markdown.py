@@ -2,7 +2,7 @@
 
 from fakes import FakePublisher, library_api, upload
 
-from two_step_rag_reference_app.db.settings import DatabaseSettings
+from agent_built_rag_app.db.settings import DatabaseSettings
 
 
 async def test_a_text_file_is_rejected_as_not_markdown(database: DatabaseSettings) -> None:

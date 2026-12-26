@@ -1,5 +1,5 @@
 {
-  "name": "two-step-rag-reference-app-frontend",
+  "name": "agent-built-rag-app-frontend",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -11,7 +11,7 @@
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run --coverage",
     "test:watch": "vitest",
-    "generate:api": "uv run --directory ../backend --locked python -m two_step_rag_reference_app.api.openapi ../frontend/openapi.json && node scripts/generate-api-types.ts",
+    "generate:api": "uv run --directory ../backend --locked python -m agent_built_rag_app.api.openapi ../frontend/openapi.json && node scripts/generate-api-types.ts",
     "visual": "node scripts/visual.ts",
     "visual:update": "node scripts/visual.ts --update-snapshots=changed"
   },

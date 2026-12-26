@@ -5,8 +5,8 @@ import socket
 from conftest import serve
 from pydantic import SecretStr
 
-from two_step_rag_reference_app.api.app import create_app
-from two_step_rag_reference_app.api.settings import ApiSettings
+from agent_built_rag_app.api.app import create_app
+from agent_built_rag_app.api.settings import ApiSettings
 
 
 def _closed_port() -> int:

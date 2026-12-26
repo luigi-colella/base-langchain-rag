@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from fakes import FakeClock, FakePublisher, library_api, upload
 
-from two_step_rag_reference_app.db.settings import DatabaseSettings
+from agent_built_rag_app.db.settings import DatabaseSettings
 
 CONTENT = "# Page\n\n<script>alert(1)</script>\n"
 

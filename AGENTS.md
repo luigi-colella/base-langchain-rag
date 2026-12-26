@@ -1,10 +1,10 @@
 # AGENTS.md
 
-Two-Step RAG Reference App: a personal project, a full-stack web app to ask questions about uploaded Markdown documents, answered by a two-step RAG pipeline (LangChain/LangGraph) with validated citations. Python backend (`apps/backend/`), React + Cloudscape frontend (`apps/frontend/`), docker compose stack, end-to-end tests (`test-e2e/`).
+Agent-Built RAG App: a personal project, a full-stack web app to ask questions about uploaded Markdown documents, answered by a two-step RAG pipeline (LangChain/LangGraph) with validated citations. Python backend (`apps/backend/`), React + Cloudscape frontend (`apps/frontend/`), docker compose stack, end-to-end tests (`test-e2e/`).
 
 Every rule in force lives in `docs/`, once, with its reason. How to read, refer to and change these rules, and when to stop and ask the maintainer: [Documentation of decisions](docs/development/documentation.md#documentation-of-decisions).
 
-The README ([Two-Step RAG Reference App](README.md)) repeats some facts of the code and the docs for visitors. Before opening a pull request, check whether the change makes any of them untrue: [README](docs/development/documentation.md#readme).
+The README ([Agent-Built RAG App](README.md)) repeats some facts of the code and the docs for visitors. Before opening a pull request, check whether the change makes any of them untrue: [README](docs/development/documentation.md#readme).
 
 ## Functional requirements: `docs/functional/`
 

@@ -20,14 +20,14 @@ from testcontainers.community.postgres import PostgresContainer
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.wait_strategies import LogMessageWaitStrategy
 
-from two_step_rag_reference_app.api.settings import ApiSettings
-from two_step_rag_reference_app.db.migrate import alembic_config
-from two_step_rag_reference_app.db.settings import DatabaseSettings
-from two_step_rag_reference_app.messaging.queues import Queue
-from two_step_rag_reference_app.scheduler import service as scheduler_service
-from two_step_rag_reference_app.scheduler.settings import SchedulerSettings
-from two_step_rag_reference_app.worker import service as worker_service
-from two_step_rag_reference_app.worker.settings import WorkerSettings
+from agent_built_rag_app.api.settings import ApiSettings
+from agent_built_rag_app.db.migrate import alembic_config
+from agent_built_rag_app.db.settings import DatabaseSettings
+from agent_built_rag_app.messaging.queues import Queue
+from agent_built_rag_app.scheduler import service as scheduler_service
+from agent_built_rag_app.scheduler.settings import SchedulerSettings
+from agent_built_rag_app.worker import service as worker_service
+from agent_built_rag_app.worker.settings import WorkerSettings
 
 POSTGRES_IMAGE = "pgvector/pgvector:pg17"
 """The image of the compose `postgres` service."""
@@ -165,16 +165,16 @@ def rabbitmq() -> Iterator[BrokerSettings]:
         .with_env("RABBITMQ_PASSWORD", "test")
         .with_volume_mapping(
             RABBITMQ_CONFIGURATION / "entrypoint.sh",
-            "/etc/rabbitmq/two-step-rag-reference-app-entrypoint.sh",
+            "/etc/rabbitmq/agent-built-rag-app-entrypoint.sh",
         )
         .with_volume_mapping(
             RABBITMQ_CONFIGURATION / "definitions.json", "/etc/rabbitmq/definitions.json"
         )
         .with_volume_mapping(
             RABBITMQ_CONFIGURATION / "rabbitmq.conf",
-            "/etc/rabbitmq/conf.d/20-two-step-rag-reference-app.conf",
+            "/etc/rabbitmq/conf.d/20-agent-built-rag-app.conf",
         )
-        .with_kwargs(entrypoint=["bash", "/etc/rabbitmq/two-step-rag-reference-app-entrypoint.sh"])
+        .with_kwargs(entrypoint=["bash", "/etc/rabbitmq/agent-built-rag-app-entrypoint.sh"])
         .with_command("rabbitmq-server")
         .with_exposed_ports(5672)
         .waiting_for(LogMessageWaitStrategy("Server startup complete").with_startup_timeout(180))

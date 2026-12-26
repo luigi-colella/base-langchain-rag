@@ -10,9 +10,9 @@ from alembic.migration import MigrationContext
 from sqlalchemy import Connection, inspect, text
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from two_step_rag_reference_app.db.migrate import alembic_config
-from two_step_rag_reference_app.db.models import Base
-from two_step_rag_reference_app.db.settings import DatabaseSettings
+from agent_built_rag_app.db.migrate import alembic_config
+from agent_built_rag_app.db.models import Base
+from agent_built_rag_app.db.settings import DatabaseSettings
 
 APPLICATION_TABLES = {
     "documents",

@@ -1,6 +1,6 @@
 # Documentation of decisions
 
-The rules in force live in the documents under `docs/`, next to what they govern: functional requirements in `docs/functional/`, non-functional requirements in `docs/non-functional/` and development guidelines in `docs/development/`. [AGENTS.md](../../AGENTS.md) is the index of these documents; [Two-Step RAG Reference App](../../README.md) introduces the project.
+The rules in force live in the documents under `docs/`, next to what they govern: functional requirements in `docs/functional/`, non-functional requirements in `docs/non-functional/` and development guidelines in `docs/development/`. [AGENTS.md](../../AGENTS.md) is the index of these documents; [Agent-Built RAG App](../../README.md) introduces the project.
 
 * Before planning or changing an area, read its sections in these documents first.
 * These documents describe the current state only. A change that alters a rule, or makes a choice that is hard to reverse, would surprise a reader or came from a real trade-off, updates or adds its section in the same pull request, with its **Why**; nothing describes a rule that is no longer in force. There are no ADRs.
@@ -15,11 +15,11 @@ Why: superseded records and decisions restated by their successors made the rule
 
 ## README
 
-The README ([Two-Step RAG Reference App](../../README.md)) is for visitors, not for agents, and repeats a few facts whose rule is written elsewhere. A change that touches one of them updates the README in the same pull request:
+The README ([Agent-Built RAG App](../../README.md)) is for visitors, not for agents, and repeats a few facts whose rule is written elsewhere. A change that touches one of them updates the README in the same pull request:
 
 | README | Update it when a change touches |
 |---|---|
-| Introduction, "two-step" | what the app does for its users, or the steps of the [Question flow](../non-functional/rag-pipeline.md#question-flow) |
+| Introduction, the two steps | what the app does for its users, or the steps of the [Question flow](../non-functional/rag-pipeline.md#question-flow) |
 | Preview GIF | the look or the wording of a screen it shows: the Documents page, a Conversation, the document view. An agent that cannot record a new one says so in the pull request |
 | Scope | [Focus](../functional/scope.md#focus) or [Out of scope](../functional/scope.md#out-of-scope), such as adding a feature listed as left out, or [Tracing with LangSmith](../non-functional/observability.md#tracing-with-langsmith) |
 | Architecture diagram | the diagram in [Services](../non-functional/services.md#services): the two are identical, so change both |

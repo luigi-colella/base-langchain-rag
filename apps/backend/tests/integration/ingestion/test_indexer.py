@@ -9,9 +9,9 @@ from fakes import execute, insert_document, library_api
 from langchain_core.embeddings import DeterministicFakeEmbedding
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from two_step_rag_reference_app.db.models import EMBEDDING_DIMENSIONS
-from two_step_rag_reference_app.db.settings import DatabaseSettings
-from two_step_rag_reference_app.ingestion.indexer import Indexer
+from agent_built_rag_app.db.models import EMBEDDING_DIMENSIONS
+from agent_built_rag_app.db.settings import DatabaseSettings
+from agent_built_rag_app.ingestion.indexer import Indexer
 
 GUIDE = """# Guide
 

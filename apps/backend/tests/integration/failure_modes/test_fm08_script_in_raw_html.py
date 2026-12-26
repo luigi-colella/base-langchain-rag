@@ -2,7 +2,7 @@
 
 from fakes import FakePublisher, library_api, upload
 
-from two_step_rag_reference_app.db.settings import DatabaseSettings
+from agent_built_rag_app.db.settings import DatabaseSettings
 
 CONTENT = "# Widget\n\n<script>\nsteal(document.cookie)\n</script>\n\nUsage notes.\n"
 

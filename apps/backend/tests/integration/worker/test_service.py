@@ -13,13 +13,13 @@ from fakes import api_settings, upload
 from langchain_core.embeddings import DeterministicFakeEmbedding
 from pydantic import SecretStr
 
-from two_step_rag_reference_app.api.app import create_app
-from two_step_rag_reference_app.configuration import AppEnv
-from two_step_rag_reference_app.db.models import EMBEDDING_DIMENSIONS
-from two_step_rag_reference_app.db.settings import DatabaseSettings
-from two_step_rag_reference_app.fake_models import FAKE_MODELS_WARNING
-from two_step_rag_reference_app.worker.service import run_worker
-from two_step_rag_reference_app.worker.settings import WorkerSettings
+from agent_built_rag_app.api.app import create_app
+from agent_built_rag_app.configuration import AppEnv
+from agent_built_rag_app.db.models import EMBEDDING_DIMENSIONS
+from agent_built_rag_app.db.settings import DatabaseSettings
+from agent_built_rag_app.fake_models import FAKE_MODELS_WARNING
+from agent_built_rag_app.worker.service import run_worker
+from agent_built_rag_app.worker.settings import WorkerSettings
 
 _KEY = SecretStr("unused")
 

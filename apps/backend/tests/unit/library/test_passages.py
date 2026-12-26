@@ -1,7 +1,7 @@
 """A Chunk is found in its Document's text by its characters that are not whitespace."""
 
-from two_step_rag_reference_app.ingestion.splitter import MarkdownSplitter
-from two_step_rag_reference_app.library.passages import PassageSpan, locate_passage
+from agent_built_rag_app.ingestion.splitter import MarkdownSplitter
+from agent_built_rag_app.library.passages import PassageSpan, locate_passage
 
 CONTENT = "# Notes\n\n   First paragraph,  \nwith a hard line break.\n\n\n> A quote.\n\n- An item\n"
 
