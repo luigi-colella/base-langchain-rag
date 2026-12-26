@@ -1,7 +1,7 @@
 # The base-langchain-rag stack (docs/non-functional/services.md#services), configured for development.
 # Queues: docs/non-functional/services.md#queues.
 #
-#   docker compose up -d --wait     # needs .env, see README.md#quick-start
+#   docker compose up -d --wait     # needs .env, see docs/development/setup.md#running-the-stack
 #
 # Development: APP_ENV=development, and the api, Postgres and RabbitMQ are published on 127.0.0.1:
 #   api        http://localhost:8000/api/docs (also via Caddy: http://localhost/api/docs)
