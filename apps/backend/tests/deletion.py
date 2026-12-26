@@ -8,7 +8,7 @@ from typing import Any
 
 from fakes import execute
 
-from two_step_rag_reference_app.db.settings import DatabaseSettings
+from agent_built_rag_app.db.settings import DatabaseSettings
 
 
 async def tombstone(database: DatabaseSettings, conversation_id: uuid.UUID) -> tuple[Any, ...]:

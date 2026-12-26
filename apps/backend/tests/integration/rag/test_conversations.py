@@ -18,21 +18,21 @@ from rag_fakes import (
     retrieved,
 )
 
-from two_step_rag_reference_app.db.models import AnswerStatus
-from two_step_rag_reference_app.db.settings import DatabaseSettings
-from two_step_rag_reference_app.rag.citations import NOT_FOUND_MESSAGE
-from two_step_rag_reference_app.rag.conversations import (
+from agent_built_rag_app.db.models import AnswerStatus
+from agent_built_rag_app.db.settings import DatabaseSettings
+from agent_built_rag_app.rag.citations import NOT_FOUND_MESSAGE
+from agent_built_rag_app.rag.conversations import (
     HISTORY_TURNS,
     MAX_TITLE_LENGTH,
     conversation_title,
 )
-from two_step_rag_reference_app.rag.errors import (
+from agent_built_rag_app.rag.errors import (
     AiQuotaExhaustedError,
     ConversationDeletedError,
     ConversationNotFoundError,
 )
-from two_step_rag_reference_app.rag.graph import CitedChunk, GraphAnswer
-from two_step_rag_reference_app.rag.prompts import Turn
+from agent_built_rag_app.rag.graph import CitedChunk, GraphAnswer
+from agent_built_rag_app.rag.prompts import Turn
 
 
 async def _messages(

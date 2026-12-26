@@ -12,7 +12,7 @@ Tracing is off by default, and the application works the same with it off. Turne
 
 ### Turning tracing on
 
-Set `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY` in `.env` ([api settings](../../apps/backend/src/two_step_rag_reference_app/api/settings.py)), then restart the api. The api refuses to start with tracing on and no key (FM-71). Traces go to the EU region unless `LANGSMITH_ENDPOINT` says otherwise. Use one `LANGSMITH_PROJECT` per configuration you want to compare.
+Set `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY` in `.env` ([api settings](../../apps/backend/src/agent_built_rag_app/api/settings.py)), then restart the api. The api refuses to start with tracing on and no key (FM-71). Traces go to the EU region unless `LANGSMITH_ENDPOINT` says otherwise. Use one `LANGSMITH_PROJECT` per configuration you want to compare.
 
 ### What a trace contains
 

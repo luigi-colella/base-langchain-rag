@@ -17,11 +17,11 @@ from fakes import (
     scheduled_handler,
 )
 
-from two_step_rag_reference_app.db.settings import DatabaseSettings
-from two_step_rag_reference_app.ingestion.failures import DEAD_LETTERED_REASON
-from two_step_rag_reference_app.messaging.queues import Queue
-from two_step_rag_reference_app.messaging.rabbitmq import RabbitMQ
-from two_step_rag_reference_app.worker.maintenance import Reconciler
+from agent_built_rag_app.db.settings import DatabaseSettings
+from agent_built_rag_app.ingestion.failures import DEAD_LETTERED_REASON
+from agent_built_rag_app.messaging.queues import Queue
+from agent_built_rag_app.messaging.rabbitmq import RabbitMQ
+from agent_built_rag_app.worker.maintenance import Reconciler
 
 DELIVERY_LIMIT = 5
 """The `delivery-limit` of the `job-queues` policy in infra/rabbitmq/definitions.json."""

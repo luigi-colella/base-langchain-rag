@@ -14,8 +14,8 @@ from pydantic import SecretStr
 from rag_fakes import FakeRetriever, GatedChatModel, fake_graph, replying, retrieved
 from streams import WAIT_SECONDS, methods, question_input, run_events, threads_on
 
-from two_step_rag_reference_app.db.settings import DatabaseSettings
-from two_step_rag_reference_app.streaming.threads import RESTARTED_MESSAGE
+from agent_built_rag_app.db.settings import DatabaseSettings
+from agent_built_rag_app.streaming.threads import RESTARTED_MESSAGE
 
 
 async def _runs(database: DatabaseSettings, thread_id: uuid.UUID) -> list[tuple[object, ...]]:

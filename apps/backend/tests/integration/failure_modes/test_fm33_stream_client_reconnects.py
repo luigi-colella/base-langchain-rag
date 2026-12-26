@@ -16,8 +16,8 @@ from streams import (
     streamed_text,
 )
 
-from two_step_rag_reference_app.db.settings import DatabaseSettings
-from two_step_rag_reference_app.streaming.protocol import ProtocolEvent
+from agent_built_rag_app.db.settings import DatabaseSettings
+from agent_built_rag_app.streaming.protocol import ProtocolEvent
 
 GUIDE = """# Guide
 

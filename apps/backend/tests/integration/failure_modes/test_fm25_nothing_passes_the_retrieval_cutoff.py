@@ -4,10 +4,10 @@ from fakes import execute, insert_document
 from rag_fakes import conversations_on, fake_embeddings, replying, retriever_on
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from two_step_rag_reference_app.db.settings import DatabaseSettings
-from two_step_rag_reference_app.ingestion.indexer import Indexer
-from two_step_rag_reference_app.rag.citations import NOT_FOUND_MESSAGE
-from two_step_rag_reference_app.rag.graph import build_rag_graph
+from agent_built_rag_app.db.settings import DatabaseSettings
+from agent_built_rag_app.ingestion.indexer import Indexer
+from agent_built_rag_app.rag.citations import NOT_FOUND_MESSAGE
+from agent_built_rag_app.rag.graph import build_rag_graph
 
 GUIDE = "# Guide\n\nSet the zanzibar option before you start.\n"
 

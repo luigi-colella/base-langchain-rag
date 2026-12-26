@@ -16,7 +16,7 @@ from streams import (
     sse_events,
 )
 
-from two_step_rag_reference_app.db.settings import DatabaseSettings
+from agent_built_rag_app.db.settings import DatabaseSettings
 
 
 async def test_the_stream_ends_and_cannot_be_reopened(database: DatabaseSettings) -> None:

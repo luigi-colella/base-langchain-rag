@@ -5,8 +5,8 @@ from enum import StrEnum
 import pytest
 from broker_settings import BrokerSettings
 
-from two_step_rag_reference_app.messaging.publisher import PublishError
-from two_step_rag_reference_app.messaging.rabbitmq import RabbitMQ
+from agent_built_rag_app.messaging.publisher import PublishError
+from agent_built_rag_app.messaging.rabbitmq import RabbitMQ
 
 
 class MissingQueue(StrEnum):

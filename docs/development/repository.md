@@ -12,7 +12,7 @@ One monorepo:
 
 ```
 apps/
-  backend/    Python package two_step_rag_reference_app (api, worker, scheduler, rag, ingestion, messaging, streaming, db) and its tests
+  backend/    Python package agent_built_rag_app (api, worker, scheduler, rag, ingestion, messaging, streaming, db) and its tests
   frontend/   React + TypeScript SPA and its unit and screenshot tests
 infra/        Caddy and RabbitMQ configuration mounted by the compose stack
 docs/         Documentation

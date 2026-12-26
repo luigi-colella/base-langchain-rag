@@ -5,8 +5,8 @@ See docs/functional/conversations.md#answer-status.
 
 import pytest
 
-from two_step_rag_reference_app.db.models import AnswerStatus
-from two_step_rag_reference_app.rag.citations import (
+from agent_built_rag_app.db.models import AnswerStatus
+from agent_built_rag_app.rag.citations import (
     NOT_FOUND_MESSAGE,
     CitationCheck,
     check_citations,

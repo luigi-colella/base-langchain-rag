@@ -5,7 +5,7 @@ See docs/functional/documents.md#validation.
 
 import pytest
 
-from two_step_rag_reference_app.library.validation import (
+from agent_built_rag_app.library.validation import (
     MAX_FILE_BYTES,
     Rejection,
     UploadRejectedError,

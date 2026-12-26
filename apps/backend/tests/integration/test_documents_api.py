@@ -16,7 +16,7 @@ from fakes import (
     upload,
 )
 
-from two_step_rag_reference_app.db.settings import DatabaseSettings
+from agent_built_rag_app.db.settings import DatabaseSettings
 
 SCRIPT = "<script>alert(1)</script>\n"
 

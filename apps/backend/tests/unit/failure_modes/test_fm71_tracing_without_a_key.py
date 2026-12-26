@@ -2,8 +2,8 @@
 
 import pytest
 
-from two_step_rag_reference_app.api.settings import ApiSettings
-from two_step_rag_reference_app.configuration import ConfigurationError
+from agent_built_rag_app.api.settings import ApiSettings
+from agent_built_rag_app.configuration import ConfigurationError
 
 
 @pytest.fixture(autouse=True)

@@ -18,12 +18,12 @@ from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResu
 from pydantic import ConfigDict, Field
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from two_step_rag_reference_app.db.models import EMBEDDING_DIMENSIONS
-from two_step_rag_reference_app.db.settings import DatabaseSettings
-from two_step_rag_reference_app.ingestion.indexer import Indexer
-from two_step_rag_reference_app.rag.conversations import Conversations
-from two_step_rag_reference_app.rag.graph import RagGraph, build_rag_graph
-from two_step_rag_reference_app.rag.retrieval import ChunkRetriever, RetrievedChunk
+from agent_built_rag_app.db.models import EMBEDDING_DIMENSIONS
+from agent_built_rag_app.db.settings import DatabaseSettings
+from agent_built_rag_app.ingestion.indexer import Indexer
+from agent_built_rag_app.rag.conversations import Conversations
+from agent_built_rag_app.rag.graph import RagGraph, build_rag_graph
+from agent_built_rag_app.rag.retrieval import ChunkRetriever, RetrievedChunk
 
 MODEL_NAME = "fake-model"
 

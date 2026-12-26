@@ -5,8 +5,8 @@ See docs/non-functional/rag-pipeline.md#models.
 
 from pydantic import SecretStr
 
-from two_step_rag_reference_app.db.models import EMBEDDING_DIMENSIONS
-from two_step_rag_reference_app.ingestion.embeddings import gemini_embeddings
+from agent_built_rag_app.db.models import EMBEDDING_DIMENSIONS
+from agent_built_rag_app.ingestion.embeddings import gemini_embeddings
 
 
 def test_chunks_are_embedded_by_gemini_embedding_001_in_768_dimensions() -> None:

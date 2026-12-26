@@ -31,29 +31,29 @@ from streams import (
     threads_on,
 )
 
-from two_step_rag_reference_app.db.models import RunStatus
-from two_step_rag_reference_app.db.settings import DatabaseSettings
-from two_step_rag_reference_app.rag.citations import NOT_FOUND_MESSAGE
-from two_step_rag_reference_app.rag.conversations import MAX_QUESTION_LENGTH
-from two_step_rag_reference_app.rag.errors import (
+from agent_built_rag_app.db.models import RunStatus
+from agent_built_rag_app.db.settings import DatabaseSettings
+from agent_built_rag_app.rag.citations import NOT_FOUND_MESSAGE
+from agent_built_rag_app.rag.conversations import MAX_QUESTION_LENGTH
+from agent_built_rag_app.rag.errors import (
     ConversationDeletedError,
     InvalidQuestionError,
     QuestionInProgressError,
 )
-from two_step_rag_reference_app.streaming.protocol import (
+from agent_built_rag_app.streaming.protocol import (
     ANSWER_CHANNEL,
     ProtocolEvent,
     Subscription,
 )
-from two_step_rag_reference_app.streaming.store import NewRun, RunStore
-from two_step_rag_reference_app.streaming.threads import (
+from agent_built_rag_app.streaming.store import NewRun, RunStore
+from agent_built_rag_app.streaming.threads import (
     DELETED_MESSAGE,
     FAILED_MESSAGE,
     failure_message,
 )
 
 if TYPE_CHECKING:
-    from two_step_rag_reference_app.rag.graph import RagGraph
+    from agent_built_rag_app.rag.graph import RagGraph
 
 QUESTION = "When does the office open?"
 REPLY = "It opens at 9:00 [1]."

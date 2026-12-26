@@ -46,7 +46,7 @@ uv run ruff format                     # format
 uv run pyright                         # type check (strict)
 ```
 
-Migrations live in `src/two_step_rag_reference_app/db/migrations/`; the models in `src/two_step_rag_reference_app/db/models.py` are their reference, and a test fails when the two differ. With the compose stack running (it publishes Postgres on `localhost:5432`):
+Migrations live in `src/agent_built_rag_app/db/migrations/`; the models in `src/agent_built_rag_app/db/models.py` are their reference, and a test fails when the two differ. With the compose stack running (it publishes Postgres on `localhost:5432`):
 
 ```bash
 uv run --env-file ../../.env alembic upgrade head                               # apply

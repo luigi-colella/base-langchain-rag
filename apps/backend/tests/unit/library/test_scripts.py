@@ -5,7 +5,7 @@ See docs/functional/documents.md#scripts.
 
 import pytest
 
-from two_step_rag_reference_app.library.scripts import ScriptElement, remove_scripts
+from agent_built_rag_app.library.scripts import ScriptElement, remove_scripts
 
 
 def _elements(text: str) -> list[tuple[int, int, bool]]:

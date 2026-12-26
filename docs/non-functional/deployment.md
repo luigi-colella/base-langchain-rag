@@ -1,6 +1,6 @@
 # Deployment
 
-How to run Two-Step RAG Reference App on a server and keep it running. The services and their roles are described in [Services](services.md).
+How to run Agent-Built RAG App on a server and keep it running. The services and their roles are described in [Services](services.md).
 
 ## Target
 

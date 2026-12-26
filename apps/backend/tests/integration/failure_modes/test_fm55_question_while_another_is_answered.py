@@ -9,7 +9,7 @@ from fakes import api_app
 from rag_fakes import GatedChatModel, index_document
 from streams import events_until_terminal, question_input, served_over_http, sse_events
 
-from two_step_rag_reference_app.db.settings import DatabaseSettings
+from agent_built_rag_app.db.settings import DatabaseSettings
 
 GUIDE = """# Guide
 

@@ -6,8 +6,8 @@ import pytest
 from fakes import library_api
 from streams import question_input
 
-from two_step_rag_reference_app.db.settings import DatabaseSettings
-from two_step_rag_reference_app.rag.conversations import MAX_QUESTION_LENGTH
+from agent_built_rag_app.db.settings import DatabaseSettings
+from agent_built_rag_app.rag.conversations import MAX_QUESTION_LENGTH
 
 
 @pytest.mark.parametrize(

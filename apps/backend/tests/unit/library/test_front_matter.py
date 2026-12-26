@@ -5,7 +5,7 @@ See docs/functional/documents.md#front-matter.
 
 import pytest
 
-from two_step_rag_reference_app.library.front_matter import FrontMatter, split_front_matter
+from agent_built_rag_app.library.front_matter import FrontMatter, split_front_matter
 
 
 def test_a_valid_block_is_parsed_and_removed_from_the_body() -> None:
