@@ -42,7 +42,7 @@ flowchart LR
 - **Upload.** The api validates the file, stores it and queues a job; the worker splits it, embeds it and indexes it in PostgreSQL, retrying transient failures.
 - **Question.** The api runs a LangGraph graph: hybrid search, answer with numbered citations, citation check. The answer streams to the browser as it is written, and a client that reconnects misses nothing.
 
-The architecture in detail, with the role of every service, the queues and the health checks: [Services](docs/non-functional/services.md#services). The two flows step by step: [RAG pipeline](docs/non-functional/rag-pipeline.md).
+The architecture in detail, with the role and tech stack of every service, the queues and the health checks: [Services](docs/non-functional/services.md#services). The two flows step by step: [RAG pipeline](docs/non-functional/rag-pipeline.md).
 
 ## Documentation
 
