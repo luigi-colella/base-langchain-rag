@@ -63,7 +63,3 @@ The documentation is what the coding agents work from: every rule is written onc
 
 - **Run it:** [Running the stack](docs/development/setup.md#running-the-stack); on a server: [Deployment](docs/non-functional/deployment.md).
 - **Full index, and the entry point for coding agents:** [AGENTS.md](AGENTS.md).
-
-## License
-
-None: this is a project for personal use. You can read the code, but reusing it needs the permission of the [repository owner](https://github.com/luigi-colella).
